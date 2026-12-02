@@ -46,26 +46,25 @@ public sealed class CilTranslator
         LlvmType[] parameterTypes = new LlvmType[method.Parameters.Count];
         for (int index = 0; index < parameterTypes.Length; index++)
         {
-            if (!CilTranslator.IsInt32(method.Parameters[index].ParameterType))
+            if (!CilTranslator.TryMapValueType(method.Parameters[index].ParameterType, out LlvmType parameterType))
             {
-                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32 is supported.");
+                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32 and System.Single are supported.");
             }
 
-            parameterTypes[index] = LlvmType.I32;
+            parameterTypes[index] = parameterType;
         }
 
         LlvmType returnType;
-        if (CilTranslator.IsInt32(method.ReturnType))
+        if (!CilTranslator.TryMapValueType(method.ReturnType, out returnType))
         {
-            returnType = LlvmType.I32;
-        }
-        else if (method.ReturnType.MetadataType == MetadataType.Void && !(method.ReturnType is TypeSpecification))
-        {
-            returnType = LlvmType.Void;
-        }
-        else
-        {
-            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32 and System.Void are supported.");
+            if (method.ReturnType.MetadataType == MetadataType.Void && !(method.ReturnType is TypeSpecification))
+            {
+                returnType = LlvmType.Void;
+            }
+            else
+            {
+                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.Single and System.Void are supported.");
+            }
         }
 
         MethodBody body = method.Body;
@@ -113,6 +112,9 @@ public sealed class CilTranslator
                     break;
                 case Code.Add:
                     success = this.TranslateAdd(method, instruction, stack, emitter, diagnostics);
+                    break;
+                case Code.Mul:
+                    success = this.TranslateMultiply(method, instruction, stack, emitter, diagnostics);
                     break;
                 case Code.Ret:
                     success = this.TranslateReturn(method, instruction, returnType, stack, emitter, diagnostics);
@@ -214,6 +216,16 @@ public sealed class CilTranslator
 
     private bool TranslateAdd(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
+        return this.TranslateBinary(method, instruction, stack, emitter, diagnostics, false);
+    }
+
+    private bool TranslateMultiply(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        return this.TranslateBinary(method, instruction, stack, emitter, diagnostics, true);
+    }
+
+    private bool TranslateBinary(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics, bool multiply)
+    {
         if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
         {
             return false;
@@ -221,17 +233,24 @@ public sealed class CilTranslator
 
         if (stack.Count < 2)
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL006", "add requires two evaluation stack values.", instruction);
+            return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires two evaluation stack values.", instruction);
         }
 
         LlvmValue right = stack.Pop();
         LlvmValue left = stack.Pop();
-        if (left.Type != LlvmType.I32 || right.Type != LlvmType.I32)
+        if (left.Type != right.Type || (left.Type != LlvmType.I32 && left.Type != LlvmType.Float))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL006", "add requires two System.Int32 values.", instruction);
+            return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires two values of the same supported numeric type; implicit conversions are not supported.", instruction);
         }
 
-        stack.Push(emitter.Add(left, right));
+        if (left.Type == LlvmType.I32)
+        {
+            stack.Push(multiply ? emitter.Multiply(left, right) : emitter.Add(left, right));
+        }
+        else
+        {
+            stack.Push(multiply ? emitter.FloatMultiply(left, right) : emitter.FloatAdd(left, right));
+        }
         return true;
     }
 
@@ -253,18 +272,34 @@ public sealed class CilTranslator
             return true;
         }
 
-        if (stack.Count != 1 || stack.Peek().Type != LlvmType.I32)
+        if (stack.Count != 1 || stack.Peek().Type != returnType)
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL006", "An integer return requires exactly one System.Int32 evaluation stack value.", instruction);
+            return CilTranslator.Fail(method, diagnostics, "CIL006", "A value return requires exactly one evaluation stack value matching the declared return type.", instruction);
         }
 
         emitter.Return(stack.Pop());
         return true;
     }
 
-    private static bool IsInt32(TypeReference type)
+    private static bool TryMapValueType(TypeReference type, out LlvmType mapped)
     {
-        return type.MetadataType == MetadataType.Int32 && !(type is TypeSpecification);
+        mapped = LlvmType.Void;
+        if (type is TypeSpecification)
+        {
+            return false;
+        }
+
+        switch (type.MetadataType)
+        {
+            case MetadataType.Int32:
+                mapped = LlvmType.I32;
+                return true;
+            case MetadataType.Single:
+                mapped = LlvmType.Float;
+                return true;
+            default:
+                return false;
+        }
     }
 
     private static bool ValidateNoOperand(MethodDefinition method, Instruction instruction, DiagnosticCollection diagnostics)

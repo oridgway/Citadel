@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Citadel.Compiler;
 
-/// <summary>Emits single-entry-block functions with i32 or void returns.</summary>
+/// <summary>Emits single-entry-block functions with i32, float or void returns.</summary>
 public sealed class LlvmEmitter
 {
     private readonly StringBuilder output;
@@ -47,9 +47,9 @@ public sealed class LlvmEmitter
 
         LlvmEmitter.ValidateFunctionName(name);
         ArgumentNullException.ThrowIfNull(parameterTypes);
-        if (resultType != LlvmType.Void && resultType != LlvmType.I32)
+        if (resultType != LlvmType.Void && resultType != LlvmType.I32 && resultType != LlvmType.Float)
         {
-            throw new ArgumentOutOfRangeException(nameof(resultType), "Only i32 and void function returns are supported.");
+            throw new ArgumentOutOfRangeException(nameof(resultType), "Only i32, float and void function returns are supported.");
         }
 
         foreach (LlvmType parameterType in parameterTypes)
@@ -101,26 +101,46 @@ public sealed class LlvmEmitter
 
     public LlvmValue Add(LlvmValue left, LlvmValue right)
     {
+        return this.EmitBinary("add", LlvmType.I32, left, right);
+    }
+
+    public LlvmValue Multiply(LlvmValue left, LlvmValue right)
+    {
+        return this.EmitBinary("mul", LlvmType.I32, left, right);
+    }
+
+    public LlvmValue FloatAdd(LlvmValue left, LlvmValue right)
+    {
+        return this.EmitBinary("fadd", LlvmType.Float, left, right);
+    }
+
+    public LlvmValue FloatMultiply(LlvmValue left, LlvmValue right)
+    {
+        return this.EmitBinary("fmul", LlvmType.Float, left, right);
+    }
+
+    private LlvmValue EmitBinary(string opcode, LlvmType type, LlvmValue left, LlvmValue right)
+    {
         this.RequireInstructionState();
-        this.ValidateIntegerOperand(left);
-        this.ValidateIntegerOperand(right);
+        this.ValidateOperand(left, type);
+        this.ValidateOperand(right, type);
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
-        this.localTypes.Add(operand, LlvmType.I32);
-        this.output.Append("    ").Append(operand).Append(" = add i32 ").Append(left.Operand).Append(", ").Append(right.Operand).Append('\n');
-        return new LlvmValue(LlvmType.I32, operand);
+        this.localTypes.Add(operand, type);
+        this.output.Append("    ").Append(operand).Append(" = ").Append(opcode).Append(' ').Append(LlvmEmitter.FormatType(type)).Append(' ').Append(left.Operand).Append(", ").Append(right.Operand).Append('\n');
+        return new LlvmValue(type, operand);
     }
 
     public void Return(LlvmValue value)
     {
         this.RequireInstructionState();
-        if (this.returnType != LlvmType.I32)
+        if (this.returnType == LlvmType.Void)
         {
-            throw new InvalidOperationException("An integer return requires an i32 function.");
+            throw new InvalidOperationException("A value return requires an i32 or float function.");
         }
 
-        this.ValidateIntegerOperand(value);
-        this.output.Append("    ret i32 ").Append(value.Operand).Append('\n');
+        this.ValidateOperand(value, this.returnType);
+        this.output.Append("    ret ").Append(LlvmEmitter.FormatType(this.returnType)).Append(' ').Append(value.Operand).Append('\n');
         this.terminated = true;
     }
 
@@ -197,6 +217,21 @@ public sealed class LlvmEmitter
             || value.Operand[0] == '+')
         {
             throw new ArgumentException("The operand must be a decimal i32 literal or a defined local value.", nameof(value));
+        }
+    }
+
+    private void ValidateOperand(LlvmValue value, LlvmType expectedType)
+    {
+        if (expectedType == LlvmType.I32)
+        {
+            this.ValidateIntegerOperand(value);
+            return;
+        }
+
+        if (value.Type != LlvmType.Float || string.IsNullOrEmpty(value.Operand)
+            || !this.localTypes.TryGetValue(value.Operand, out LlvmType actualType) || actualType != LlvmType.Float)
+        {
+            throw new ArgumentException("A defined float parameter or SSA operand is required; floating-point literals are not supported.", nameof(value));
         }
     }
 

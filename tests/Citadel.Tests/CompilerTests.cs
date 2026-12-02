@@ -52,6 +52,31 @@ public sealed class CompilerTests
         }
     }
 
+    [Fact]
+    public void CompilesRoslynProcessInReleaseFormAndRejectsDebugLocals()
+    {
+        string path = typeof(Arithmetic).Assembly.Location;
+        using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path);
+        MethodDefinition process = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Process");
+        DiagnosticCollection diagnostics = new DiagnosticCollection();
+        bool success = new CitadelCompiler().TryCompile(path, "Citadel.TestAssembly.Arithmetic::Process", new TargetConfiguration("thumbv7em-none-eabihf", "cortex-m7"), out string? ir, diagnostics);
+        if (process.Body.HasVariables)
+        {
+            Assert.False(success);
+            Assert.Null(ir);
+            Assert.Equal("CIL003", Assert.Single(diagnostics).Id);
+        }
+        else
+        {
+            Assert.True(success);
+            Assert.Empty(diagnostics);
+            Assert.Contains("define float @Arithmetic_Process__Single_Single_", ir);
+            Assert.Contains("%tmp0 = fmul float %arg0, %arg1\n    ret float %tmp0", ir);
+            Assert.DoesNotContain("double", ir);
+            Assert.DoesNotContain("fast", ir);
+        }
+    }
+
     [Theory]
     [InlineData("Example.Arithmetic::Bad", "CIL004", true)]
     [InlineData("Example.Arithmetic::Missing", "SEL003", false)]

@@ -216,7 +216,7 @@ public sealed class LlvmEmitterTests
         string initial = emitter.GetIr();
         Assert.Throws<ArgumentException>(() => emitter.BeginFunction("bad\nname", LlvmType.Void));
         Assert.Throws<ArgumentException>(() => emitter.BeginFunction("123", LlvmType.Void));
-        Assert.Throws<ArgumentOutOfRangeException>(() => emitter.BeginFunction("Bad", LlvmType.Float));
+        Assert.Throws<ArgumentOutOfRangeException>(() => emitter.BeginFunction("Bad", (LlvmType)(-1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => emitter.BeginFunction("Bad", (LlvmType)99));
         Assert.Throws<ArgumentOutOfRangeException>(() => emitter.BeginFunction("Bad", LlvmType.Void, LlvmType.Void));
         Assert.Throws<ArgumentOutOfRangeException>(() => emitter.BeginFunction("Bad", LlvmType.Void, (LlvmType)99));
@@ -239,6 +239,110 @@ public sealed class LlvmEmitterTests
         Assert.Throws<ArgumentException>(() => new TargetConfiguration("bad\"\n", "cortex-m7"));
         Assert.Throws<ArgumentException>(() => new TargetConfiguration(" ", "cortex-m7"));
         Assert.Throws<ArgumentException>(() => new TargetConfiguration("thumbv7em-none-eabihf", " "));
+    }
+
+    [Theory]
+    [InlineData("mul", LlvmType.I32)]
+    [InlineData("fadd", LlvmType.Float)]
+    [InlineData("fmul", LlvmType.Float)]
+    public void EmitsTypedArithmeticAndReturnsWithoutFlags(string operation, LlvmType type)
+    {
+        LlvmEmitter emitter = LlvmEmitterTests.CreateEmitter();
+        emitter.BeginFunction("Operation", type, type, type);
+        LlvmValue result = LlvmEmitterTests.EmitOperation(emitter, operation, emitter.GetParameter(0), emitter.GetParameter(1));
+        Assert.Equal(type, result.Type);
+        Assert.Equal("%tmp0", result.Operand);
+        emitter.Return(result);
+        emitter.EndFunction();
+        string llvmType = LlvmEmitter.FormatType(type);
+        Assert.Contains($"define {llvmType} @Operation({llvmType} %arg0, {llvmType} %arg1)", emitter.GetIr());
+        Assert.Contains($"    %tmp0 = {operation} {llvmType} %arg0, %arg1\n    ret {llvmType} %tmp0\n", emitter.GetIr());
+        Assert.DoesNotContain("nsw", emitter.GetIr());
+        Assert.DoesNotContain("nuw", emitter.GetIr());
+        Assert.DoesNotContain("fast", emitter.GetIr());
+        Assert.DoesNotContain("contract", emitter.GetIr());
+    }
+
+    [Fact]
+    public void ChainedFloatOperationsUseDefinedSsaAndDeterministicNumbering()
+    {
+        string? expected = null;
+        for (int iteration = 0; iteration < 2; iteration++)
+        {
+            LlvmEmitter emitter = LlvmEmitterTests.CreateEmitter();
+            emitter.BeginFunction("Chain", LlvmType.Float, LlvmType.Float, LlvmType.Float, LlvmType.I32);
+            LlvmValue sum = emitter.FloatAdd(emitter.GetParameter(0), emitter.GetParameter(1));
+            LlvmValue product = emitter.FloatMultiply(sum, emitter.GetParameter(1));
+            LlvmValue integer = emitter.Multiply(emitter.GetParameter(2), new LlvmValue(LlvmType.I32, "2"));
+            Assert.Equal("%tmp2", integer.Operand);
+            emitter.Return(product);
+            emitter.EndFunction();
+            Assert.Contains("%tmp1 = fmul float %tmp0, %arg1", emitter.GetIr());
+            if (expected != null)
+            {
+                Assert.Equal(expected, emitter.GetIr());
+            }
+
+            expected = emitter.GetIr();
+        }
+    }
+
+    [Theory]
+    [InlineData("mul")]
+    [InlineData("fadd")]
+    [InlineData("fmul")]
+    public void NewOperationsRejectInvalidStateAndTypes(string operation)
+    {
+        LlvmEmitter emitter = LlvmEmitterTests.CreateEmitter();
+        LlvmType type = operation == "mul" ? LlvmType.I32 : LlvmType.Float;
+        LlvmValue undefined = new LlvmValue(type, "%missing");
+        Assert.Throws<InvalidOperationException>(() => LlvmEmitterTests.EmitOperation(emitter, operation, undefined, undefined));
+        emitter.BeginFunction("Invalid", type, type, type == LlvmType.Float ? LlvmType.I32 : LlvmType.Float);
+        LlvmValue valid = emitter.GetParameter(0);
+        LlvmValue wrong = emitter.GetParameter(1);
+        Assert.Throws<ArgumentException>(() => LlvmEmitterTests.EmitOperation(emitter, operation, valid, wrong));
+        Assert.Throws<ArgumentException>(() => LlvmEmitterTests.EmitOperation(emitter, operation, wrong, valid));
+        Assert.Throws<ArgumentException>(() => LlvmEmitterTests.EmitOperation(emitter, operation, undefined, valid));
+        Assert.Throws<ArgumentException>(() => LlvmEmitterTests.EmitOperation(emitter, operation, valid, undefined));
+        Assert.Throws<ArgumentException>(() => emitter.Return(wrong));
+        LlvmValue result = LlvmEmitterTests.EmitOperation(emitter, operation, valid, valid);
+        Assert.Equal("%tmp0", result.Operand);
+        emitter.Return(result);
+        Assert.Throws<InvalidOperationException>(() => LlvmEmitterTests.EmitOperation(emitter, operation, valid, valid));
+        Assert.Throws<InvalidOperationException>(() => emitter.Return(result));
+        emitter.EndFunction();
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("0x3FF8000000000000")]
+    [InlineData("%missing")]
+    [InlineData("%arg1")]
+    [InlineData("%arg0\nret void")]
+    public void RejectsFloatLiteralsMalformedOperandsAndIncorrectLocalTypes(string operand)
+    {
+        LlvmEmitter emitter = LlvmEmitterTests.CreateEmitter();
+        emitter.BeginFunction("Invalid", LlvmType.Float, LlvmType.Float, LlvmType.I32);
+        LlvmValue value = new LlvmValue(LlvmType.Float, operand);
+        Assert.Throws<ArgumentException>(() => emitter.FloatAdd(value, emitter.GetParameter(0)));
+        Assert.Throws<ArgumentException>(() => emitter.FloatMultiply(emitter.GetParameter(0), value));
+        Assert.Throws<ArgumentException>(() => emitter.Return(value));
+        emitter.Return(emitter.GetParameter(0));
+        emitter.EndFunction();
+        Assert.DoesNotContain(" = ", emitter.GetIr().Substring(emitter.GetIr().IndexOf("define", StringComparison.Ordinal)));
+    }
+
+    private static LlvmValue EmitOperation(LlvmEmitter emitter, string operation, LlvmValue left, LlvmValue right)
+    {
+        switch (operation)
+        {
+            case "mul":
+                return emitter.Multiply(left, right);
+            case "fadd":
+                return emitter.FloatAdd(left, right);
+            default:
+                return emitter.FloatMultiply(left, right);
+        }
     }
 
     private static LlvmEmitter CreateEmitter()

@@ -35,7 +35,14 @@ public sealed class CilTranslatorTests
         }
 
         MethodDefinition process = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Process");
-        CilTranslatorTests.AssertFailure(process, "CIL002");
+        if (process.Body.HasVariables)
+        {
+            CilTranslatorTests.AssertFailure(process, "CIL003");
+        }
+        else
+        {
+            Assert.Contains("fmul float %arg0, %arg1", CilTranslatorTests.Translate(process, "RoslynProcess"));
+        }
     }
 
     [Theory]
@@ -117,7 +124,7 @@ public sealed class CilTranslatorTests
 
     [Theory]
     [InlineData(Code.Sub)]
-    [InlineData(Code.Mul)]
+    [InlineData(Code.Div)]
     [InlineData(Code.Add_Ovf)]
     [InlineData(Code.Ldc_I4_0)]
     [InlineData(Code.Ldloc_0)]
@@ -144,7 +151,7 @@ public sealed class CilTranslatorTests
     }
 
     [Theory]
-    [InlineData("float")]
+    [InlineData("double")]
     [InlineData("long")]
     [InlineData("bool")]
     [InlineData("object")]
@@ -159,8 +166,8 @@ public sealed class CilTranslatorTests
         TypeReference unsupported;
         switch (typeName)
         {
-            case "float":
-                unsupported = module.TypeSystem.Single;
+            case "double":
+                unsupported = module.TypeSystem.Double;
                 break;
             case "long":
                 unsupported = module.TypeSystem.Int64;
@@ -477,7 +484,7 @@ public sealed class CilTranslatorTests
     {
         using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
         MethodDefinition invalid = CilTranslatorTests.CreateMethod(assembly.MainModule, "Invalid", false, 2);
-        CilTranslatorTests.Append(invalid, OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Add, OpCodes.Mul);
+        CilTranslatorTests.Append(invalid, OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Add, OpCodes.Div);
         CilTranslator translator = new CilTranslator();
         LlvmEmitter discarded = CilTranslatorTests.CreateEmitter();
         DiagnosticCollection diagnostics = new DiagnosticCollection();
@@ -514,6 +521,136 @@ public sealed class CilTranslatorTests
         Assert.Equal("CIL004: [Assembly] Method IL_001f: Unsupported opcode.", diagnostic.ToString());
         Diagnostic unknown = new Diagnostic("CIL008", "Missing ret.", null, "Method");
         Assert.Equal("CIL008: Method: Missing ret.", unknown.ToString());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void TranslatesTypedAdditionAndMultiplication(bool floating, bool multiply)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Numeric", false, 2);
+        if (floating)
+        {
+            method.ReturnType = assembly.MainModule.TypeSystem.Single;
+            foreach (ParameterDefinition parameter in method.Parameters)
+            {
+                parameter.ParameterType = assembly.MainModule.TypeSystem.Single;
+            }
+        }
+
+        CilTranslatorTests.Append(method, OpCodes.Ldarg_1, OpCodes.Ldarg_0, multiply ? OpCodes.Mul : OpCodes.Add, OpCodes.Ret);
+        string output = CilTranslatorTests.Translate(method);
+        string operation = (floating ? "f" : string.Empty) + (multiply ? "mul" : "add");
+        string type = floating ? "float" : "i32";
+        Assert.Contains($"%tmp0 = {operation} {type} %arg1, %arg0\n    ret {type} %tmp0", output);
+        Assert.DoesNotContain("nsw", output);
+        Assert.DoesNotContain("nuw", output);
+        Assert.DoesNotContain("fast", output);
+        Assert.DoesNotContain("contract", output);
+        Assert.DoesNotContain("double", output);
+        Assert.Equal(output, CilTranslatorTests.Translate(method));
+    }
+
+    [Fact]
+    public void TranslatesChainedFloatArithmeticWithMixedParameterSignature()
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "FloatChain", false, 3);
+        method.ReturnType = assembly.MainModule.TypeSystem.Single;
+        method.Parameters[1].ParameterType = assembly.MainModule.TypeSystem.Single;
+        method.Parameters[2].ParameterType = assembly.MainModule.TypeSystem.Single;
+        CilTranslatorTests.Append(method, OpCodes.Ldarg_1, OpCodes.Ldarg_2, OpCodes.Add, OpCodes.Ldarg_2, OpCodes.Mul, OpCodes.Ret);
+        string ir = CilTranslatorTests.Translate(method);
+        Assert.Contains("define float @Translated(i32 %arg0, float %arg1, float %arg2)", ir);
+        Assert.Contains("%tmp0 = fadd float %arg1, %arg2\n    %tmp1 = fmul float %tmp0, %arg2\n    ret float %tmp1", ir);
+        method.Body.Instructions.Clear();
+        method.ReturnType = assembly.MainModule.TypeSystem.Int32;
+        CilTranslatorTests.Append(method, OpCodes.Ldarg_0, OpCodes.Ret);
+        Assert.Contains("ret i32 %arg0", CilTranslatorTests.Translate(method));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LoadsFloatParameterOperandsAndReturnsDirectly(bool shortForm)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "FloatArgument", false, 1);
+        method.ReturnType = assembly.MainModule.TypeSystem.Single;
+        method.Parameters[0].ParameterType = assembly.MainModule.TypeSystem.Single;
+        method.Body.Instructions.Add(Instruction.Create(shortForm ? OpCodes.Ldarg_S : OpCodes.Ldarg, method.Parameters[0]));
+        CilTranslatorTests.Append(method, OpCodes.Ret);
+        Assert.Contains("ret float %arg0", CilTranslatorTests.Translate(method));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void RejectsMixedArithmeticTypesInEitherOperandOrder(bool multiply, bool floatFirst)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Mixed", false, 2);
+        method.Parameters[floatFirst ? 0 : 1].ParameterType = assembly.MainModule.TypeSystem.Single;
+        CilTranslatorTests.Append(method, OpCodes.Ldarg_0, OpCodes.Ldarg_1, multiply ? OpCodes.Mul : OpCodes.Add, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, "CIL006", method.Body.Instructions[2]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RejectsReturnTypeMismatchWithoutConversions(bool floatReturn)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "ReturnMismatch", false, 1);
+        if (floatReturn)
+        {
+            method.ReturnType = assembly.MainModule.TypeSystem.Single;
+        }
+        else
+        {
+            method.Parameters[0].ParameterType = assembly.MainModule.TypeSystem.Single;
+        }
+
+        CilTranslatorTests.Append(method, OpCodes.Ldarg_0, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, "CIL006", method.Body.Instructions[1]);
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    public void RejectsFloatBinaryStackUnderflow(bool multiply, int depth)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "FloatUnderflow", false, 1);
+        method.ReturnType = assembly.MainModule.TypeSystem.Single;
+        method.Parameters[0].ParameterType = assembly.MainModule.TypeSystem.Single;
+        if (depth == 1)
+        {
+            CilTranslatorTests.Append(method, OpCodes.Ldarg_0);
+        }
+
+        CilTranslatorTests.Append(method, multiply ? OpCodes.Mul : OpCodes.Add, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, "CIL006", method.Body.Instructions[depth]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RejectsFloatingPointConstants(bool doublePrecision)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Literal", false, 0);
+        method.ReturnType = assembly.MainModule.TypeSystem.Single;
+        method.Body.Instructions.Add(doublePrecision ? Instruction.Create(OpCodes.Ldc_R8, 1.0) : Instruction.Create(OpCodes.Ldc_R4, 1.0f));
+        CilTranslatorTests.Append(method, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, "CIL004", method.Body.Instructions[0]);
     }
 
     private static AssemblyDefinition CreateAssembly()

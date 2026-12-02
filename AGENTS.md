@@ -140,6 +140,17 @@ Hash collisions must never silently conflate distinct methods.
 
 The mangling format is an internal compiler convention, not a stable public ABI.
 
+### A-11 — Initial floating-point evaluation policy
+
+- Citadel initially uses native IEEE-754 binary32 evaluation for supported System.Single arithmetic.
+- This is an explicit implementation choice for the CIL floating-point evaluation type F.
+- Do not implicitly promote single-precision operands to double precision.
+- Do not introduce fast-math flags, reassociation, approximate arithmetic or implicit fused operations.
+- Floating-point behavior must remain consistent with this evaluation policy.
+- Target FPU configuration, rounding modes and subnormal handling must be considered during native execution testing.
+
+This policy does not establish complete ECMA-335 floating-point support.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

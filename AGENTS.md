@@ -128,6 +128,18 @@ Use explicit target configuration. Cortex-M7 is the primary production target, C
 - Desktop regression testing supplements rather than replaces ARM-specific testing.
 - LLVM remains the authoritative source of target data layout and native code generation information.
 
+### A-10 — Readable symbol mangling
+
+Generated symbols consist of a human-readable method representation followed by a deterministic 64-bit SHA-256-derived identity suffix.
+
+Preserve the existing canonical method identity encoding for hashing.
+
+Symbol names must be deterministic, culture-independent and compatible with LLVM identifier restrictions.
+
+Hash collisions must never silently conflate distinct methods.
+
+The mangling format is an internal compiler convention, not a stable public ABI.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

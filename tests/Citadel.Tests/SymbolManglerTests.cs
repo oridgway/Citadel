@@ -1,6 +1,10 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Citadel.Compiler;
 using Mono.Cecil;
+using BindingFlags = System.Reflection.BindingFlags;
+using FieldInfo = System.Reflection.FieldInfo;
 
 namespace Citadel.Tests;
 
@@ -12,13 +16,17 @@ public sealed class SymbolManglerTests
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         SymbolMangler mangler = new SymbolMangler();
         string symbol = mangler.Mangle(fixture.AddMethod);
-        Assert.StartsWith("citadel_v1_", symbol);
+        Assert.Matches("^Arithmetic_Add__Int32_Int32_[0-9A-F]{16}$", symbol);
+        Assert.Equal(symbol, mangler.Mangle(fixture.AddMethod));
         Assert.Equal(symbol, new SymbolMangler().Mangle(fixture.AddMethod));
         CultureInfo original = CultureInfo.CurrentCulture;
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
             Assert.Equal(symbol, mangler.Mangle(fixture.AddMethod));
+            Assert.Equal(symbol, new SymbolMangler().Mangle(fixture.AddMethod));
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ar-EG");
+            Assert.Equal(symbol, new SymbolMangler().Mangle(fixture.AddMethod));
         }
         finally
         {
@@ -125,5 +133,123 @@ public sealed class SymbolManglerTests
         string firstScope = mangler.Mangle(method);
         second.Scope = new AssemblyNameReference("Another", new Version(1, 0));
         Assert.NotEqual(firstScope, mangler.Mangle(method));
+    }
+
+    [Fact]
+    public void SuffixIsFirstEightSha256BytesOfUnchangedCanonicalIdentity()
+    {
+        using CompilationTestAssembly fixture = new CompilationTestAssembly();
+        string identity = SymbolManglerTests.CreateExpectedAddIdentity(fixture);
+        string digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+        string symbol = new SymbolMangler().Mangle(fixture.AddMethod);
+        Assert.Equal("Arithmetic_Add__Int32_Int32_" + digest.Substring(0, 16), symbol);
+        Assert.Equal(16, symbol.Substring(symbol.LastIndexOf('_') + 1).Length);
+    }
+
+    [Fact]
+    public void ReadableParametersUseTypeNamesInSignatureOrder()
+    {
+        using CompilationTestAssembly fixture = new CompilationTestAssembly();
+        MethodDefinition method = fixture.AddMethod;
+        SymbolMangler mangler = new SymbolMangler();
+        method.Name = "Process";
+        method.Parameters[0].ParameterType = method.Module.TypeSystem.Single;
+        Assert.Matches("^Arithmetic_Process__Single_Int32_[0-9A-F]{16}$", mangler.Mangle(method));
+        method.Parameters[0].ParameterType = method.Module.TypeSystem.Int32;
+        method.Parameters[1].ParameterType = method.Module.TypeSystem.Single;
+        Assert.Matches("^Arithmetic_Process__Int32_Single_[0-9A-F]{16}$", mangler.Mangle(method));
+    }
+
+    [Fact]
+    public void EmptyParameterListIsVoidIndependentlyOfReturnType()
+    {
+        using CompilationTestAssembly fixture = new CompilationTestAssembly();
+        MethodDefinition method = CompilationTestAssembly.CreateMethod(fixture.Assembly.MainModule, "Example", "Arithmetic", "Empty", fixture.Assembly.MainModule.TypeSystem.Void);
+        SymbolMangler mangler = new SymbolMangler();
+        string voidReturn = mangler.Mangle(method);
+        Assert.Matches("^Arithmetic_Empty__Void_[0-9A-F]{16}$", voidReturn);
+        method.ReturnType = method.Module.TypeSystem.Int32;
+        string integerReturn = mangler.Mangle(method);
+        Assert.Matches("^Arithmetic_Empty__Void_[0-9A-F]{16}$", integerReturn);
+        Assert.NotEqual(voidReturn, integerReturn);
+    }
+
+    [Theory]
+    [InlineData("9-Arithmetic", "Add.Value", "_9_Arithmetic_Add_Value__Int32_Int32_")]
+    [InlineData("Arithmetic", "µ", "Arithmetic____Int32_Int32_")]
+    [InlineData("A_B", "C_D", "A_B_C_D__Int32_Int32_")]
+    [InlineData("A/B", "<Run>", "A_B__Run___Int32_Int32_")]
+    public void SanitizesReadablePrefixForEmitter(string typeName, string methodName, string expectedPrefix)
+    {
+        using CompilationTestAssembly fixture = new CompilationTestAssembly();
+        fixture.AddMethod.DeclaringType.Name = typeName;
+        fixture.AddMethod.Name = methodName;
+        string symbol = new SymbolMangler().Mangle(fixture.AddMethod);
+        Assert.StartsWith(expectedPrefix, symbol);
+        LlvmEmitter emitter = new LlvmEmitter(new TargetConfiguration("thumbv7em-none-eabihf", "cortex-m7"));
+        emitter.BeginFunction(symbol, LlvmType.Void);
+        emitter.ReturnVoid();
+        emitter.EndFunction();
+        Assert.Contains("@" + symbol, emitter.GetIr());
+    }
+
+    [Fact]
+    public void SanitizationAndNamespaceChangesDoNotConflateIdentityHashes()
+    {
+        using CompilationTestAssembly fixture = new CompilationTestAssembly();
+        ModuleDefinition module = fixture.Assembly.MainModule;
+        MethodDefinition first = CompilationTestAssembly.CreateMethod(module, "Example.One", "A-B", "Run.Value", module.TypeSystem.Void);
+        MethodDefinition second = CompilationTestAssembly.CreateMethod(module, "Example.One", "A_B", "Run_Value", module.TypeSystem.Void);
+        MethodDefinition third = CompilationTestAssembly.CreateMethod(module, "Example.Two", "A_B", "Run_Value", module.TypeSystem.Void);
+        SymbolMangler mangler = new SymbolMangler();
+        string firstSymbol = mangler.Mangle(first);
+        string secondSymbol = mangler.Mangle(second);
+        string thirdSymbol = mangler.Mangle(third);
+        Assert.Equal(firstSymbol.Substring(0, firstSymbol.Length - 17), secondSymbol.Substring(0, secondSymbol.Length - 17));
+        Assert.Equal(secondSymbol.Substring(0, secondSymbol.Length - 17), thirdSymbol.Substring(0, thirdSymbol.Length - 17));
+        Assert.NotEqual(firstSymbol, secondSymbol);
+        Assert.NotEqual(secondSymbol, thirdSymbol);
+        Assert.NotEqual(firstSymbol, thirdSymbol);
+    }
+
+    [Fact]
+    public void CollisionGuardRejectsDistinctIdentitiesWithoutRenamingOrGlobalState()
+    {
+        using CompilationTestAssembly fixture = new CompilationTestAssembly();
+        SymbolMangler mangler = new SymbolMangler();
+        string symbol = mangler.Mangle(fixture.AddMethod);
+        // Seed the otherwise impractical 64-bit collision through private state.
+        // Production hashing stays fixed; there is no configurable hash seam.
+        FieldInfo field = typeof(SymbolMangler).GetField("identitiesBySymbol", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Dictionary<string, string> identities = (Dictionary<string, string>)field.GetValue(mangler)!;
+        Assert.Single(identities);
+        string identity = identities[symbol];
+        Assert.Equal(SymbolManglerTests.CreateExpectedAddIdentity(fixture), identity);
+        identities[symbol] = "a distinct canonical identity";
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => mangler.Mangle(fixture.AddMethod));
+        Assert.Contains("collision", exception.Message);
+        Assert.Contains(symbol, exception.Message);
+        Assert.Single(identities);
+        Assert.Equal("a distinct canonical identity", identities[symbol]);
+        Assert.Equal(symbol, new SymbolMangler().Mangle(fixture.AddMethod));
+        identities[symbol] = identity;
+        Assert.Equal(symbol, mangler.Mangle(fixture.AddMethod));
+        Assert.Single(identities);
+    }
+
+    private static string CreateExpectedAddIdentity(CompilationTestAssembly fixture)
+    {
+        // Snapshot of the previous canonical field order for the fixture's Add.
+        // Keep this independent of production identity generation and sanitizing.
+        string scope = fixture.Assembly.MainModule.TypeSystem.Int32.Scope.ToString()!;
+        string[] fields = new string[]
+        {
+            fixture.Assembly.Name.FullName, "Pipeline.dll", "1", "Example", "Arithmetic",
+            "Add", "0", "0", "0", "0",
+            "System.Int32", scope, "1", "System", "Int32", "2",
+            "System.Int32", scope, "1", "System", "Int32",
+            "System.Int32", scope, "1", "System", "Int32"
+        };
+        return "citadel_v1_" + string.Join("_", fields.Select(field => Convert.ToHexString(Encoding.UTF8.GetBytes(field))));
     }
 }

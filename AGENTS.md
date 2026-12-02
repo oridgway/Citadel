@@ -167,6 +167,19 @@ External LLVM and Clang process orchestration initially belongs exclusively to t
 
 Native differential tests exercise unoptimized, production-optimized and size-optimized configurations. Distinguish LLVM IR optimization from native backend optimization.
 
+### A-16 — Optimization philosophy
+
+**Express semantics correctly. Let LLVM optimize them.**
+
+- Prioritize correctness, faithful language semantics and predictable execution over instruction-level optimization.
+- Generate straightforward, semantically accurate LLVM IR and rely on LLVM's established optimization capabilities.
+- Avoid custom optimization passes and target-specific instruction selection unless a demonstrated requirement justifies them.
+- Treat machine-code size, instruction counts and comparisons against Clang as informational performance metrics, not correctness requirements.
+- Investigate performance issues through profiling, measurement and representative workloads rather than pursuing idealized assembly output.
+- Preserve access to compiler intrinsics and assembly as escape hatches where precise hardware control or specialized optimization is required.
+
+Citadel is not required to match or outperform Clang. Its objective is to provide correct, predictable and reasonably efficient native C# execution for systems programming.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

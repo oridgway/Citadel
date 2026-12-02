@@ -145,4 +145,49 @@ public static class Arithmetic
     {
         return (value * 0.5f + -1.5f) * 2.0f;
     }
+
+    public static int Subtract(int a, int b)
+    {
+        return unchecked(a - b);
+    }
+
+    public static int Negate(int value)
+    {
+        return unchecked(-value);
+    }
+
+    public static float FloatSubtract(float a, float b)
+    {
+        return a - b;
+    }
+
+    public static float FloatNegate(float value)
+    {
+        return -value;
+    }
+
+    public static float FloatDivide(float a, float b)
+    {
+        return a / b;
+    }
+
+    public static int IntegerArithmeticChain(int a, int b)
+    {
+        return unchecked(-(a - b) * (a + 3));
+    }
+
+    public static float FloatArithmeticChain(float a, float b)
+    {
+        return -(a - b) / (a + 0.5f);
+    }
+
+    public static int SubtractConstant(int value)
+    {
+        return unchecked(value - int.MinValue);
+    }
+
+    public static float FloatDivideConstant(float value)
+    {
+        return value / -1.5f;
+    }
 }

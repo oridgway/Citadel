@@ -111,9 +111,6 @@ public sealed class CilTranslator
                 case Code.Ldarg_S:
                     success = this.TranslateParameterArgument(method, instruction, stack, emitter, diagnostics);
                     break;
-                case Code.Add:
-                    success = this.TranslateAdd(method, instruction, stack, emitter, diagnostics);
-                    break;
                 case Code.Ldc_I4_M1:
                 case Code.Ldc_I4_0:
                 case Code.Ldc_I4_1:
@@ -131,9 +128,26 @@ public sealed class CilTranslator
                 case Code.Ldc_R4:
                     success = this.TranslateFloatConstant(method, instruction, stack, diagnostics);
                     break;
+                case Code.Add:
+                case Code.Sub:
                 case Code.Mul:
-                    success = this.TranslateMultiply(method, instruction, stack, emitter, diagnostics);
+                case Code.Div:
+                    success = this.TranslateBinary(method, instruction, stack, emitter, diagnostics);
                     break;
+                case Code.Neg:
+                    success = this.TranslateNegate(method, instruction, stack, emitter, diagnostics);
+                    break;
+                case Code.Div_Un:
+                case Code.Add_Ovf:
+                case Code.Add_Ovf_Un:
+                case Code.Sub_Ovf:
+                case Code.Sub_Ovf_Un:
+                case Code.Mul_Ovf:
+                case Code.Mul_Ovf_Un:
+                    return CilTranslator.Fail(method, diagnostics, "CIL004", $"Instruction '{instruction.OpCode.Name}' requires unsupported exception semantics (A-17).", instruction);
+                case Code.Rem:
+                case Code.Rem_Un:
+                    return CilTranslator.Fail(method, diagnostics, "CIL004", $"Instruction '{instruction.OpCode.Name}' is unsupported: integer remainder requires exception semantics (A-17); floating-point remainder requires a mathematical runtime support policy.", instruction);
                 case Code.Ret:
                     success = this.TranslateReturn(method, instruction, returnType, stack, emitter, diagnostics);
                     terminated = success;
@@ -279,17 +293,33 @@ public sealed class CilTranslator
         return true;
     }
 
-    private bool TranslateAdd(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateNegate(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
-        return this.TranslateBinary(method, instruction, stack, emitter, diagnostics, false);
+        if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
+        {
+            return false;
+        }
+
+        if (stack.Count < 1)
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", "neg requires one supported numeric evaluation stack value.", instruction);
+        }
+
+        LlvmValue value = stack.Pop();
+        switch (value.Type)
+        {
+            case LlvmType.I32:
+                stack.Push(emitter.Negate(value));
+                return true;
+            case LlvmType.Float:
+                stack.Push(emitter.FloatNegate(value));
+                return true;
+            default:
+                return CilTranslator.Fail(method, diagnostics, "CIL006", "neg requires a supported numeric type.", instruction);
+        }
     }
 
-    private bool TranslateMultiply(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
-    {
-        return this.TranslateBinary(method, instruction, stack, emitter, diagnostics, true);
-    }
-
-    private bool TranslateBinary(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics, bool multiply)
+    private bool TranslateBinary(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
         {
@@ -308,14 +338,32 @@ public sealed class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires two values of the same supported numeric type; implicit conversions are not supported.", instruction);
         }
 
-        if (left.Type == LlvmType.I32)
+        bool integer = left.Type == LlvmType.I32;
+        LlvmValue result;
+        switch (instruction.OpCode.Code)
         {
-            stack.Push(multiply ? emitter.Multiply(left, right) : emitter.Add(left, right));
+            case Code.Add:
+                result = integer ? emitter.Add(left, right) : emitter.FloatAdd(left, right);
+                break;
+            case Code.Sub:
+                result = integer ? emitter.Subtract(left, right) : emitter.FloatSubtract(left, right);
+                break;
+            case Code.Mul:
+                result = integer ? emitter.Multiply(left, right) : emitter.FloatMultiply(left, right);
+                break;
+            case Code.Div:
+                if (integer)
+                {
+                    return CilTranslator.Fail(method, diagnostics, "CIL004", "Integer division requires unsupported divide-by-zero and overflow exception semantics (A-17).", instruction);
+                }
+
+                result = emitter.FloatDivide(left, right);
+                break;
+            default:
+                throw new InvalidOperationException("Unexpected binary arithmetic opcode.");
         }
-        else
-        {
-            stack.Push(multiply ? emitter.FloatMultiply(left, right) : emitter.FloatAdd(left, right));
-        }
+
+        stack.Push(result);
         return true;
     }
 

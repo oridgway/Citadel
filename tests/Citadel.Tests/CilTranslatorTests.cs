@@ -123,10 +123,10 @@ public sealed class CilTranslatorTests
     }
 
     [Theory]
-    [InlineData(Code.Sub)]
+    [InlineData(Code.Rem)]
     [InlineData(Code.Div)]
     [InlineData(Code.Add_Ovf)]
-    [InlineData(Code.Neg)]
+    [InlineData(Code.Div_Un)]
     [InlineData(Code.Ldloc_0)]
     [InlineData(Code.Volatile)]
     [InlineData(Code.Tail)]

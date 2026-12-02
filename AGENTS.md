@@ -180,6 +180,77 @@ Native differential tests exercise unoptimized, production-optimized and size-op
 
 Citadel is not required to match or outperform Clang. Its objective is to provide correct, predictable and reasonably efficient native C# execution for systems programming.
 
+### A-17 — Exception semantics and arithmetic faults
+
+- Proper C# exception handling is a long-term objective, including exception propagation, catch handlers, finally blocks and stack unwinding.
+- Exception handling must not inherently require garbage collection or an operating system.
+- Do not silently replace defined CIL exceptional behaviour with LLVM undefined behaviour.
+- Operations requiring unsupported exception semantics must be explicitly rejected until an appropriate implementation exists.
+- Defer integer division, integer remainder and checked arithmetic until the necessary control-flow and fault-handling infrastructure is available.
+- Alternative exception policies for freestanding and resource-constrained applications may be considered in the future, but must be explicit and documented.
+
+The absence of exception support during early development is a temporary implementation limitation, not a permanent language restriction.
+
+### A-18 — Type system architecture
+
+Maintain separate representations for:
+
+- `CilType` — Declared types and their semantic properties.
+- `CilStackType` — CIL evaluation stack categories.
+- `LlvmType` — Native LLVM type representations.
+- `CilStackValue` — An immutable association between a CIL evaluation stack category and an LLVM value.
+
+Do not conflate declared types, evaluation stack categories, storage representations or native ABI representations.
+
+The LLVM emitter must remain independent of CIL type semantics.
+
+Initially use simple enumerations, immutable value structures and explicit mapping functions.
+
+Evolve towards a comprehensive compiler type system when concrete requirements justify it, rather than introducing speculative type hierarchies.
+
+### A-19 — Primitive type representation
+
+- Preserve the natural storage widths of primitive types.
+- Follow CIL evaluation stack widening and narrowing semantics.
+- Represent Boolean storage using i8 and Boolean evaluation stack values using i32.
+- Use i1 for LLVM comparison results and conditional branches.
+- Preserve signedness where required by declared types, storage operations, conversions and instruction semantics.
+- Do not conflate Boolean representation with hardware register access widths.
+- Hardware memory accesses must preserve explicitly requested access widths.
+- Allow LLVM to eliminate unnecessary representation conversions through optimization.
+
+Native calling conventions and ABI representations remain separate from storage and evaluation stack representations.
+
+### A-20 — Native-sized integers
+
+- Defer support for native-sized integers (`nint` and `nuint`) until pointer and native memory operations are introduced.
+- Native integer widths must be determined by the compilation target, not the architecture hosting the compiler.
+- Introduce target layout information when concrete requirements justify it.
+- LLVM remains the authoritative source of target data layout.
+- Avoid implementing an independent general-purpose data layout engine.
+
+### A-21 — Floating-point evaluation types
+
+- Represent floating-point values using the common CIL Float evaluation stack category while retaining their actual precision in the underlying LlvmValue.
+- Evaluate single-precision arithmetic using IEEE-754 binary32.
+- Evaluate double-precision arithmetic using IEEE-754 binary64.
+- Preserve programmer-specified precision without unnecessary promotion or demotion.
+- Implement precision changes according to CIL conversion and evaluation semantics.
+- Initially reject mixed-precision operations whose semantics are not yet supported.
+- Preserve the floating-point correctness requirements established in A-11.
+
+Performance considerations must not silently alter the numerical precision requested by the programmer.
+
+### A-22 — Native calling conventions
+
+- Distinguish native ABI representations from declared types, storage representations and CIL evaluation stack categories.
+- Provide LLVM with the target-specific calling convention information and parameter or return attributes required for correct native execution.
+- Rely on LLVM for calling convention implementation, register allocation and argument placement.
+- Use Clang as a reference for verifying relevant ABI properties.
+- Prioritize correct calls between Citadel-generated functions and interoperability with handwritten assembly where required.
+- Defer comprehensive external C library interoperability until concrete requirements justify it.
+- Avoid implementing an independent general-purpose ABI engine.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

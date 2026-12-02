@@ -97,3 +97,48 @@ float FloatConstantChain(float value)
 {
     return (value * 0.5f + -1.5f) * 2.0f;
 }
+
+int Subtract(int a, int b)
+{
+    return a - b;
+}
+
+int Negate(int value)
+{
+    return -value;
+}
+
+float FloatSubtract(float a, float b)
+{
+    return a - b;
+}
+
+float FloatNegate(float value)
+{
+    return -value;
+}
+
+float FloatDivide(float a, float b)
+{
+    return a / b;
+}
+
+int IntegerArithmeticChain(int a, int b)
+{
+    return -(a - b) * (a + 3);
+}
+
+float FloatArithmeticChain(float a, float b)
+{
+    return -(a - b) / (a + 0.5f);
+}
+
+int SubtractConstant(int value)
+{
+    return value - (-2147483647 - 1);
+}
+
+float FloatDivideConstant(float value)
+{
+    return value / -1.5f;
+}

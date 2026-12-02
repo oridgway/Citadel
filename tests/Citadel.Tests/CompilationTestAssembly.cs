@@ -16,7 +16,7 @@ internal sealed class CompilationTestAssembly : IDisposable
         this.AddMethod = CompilationTestAssembly.CreateMethod(module, "Example", "Arithmetic", "Add", module.TypeSystem.Int32, module.TypeSystem.Int32, module.TypeSystem.Int32);
         CompilationTestAssembly.Append(this.AddMethod, OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Add, OpCodes.Ret);
         MethodDefinition bad = CompilationTestAssembly.CreateMethod(module, "Example", "Arithmetic", "Bad", module.TypeSystem.Int32, module.TypeSystem.Int32, module.TypeSystem.Int32);
-        CompilationTestAssembly.Append(bad, OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Add, OpCodes.Div, OpCodes.Ret);
+        CompilationTestAssembly.Append(bad, OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Add, OpCodes.Rem, OpCodes.Ret);
     }
 
     public AssemblyDefinition Assembly { get; }

@@ -80,6 +80,33 @@ public sealed class CortexM7CodegenTests
     [InlineData("FloatConstantChain", NativeOptimization.Debug)]
     [InlineData("FloatConstantChain", NativeOptimization.Release)]
     [InlineData("FloatConstantChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("Subtract", NativeOptimization.Debug)]
+    [InlineData("Subtract", NativeOptimization.Release)]
+    [InlineData("Subtract", NativeOptimization.ReleaseSmall)]
+    [InlineData("Negate", NativeOptimization.Debug)]
+    [InlineData("Negate", NativeOptimization.Release)]
+    [InlineData("Negate", NativeOptimization.ReleaseSmall)]
+    [InlineData("FloatSubtract", NativeOptimization.Debug)]
+    [InlineData("FloatSubtract", NativeOptimization.Release)]
+    [InlineData("FloatSubtract", NativeOptimization.ReleaseSmall)]
+    [InlineData("FloatNegate", NativeOptimization.Debug)]
+    [InlineData("FloatNegate", NativeOptimization.Release)]
+    [InlineData("FloatNegate", NativeOptimization.ReleaseSmall)]
+    [InlineData("FloatDivide", NativeOptimization.Debug)]
+    [InlineData("FloatDivide", NativeOptimization.Release)]
+    [InlineData("FloatDivide", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerArithmeticChain", NativeOptimization.Debug)]
+    [InlineData("IntegerArithmeticChain", NativeOptimization.Release)]
+    [InlineData("IntegerArithmeticChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("FloatArithmeticChain", NativeOptimization.Debug)]
+    [InlineData("FloatArithmeticChain", NativeOptimization.Release)]
+    [InlineData("FloatArithmeticChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("SubtractConstant", NativeOptimization.Debug)]
+    [InlineData("SubtractConstant", NativeOptimization.Release)]
+    [InlineData("SubtractConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("FloatDivideConstant", NativeOptimization.Debug)]
+    [InlineData("FloatDivideConstant", NativeOptimization.Release)]
+    [InlineData("FloatDivideConstant", NativeOptimization.ReleaseSmall)]
     public void VerifiesArmCodeAndComparesClang(string method, NativeOptimization optimization)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
@@ -201,6 +228,43 @@ public sealed class CortexM7CodegenTests
             case "MultiplyAdd":
                 Assert.True(report.Instructions.Any(instruction => instruction.StartsWith("mla ", StringComparison.Ordinal))
                     || (report.Instructions.Any(instruction => Regex.IsMatch(instruction, @"^muls?(?:\.w)? ")) && report.Instructions.Any(instruction => Regex.IsMatch(instruction, @"^adds?(?:\.w)? "))));
+                break;
+            case "Subtract":
+            case "Negate":
+            case "IntegerArithmeticChain":
+            case "SubtractConstant":
+                Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r0(?:,|$)"));
+                if (method == "Subtract" || method == "Negate")
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:subs?|rsbs?|negs?)(?:\.w)? "));
+                }
+
+                break;
+            case "FloatSubtract":
+            case "FloatNegate":
+            case "FloatDivide":
+            case "FloatArithmeticChain":
+            case "FloatDivideConstant":
+                Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+s0(?:,|$)"));
+                if (method == "FloatSubtract")
+                {
+                    Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vsub.f32 ", StringComparison.Ordinal));
+                }
+                else if (method == "FloatNegate")
+                {
+                    Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vneg.f32 ", StringComparison.Ordinal));
+                }
+                else
+                {
+                    Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vdiv.f32 ", StringComparison.Ordinal));
+                }
+
+                if (optimization != NativeOptimization.Debug && (method == "FloatSubtract" || method == "FloatDivide"))
+                {
+                    string mnemonic = method == "FloatSubtract" ? "vsub.f32" : "vdiv.f32";
+                    Assert.Contains(mnemonic + " s0, s0, s1", report.Instructions);
+                }
+
                 break;
             case "FloatAdd":
                 Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vadd.f32 ", StringComparison.Ordinal));

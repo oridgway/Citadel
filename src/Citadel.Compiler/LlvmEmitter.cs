@@ -188,6 +188,37 @@ public sealed class LlvmEmitter
         return this.EmitBinary("fmul", LlvmType.Float, left, right);
     }
 
+    public LlvmValue Subtract(LlvmValue left, LlvmValue right)
+    {
+        return this.EmitBinary("sub", LlvmType.I32, left, right);
+    }
+
+    public LlvmValue Negate(LlvmValue value)
+    {
+        return this.Subtract(new LlvmValue(LlvmType.I32, "0"), value);
+    }
+
+    public LlvmValue FloatSubtract(LlvmValue left, LlvmValue right)
+    {
+        return this.EmitBinary("fsub", LlvmType.Float, left, right);
+    }
+
+    public LlvmValue FloatDivide(LlvmValue left, LlvmValue right)
+    {
+        return this.EmitBinary("fdiv", LlvmType.Float, left, right);
+    }
+
+    public LlvmValue FloatNegate(LlvmValue value)
+    {
+        this.RequireInstructionState();
+        this.ValidateOperand(value, LlvmType.Float);
+        string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
+        this.nextTemporary = checked(this.nextTemporary + 1);
+        this.localTypes.Add(operand, LlvmType.Float);
+        this.output.Append("    ").Append(operand).Append(" = fneg float ").Append(value.Operand).Append('\n');
+        return new LlvmValue(LlvmType.Float, operand);
+    }
+
     private LlvmValue EmitBinary(string opcode, LlvmType type, LlvmValue left, LlvmValue right)
     {
         this.RequireInstructionState();

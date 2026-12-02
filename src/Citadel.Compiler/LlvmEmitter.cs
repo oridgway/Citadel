@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Citadel.Compiler;
 
-/// <summary>Emits single-entry-block functions with i32, float or void returns.</summary>
+/// <summary>Emits single-entry-block functions with i32, i64, float or void returns.</summary>
 public sealed class LlvmEmitter
 {
     private readonly StringBuilder output;
@@ -31,6 +31,8 @@ public sealed class LlvmEmitter
                 return "void";
             case LlvmType.I32:
                 return "i32";
+            case LlvmType.I64:
+                return "i64";
             case LlvmType.Float:
                 return "float";
             default:
@@ -116,14 +118,14 @@ public sealed class LlvmEmitter
 
         LlvmEmitter.ValidateFunctionName(name);
         ArgumentNullException.ThrowIfNull(parameterTypes);
-        if (resultType != LlvmType.Void && resultType != LlvmType.I32 && resultType != LlvmType.Float)
+        if (resultType != LlvmType.Void && resultType != LlvmType.I32 && resultType != LlvmType.I64 && resultType != LlvmType.Float)
         {
-            throw new ArgumentOutOfRangeException(nameof(resultType), "Only i32, float and void function returns are supported.");
+            throw new ArgumentOutOfRangeException(nameof(resultType), "Only i32, i64, float and void function returns are supported.");
         }
 
         foreach (LlvmType parameterType in parameterTypes)
         {
-            if (parameterType != LlvmType.I32 && parameterType != LlvmType.Float)
+            if (parameterType != LlvmType.I32 && parameterType != LlvmType.I64 && parameterType != LlvmType.Float)
             {
                 throw new ArgumentOutOfRangeException(nameof(parameterTypes), "Parameters must have a supported non-void type.");
             }
@@ -170,12 +172,12 @@ public sealed class LlvmEmitter
 
     public LlvmValue Add(LlvmValue left, LlvmValue right)
     {
-        return this.EmitBinary("add", LlvmType.I32, left, right);
+        return this.EmitBinary("add", LlvmEmitter.GetIntegerType(left), left, right);
     }
 
     public LlvmValue Multiply(LlvmValue left, LlvmValue right)
     {
-        return this.EmitBinary("mul", LlvmType.I32, left, right);
+        return this.EmitBinary("mul", LlvmEmitter.GetIntegerType(left), left, right);
     }
 
     public LlvmValue FloatAdd(LlvmValue left, LlvmValue right)
@@ -190,12 +192,12 @@ public sealed class LlvmEmitter
 
     public LlvmValue Subtract(LlvmValue left, LlvmValue right)
     {
-        return this.EmitBinary("sub", LlvmType.I32, left, right);
+        return this.EmitBinary("sub", LlvmEmitter.GetIntegerType(left), left, right);
     }
 
     public LlvmValue Negate(LlvmValue value)
     {
-        return this.Subtract(new LlvmValue(LlvmType.I32, "0"), value);
+        return this.Subtract(new LlvmValue(LlvmEmitter.GetIntegerType(value), "0"), value);
     }
 
     public LlvmValue FloatSubtract(LlvmValue left, LlvmValue right)
@@ -219,6 +221,16 @@ public sealed class LlvmEmitter
         return new LlvmValue(LlvmType.Float, operand);
     }
 
+    private static LlvmType GetIntegerType(LlvmValue value)
+    {
+        if (value.Type != LlvmType.I32 && value.Type != LlvmType.I64)
+        {
+            throw new ArgumentException("An i32 or i64 operand is required.", nameof(value));
+        }
+
+        return value.Type;
+    }
+
     private LlvmValue EmitBinary(string opcode, LlvmType type, LlvmValue left, LlvmValue right)
     {
         this.RequireInstructionState();
@@ -236,7 +248,7 @@ public sealed class LlvmEmitter
         this.RequireInstructionState();
         if (this.returnType == LlvmType.Void)
         {
-            throw new InvalidOperationException("A value return requires an i32 or float function.");
+            throw new InvalidOperationException("A value return requires an i32, i64 or float function.");
         }
 
         this.ValidateOperand(value, this.returnType);
@@ -285,11 +297,11 @@ public sealed class LlvmEmitter
         }
     }
 
-    private void ValidateIntegerOperand(LlvmValue value)
+    private void ValidateIntegerOperand(LlvmValue value, LlvmType expectedType)
     {
-        if (value.Type != LlvmType.I32 || string.IsNullOrEmpty(value.Operand))
+        if (value.Type != expectedType || string.IsNullOrEmpty(value.Operand))
         {
-            throw new ArgumentException("An i32 operand is required.", nameof(value));
+            throw new ArgumentException("An integer operand of the expected width is required.", nameof(value));
         }
 
         if (value.Operand.StartsWith('%'))
@@ -302,7 +314,7 @@ public sealed class LlvmEmitter
             return;
         }
 
-        // Accept decimal i32 bit patterns, including unsigned spelling. Reject raw
+        // Accept decimal integer bit patterns, including unsigned spelling. Reject raw
         // expressions and all other syntax instead of emitting unchecked LLVM text.
         for (int index = 0; index < value.Operand.Length; index++)
         {
@@ -312,19 +324,30 @@ public sealed class LlvmEmitter
             }
         }
 
-        if (!long.TryParse(value.Operand, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long literal)
-            || literal < int.MinValue || literal > uint.MaxValue
-            || value.Operand[0] == '+')
+        bool valid;
+        if (expectedType == LlvmType.I64)
         {
-            throw new ArgumentException("The operand must be a decimal i32 literal or a defined local value.", nameof(value));
+            valid = value.Operand[0] == '-'
+                ? long.TryParse(value.Operand, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long signedLiteral)
+                : ulong.TryParse(value.Operand, NumberStyles.None, CultureInfo.InvariantCulture, out ulong unsignedLiteral);
+        }
+        else
+        {
+            valid = long.TryParse(value.Operand, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long literal)
+                && literal >= int.MinValue && literal <= uint.MaxValue;
+        }
+
+        if (!valid)
+        {
+            throw new ArgumentException("The operand must be a decimal integer literal in range or a defined local value of the same width.", nameof(value));
         }
     }
 
     private void ValidateOperand(LlvmValue value, LlvmType expectedType)
     {
-        if (expectedType == LlvmType.I32)
+        if (expectedType == LlvmType.I32 || expectedType == LlvmType.I64)
         {
-            this.ValidateIntegerOperand(value);
+            this.ValidateIntegerOperand(value, expectedType);
             return;
         }
 

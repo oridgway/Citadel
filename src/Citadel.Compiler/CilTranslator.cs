@@ -51,7 +51,7 @@ public sealed class CilTranslator
             if (!CilTypeMapper.TryGetDeclaredType(method.Parameters[index].ParameterType, out CilType parameterType)
                 || parameterType == CilType.Void)
             {
-                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32, System.UInt32 and System.Single are supported.");
+                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64 and System.Single are supported.");
             }
 
             declaredParameters[index] = parameterType;
@@ -60,7 +60,7 @@ public sealed class CilTranslator
 
         if (!CilTypeMapper.TryGetDeclaredType(method.ReturnType, out CilType returnType))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Single and System.Void are supported.");
+            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.Single and System.Void are supported.");
         }
 
         MethodBody body = method.Body;
@@ -119,6 +119,9 @@ public sealed class CilTranslator
                 case Code.Ldc_I4_S:
                 case Code.Ldc_I4:
                     success = this.TranslateIntegerConstant(method, instruction, stack, diagnostics);
+                    break;
+                case Code.Ldc_I8:
+                    success = this.TranslateLongConstant(method, instruction, stack, diagnostics);
                     break;
                 case Code.Ldc_R4:
                     success = this.TranslateFloatConstant(method, instruction, stack, diagnostics);
@@ -237,6 +240,17 @@ public sealed class CilTranslator
         return true;
     }
 
+    private bool TranslateLongConstant(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, DiagnosticCollection diagnostics)
+    {
+        if (!(instruction.Operand is long value))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL004", "ldc.i8 requires a signed 64-bit immediate operand.", instruction);
+        }
+
+        stack.Push(new CilStackValue(CilStackType.Int64, new LlvmValue(LlvmType.I64, value.ToString(CultureInfo.InvariantCulture))));
+        return true;
+    }
+
     private bool TranslateFloatConstant(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, DiagnosticCollection diagnostics)
     {
         if (!(instruction.Operand is float value))
@@ -304,6 +318,7 @@ public sealed class CilTranslator
         switch (value.Type)
         {
             case CilStackType.Int32:
+            case CilStackType.Int64:
                 stack.Push(new CilStackValue(value.Type, emitter.Negate(value.Value)));
                 return true;
             case CilStackType.Float:
@@ -329,12 +344,12 @@ public sealed class CilTranslator
         CilStackValue right = stack.Pop();
         CilStackValue left = stack.Pop();
         if (left.Type != right.Type || left.Value.Type != right.Value.Type
-            || (left.Type != CilStackType.Int32 && left.Type != CilStackType.Float))
+            || (left.Type != CilStackType.Int32 && left.Type != CilStackType.Int64 && left.Type != CilStackType.Float))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires two values of the same supported numeric type; implicit conversions are not supported.", instruction);
         }
 
-        bool integer = left.Type == CilStackType.Int32;
+        bool integer = left.Type == CilStackType.Int32 || left.Type == CilStackType.Int64;
         LlvmValue result;
         switch (instruction.OpCode.Code)
         {

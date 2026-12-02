@@ -250,4 +250,84 @@ public static class Arithmetic
     {
         return 0xFF00FF00U;
     }
+
+    public static long LongAdd(long a, long b)
+    {
+        return unchecked(a + b);
+    }
+
+    public static long LongSubtract(long a, long b)
+    {
+        return unchecked(a - b);
+    }
+
+    public static long LongMultiply(long a, long b)
+    {
+        return unchecked(a * b);
+    }
+
+    public static long LongChain(long a, long b)
+    {
+        return unchecked((a - b) * (a + b));
+    }
+
+    public static ulong ULongAdd(ulong a, ulong b)
+    {
+        return unchecked(a + b);
+    }
+
+    public static ulong ULongSubtract(ulong a, ulong b)
+    {
+        return unchecked(a - b);
+    }
+
+    public static ulong ULongMultiply(ulong a, ulong b)
+    {
+        return unchecked(a * b);
+    }
+
+    public static ulong ULongChain(ulong a, ulong b)
+    {
+        return unchecked((a - b) * (a + b));
+    }
+
+    public static long LongNegate(long value)
+    {
+        return unchecked(-value);
+    }
+
+    public static long LongHighConstant(long value)
+    {
+        return unchecked(value * 0x100000001L - 0x100000003L);
+    }
+
+    public static ulong ULongHighConstant(ulong value)
+    {
+        return unchecked(value * 0x8000000100000001UL + 0xFFFFFFFF00000001UL);
+    }
+
+    public static long LongMinimum()
+    {
+        return long.MinValue;
+    }
+
+    public static long LongMaximum()
+    {
+        return long.MaxValue;
+    }
+
+    public static long LongPattern()
+    {
+        return 0x123456789ABCDEF0L;
+    }
+
+    public static ulong ULongPattern()
+    {
+        return 0xFEDCBA9876543210UL;
+    }
+
+    public static ulong ULongWordBoundary()
+    {
+        return 0x100000000UL;
+    }
 }

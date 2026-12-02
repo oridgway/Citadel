@@ -50,12 +50,12 @@ public sealed class CilStackValueTests
         LlvmValue single = LlvmEmitter.FloatConstant(1.0f);
         Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Int32, single));
         Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Float, integer));
-        foreach (CilStackType type in new CilStackType[] { CilStackType.Int32, CilStackType.Float, (CilStackType)(-1), (CilStackType)2 })
+        foreach (CilStackType type in new CilStackType[] { CilStackType.Int32, CilStackType.Float, (CilStackType)(-1), (CilStackType)3 })
         {
             Assert.Throws<ArgumentException>(() => new CilStackValue(type, default(LlvmValue)));
         }
 
-        foreach (CilStackType type in new CilStackType[] { (CilStackType)(-1), (CilStackType)2 })
+        foreach (CilStackType type in new CilStackType[] { (CilStackType)(-1), (CilStackType)3 })
         {
             Assert.Throws<ArgumentException>(() => new CilStackValue(type, integer));
             Assert.Throws<ArgumentException>(() => new CilStackValue(type, single));

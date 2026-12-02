@@ -4,5 +4,6 @@ public enum LlvmType
 {
     Void,
     I32,
-    Float
+    Float,
+    I64
 }

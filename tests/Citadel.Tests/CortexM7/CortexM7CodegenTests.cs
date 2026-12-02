@@ -143,6 +143,54 @@ public sealed class CortexM7CodegenTests
     [InlineData("UIntMask", NativeOptimization.Debug)]
     [InlineData("UIntMask", NativeOptimization.Release)]
     [InlineData("UIntMask", NativeOptimization.ReleaseSmall)]
+    [InlineData("LongAdd", NativeOptimization.Debug)]
+    [InlineData("LongAdd", NativeOptimization.Release)]
+    [InlineData("LongAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("LongSubtract", NativeOptimization.Debug)]
+    [InlineData("LongSubtract", NativeOptimization.Release)]
+    [InlineData("LongSubtract", NativeOptimization.ReleaseSmall)]
+    [InlineData("LongMultiply", NativeOptimization.Debug)]
+    [InlineData("LongMultiply", NativeOptimization.Release)]
+    [InlineData("LongMultiply", NativeOptimization.ReleaseSmall)]
+    [InlineData("LongChain", NativeOptimization.Debug)]
+    [InlineData("LongChain", NativeOptimization.Release)]
+    [InlineData("LongChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("ULongAdd", NativeOptimization.Debug)]
+    [InlineData("ULongAdd", NativeOptimization.Release)]
+    [InlineData("ULongAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("ULongSubtract", NativeOptimization.Debug)]
+    [InlineData("ULongSubtract", NativeOptimization.Release)]
+    [InlineData("ULongSubtract", NativeOptimization.ReleaseSmall)]
+    [InlineData("ULongMultiply", NativeOptimization.Debug)]
+    [InlineData("ULongMultiply", NativeOptimization.Release)]
+    [InlineData("ULongMultiply", NativeOptimization.ReleaseSmall)]
+    [InlineData("ULongChain", NativeOptimization.Debug)]
+    [InlineData("ULongChain", NativeOptimization.Release)]
+    [InlineData("ULongChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("LongNegate", NativeOptimization.Debug)]
+    [InlineData("LongNegate", NativeOptimization.Release)]
+    [InlineData("LongNegate", NativeOptimization.ReleaseSmall)]
+    [InlineData("LongHighConstant", NativeOptimization.Debug)]
+    [InlineData("LongHighConstant", NativeOptimization.Release)]
+    [InlineData("LongHighConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("ULongHighConstant", NativeOptimization.Debug)]
+    [InlineData("ULongHighConstant", NativeOptimization.Release)]
+    [InlineData("ULongHighConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("LongMinimum", NativeOptimization.Debug)]
+    [InlineData("LongMinimum", NativeOptimization.Release)]
+    [InlineData("LongMinimum", NativeOptimization.ReleaseSmall)]
+    [InlineData("LongMaximum", NativeOptimization.Debug)]
+    [InlineData("LongMaximum", NativeOptimization.Release)]
+    [InlineData("LongMaximum", NativeOptimization.ReleaseSmall)]
+    [InlineData("LongPattern", NativeOptimization.Debug)]
+    [InlineData("LongPattern", NativeOptimization.Release)]
+    [InlineData("LongPattern", NativeOptimization.ReleaseSmall)]
+    [InlineData("ULongPattern", NativeOptimization.Debug)]
+    [InlineData("ULongPattern", NativeOptimization.Release)]
+    [InlineData("ULongPattern", NativeOptimization.ReleaseSmall)]
+    [InlineData("ULongWordBoundary", NativeOptimization.Debug)]
+    [InlineData("ULongWordBoundary", NativeOptimization.Release)]
+    [InlineData("ULongWordBoundary", NativeOptimization.ReleaseSmall)]
     public void VerifiesArmCodeAndComparesClang(string method, NativeOptimization optimization)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
@@ -317,6 +365,52 @@ public sealed class CortexM7CodegenTests
                 int multiply = report.Instructions.ToList().FindIndex(instruction => instruction.StartsWith("vmul.f32 ", StringComparison.Ordinal));
                 int add = report.Instructions.ToList().FindIndex(instruction => instruction.StartsWith("vadd.f32 ", StringComparison.Ordinal));
                 Assert.True(report.Instructions.Any(instruction => instruction.StartsWith("vmla.f32 ", StringComparison.Ordinal)) || (multiply >= 0 && add > multiply));
+                break;
+            case "LongAdd":
+            case "LongSubtract":
+            case "LongMultiply":
+            case "LongChain":
+            case "ULongAdd":
+            case "ULongSubtract":
+            case "ULongMultiply":
+            case "ULongChain":
+            case "LongNegate":
+            case "LongHighConstant":
+            case "ULongHighConstant":
+            case "LongMinimum":
+            case "LongMaximum":
+            case "LongPattern":
+            case "ULongPattern":
+            case "ULongWordBoundary":
+                // AAPCS 64-bit return occupies r0/r1. LLVM owns multiword lowering.
+                Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r0(?:,|$)"));
+                Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r1(?:,|$)"));
+                if (optimization != NativeOptimization.Debug
+                    && (method == "LongAdd" || method == "ULongAdd" || method == "LongSubtract" || method == "ULongSubtract" || method == "LongMultiply" || method == "ULongMultiply"))
+                {
+                    // Two AAPCS doubleword parameters use aligned r0/r1 and
+                    // r2/r3 pairs. Do not prescribe allocation after entry.
+                    foreach (string register in new string[] { "r0", "r1", "r2", "r3" })
+                    {
+                        Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"\b" + register + @"\b"));
+                    }
+                }
+
+                if (method == "LongAdd" || method == "ULongAdd")
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^adcs?(?:\.w)? "));
+                }
+
+                if (method == "LongSubtract" || method == "ULongSubtract")
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^sbcs?(?:\.w)? "));
+                }
+
+                if (method == "LongMultiply" || method == "ULongMultiply")
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:umull|smull)(?:\.w)? "));
+                }
+
                 break;
             case "UIntChain":
             case "UIntHighConstant":

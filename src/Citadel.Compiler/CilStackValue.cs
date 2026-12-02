@@ -40,7 +40,8 @@ public readonly struct CilStackValue
         // Operand syntax and local SSA ownership remain the emitter's concern.
         return !string.IsNullOrWhiteSpace(value.Operand)
             && ((type == CilStackType.Int32 && value.Type == LlvmType.I32)
-                || (type == CilStackType.Float && value.Type == LlvmType.Float));
+                || (type == CilStackType.Float && value.Type == LlvmType.Float)
+                || (type == CilStackType.Int64 && value.Type == LlvmType.I64));
     }
 
     private void Validate()

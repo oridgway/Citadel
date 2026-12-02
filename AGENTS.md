@@ -1,0 +1,102 @@
+# Citadel — Development Guidelines
+
+## Project purpose
+
+**C# for systems programming, not .NET for microcontrollers.**
+
+Citadel is an independent, open-source AOT compiler licensed under Apache 2.0. It translates a supported subset of ECMA-335 CIL into LLVM IR for native, freestanding systems programming using standard C# syntax and semantics.
+
+The compiler runs on .NET 10. Generated programs must not implicitly depend on .NET, an interpreter, a virtual machine, an operating system or a garbage collector. Memory management is an explicit runtime policy, not a mandatory compiler policy.
+
+Primary targets are ARM Cortex-M7 and Cortex-M33, with x86-64 used for desktop regression testing. Avoid unnecessary target-specific assumptions. Citadel is independent of Raenix and Musique; do not modify those projects.
+
+## Development approach
+
+- AI-assisted implementation, human-directed architecture and automated correctness testing.
+- Correctness before feature completeness. Never silently approximate unsupported semantics.
+- Work incrementally and keep changes within the requested scope.
+- Discuss significant architectural decisions with the maintainer before implementing them.
+- Avoid speculative abstractions, unnecessary frameworks and dependencies.
+- Use existing mature technologies where practical: Roslyn, Mono.Cecil and LLVM.
+- Prefer efficient, inspectable generated machine code; the compiler itself may freely use ordinary managed .NET facilities.
+
+## Project structure
+
+- `src/Citadel.Compiler`: compiler implementation and CLI.
+- `tests/Citadel.Tests`: automated tests using xUnit.
+- `tests/Citadel.TestAssembly`: managed test inputs compiled by Roslyn.
+
+Do not introduce additional projects until a concrete need arises.
+
+## Coding conventions
+
+**Explicitness over brevity, but not verbosity for its own sake.**
+
+| ID | Convention |
+|---|---|
+| C-01 | File-scoped namespaces. |
+| C-02 | Allman braces. |
+| C-03 | Explicit variable types; no `var`. |
+| C-04 | Constants use UPPER_SNAKE_CASE. |
+| C-05 | Private fields use camelCase without underscore prefixes. |
+| C-06 | Methods and properties use PascalCase. |
+| C-07 | Interface names begin with I. |
+| C-08 | Explicit Program class and Main method; no top-level statements. |
+| C-09 | One primary type per file. |
+| C-10 | Nullable reference types enabled. |
+| C-11 | Explicit access modifiers wherever the language permits. |
+| C-12 | Always use braces for control statements that support them. |
+| C-13 | Explicit constructor types; no target-typed new(). |
+| C-14 | Traditional collection initializers; no collection expressions. |
+| C-15 | Traditional block-bodied methods and properties; no expression-bodied members. Automatic properties are permitted. |
+| C-16 | Qualify instance member access with this wherever applicable; qualify static members with their declaring type where appropriate. |
+
+Avoid primary constructors. Prefer traditional switch statements. Records, generics, pattern matching, nullable references, string interpolation and LINQ are permitted where they improve clarity. Use modern features for genuine functionality rather than shorthand for its own sake.
+
+## Architecture
+
+### A-01 — Diagnostics
+
+Report expected input errors through explicit compiler diagnostics, including unsupported instructions, unsupported types, invalid assemblies and invalid arguments. Reserve exceptions for unexpected failures and broken internal invariants. Translate expected library exceptions at appropriate input boundaries. Diagnostics should identify the relevant assembly, method and IL offset where applicable. Failed compilation must not be reported as successful or publish partial IR as a successful output. Keep diagnostic infrastructure small initially; do not implement speculative error recovery.
+
+### A-02 — Component responsibilities
+
+Use independent components with strongly typed APIs and clearly defined responsibilities. Introduce the following components only as needed:
+
+- Program: CLI arguments and process exit codes.
+- Compiler: compilation orchestration.
+- AssemblyLoader: assembly and metadata loading through Mono.Cecil.
+- CilTranslator: CIL semantics, validation and evaluation stack.
+- LlvmEmitter: textual LLVM IR generation, not CIL semantic decisions.
+- DiagnosticCollection: collection of compiler diagnostics.
+
+Use composition by default; use inheritance for genuine shared behaviour or polymorphism. Avoid unnecessary interfaces, dependency injection frameworks and wrappers that merely hide Mono.Cecil. Keep LLVM-specific code out of assembly loading and CLI handling.
+
+Initial direction: translate CIL directly into textual LLVM IR using typed internal values. Do not introduce a custom general-purpose IR or optimizer without discussion. Invoke LLVM tools externally during the initial experiments. Explicit method selection is sufficient for the first milestone.
+
+### A-03 — Testing
+
+Use three complementary testing levels, introduced incrementally:
+
+1. Unit tests for individual components and diagnostics.
+2. Differential tests comparing native x86-64 execution against the original managed methods on Microsoft .NET.
+3. Target-specific tests for ABI, pointer widths, alignment, hardware floating point, volatile accesses, intrinsics and native code generation; use actual hardware when necessary.
+
+| ID | Requirement |
+|---|---|
+| T-01 | Every newly supported CIL instruction must have accompanying tests. |
+| T-02 | Include relevant boundaries and edge cases. |
+| T-03 | Explicitly reject unsupported functionality and test rejection. |
+| T-04 | Validate generated LLVM IR using LLVM verification. |
+| T-05 | Run differential tests at multiple optimization levels. |
+| T-06 | Test target-specific assumptions on the relevant architecture. |
+| T-07 | Add a regression test for every confirmed compiler bug. |
+| T-08 | Never weaken tests merely to make an implementation pass. |
+| T-09 | Use reproducible seeds for randomized tests. |
+| T-10 | Passing tests do not establish complete ECMA-335 compliance. |
+
+Do not claim to have executed tests that were not run. Report failures and unavailable tooling. Introduce native testing infrastructure as soon as the relevant compilation functionality exists. Do not require hardware for ordinary unit tests.
+
+## Initial milestone
+
+Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

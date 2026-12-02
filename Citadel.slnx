@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Citadel.Compiler/Citadel.Compiler.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Citadel.TestAssembly/Citadel.TestAssembly.csproj" />
+    <Project Path="tests/Citadel.Tests/Citadel.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,5 +1,9 @@
 namespace Citadel.Compiler;
 
+/// <summary>
+/// A typed LLVM operand. Local SSA values belong exclusively to the function
+/// context that created them and must never be reused in another function.
+/// </summary>
 public readonly struct LlvmValue
 {
     public LlvmValue(LlvmType type, string operand)

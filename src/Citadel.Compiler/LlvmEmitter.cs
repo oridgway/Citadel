@@ -200,7 +200,7 @@ public sealed class LlvmEmitter
         }
     }
 
-    private static void ValidateFunctionName(string name)
+    internal static void ValidateFunctionName(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         for (int index = 0; index < name.Length; index++)

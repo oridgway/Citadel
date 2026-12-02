@@ -97,6 +97,37 @@ Use three complementary testing levels, introduced incrementally:
 
 Do not claim to have executed tests that were not run. Report failures and unavailable tooling. Introduce native testing infrastructure as soon as the relevant compilation functionality exists. Do not require hardware for ordinary unit tests.
 
+### A-04 — LLVM types
+
+Use a strongly typed LLVM type enumeration, expanded incrementally as required. Do not confuse LLVM types with CIL semantic types.
+
+### A-05 — Values and evaluation stack
+
+Use immutable LlvmValue structures and the standard .NET Stack<T> for the compiler evaluation stack.
+
+### A-06 — LLVM emission
+
+Use strongly typed LLVM emission methods. The emitter must remain independent of Mono.Cecil and CIL semantics.
+
+### A-07 — CIL dispatch
+
+Use traditional switch-based CIL instruction dispatch. Individual cases delegate to dedicated implementation methods. Introduce semantic grouping and partial classes when justified.
+
+### A-08 — Method selection and symbols
+
+Initially use explicit method selection and signature-based symbol mangling. Ambiguous method selections must produce diagnostics. Keep symbol mangling independent of translation and emission.
+
+### A-09 — Target configuration and priorities
+
+Use explicit target configuration. Cortex-M7 is the primary production target, Cortex-M33 is secondary, and x86-64 primarily exists to support automated correctness testing.
+
+- Citadel is fundamentally an embedded systems compiler.
+- Cortex-M7 correctness, efficiency and deterministic execution take priority over desktop compatibility.
+- Target-independent implementations are preferred where they do not compromise embedded requirements.
+- Architecture-specific implementations are acceptable where justified.
+- Desktop regression testing supplements rather than replaces ARM-specific testing.
+- LLVM remains the authoritative source of target data layout and native code generation information.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

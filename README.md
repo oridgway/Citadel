@@ -53,7 +53,28 @@ All tool arguments use `ProcessStartInfo.ArgumentList`; stdout and stderr drain 
 
 `NativeModule` owns the library and compilation directory. Callers must dispose it, normally with `using`; it unloads the library before deleting artifacts. Disposal is idempotent, failed deletion is reported and may be retried by calling Dispose again, and function resolution after disposal is rejected. Delegates are valid only while their module is alive and undisposed. There is no finalizer. Native faults can terminate the test process; these tests do not deliberately invoke crashing code.
 
-Smoke tests compare managed Add results (including unchecked overflow) and exactly representable Process products under Debug, Release and ReleaseSmall native optimization. Binary32 comparisons use exact bits, including signed zero; any two NaNs are equivalent without a payload/sign requirement. No numerical tolerances or randomized differential testing are used. x86-64 testing supplements rather than replaces future Cortex-M7 execution tests, including FPU, rounding and subnormal configuration checks.
+Smoke tests compare managed Add results (including unchecked overflow) and exactly representable Process products under Debug, Release and ReleaseSmall native optimization. Binary32 comparisons use exact bits, including signed zero; any two NaNs are equivalent without a payload/sign requirement. No numerical tolerances are used. x86-64 testing supplements rather than replaces future Cortex-M7 execution tests, including FPU, rounding and subnormal configuration checks.
+
+## Native differential coverage
+
+`IntegerDifferentialTests` and `FloatDifferentialTests` reuse the optimized fixture and existing native pipeline, compiling each method once per native optimization configuration and reusing its strongly typed delegate for every input. The ordinary Debug fixture and all existing smoke/infrastructure tests are retained. Integer Add, Multiply and MultiplyAdd use explicit unchecked wrapping expressions. FloatMultiplyAdd is ordinary `a * b + c`, not fused arithmetic.
+
+Each method/configuration receives 10,000 random input sets from a fixed SplitMix64 sequence. Each draw advances a 64-bit state with explicitly unchecked arithmetic and samples the low 32 output bits. Integers use the complete signed representation range; floats reinterpret the raw bits with `BitConverter.Int32BitsToSingle`, including non-finite and subnormal inputs. The generator has a golden-sequence unit test so reproduction does not depend on a future .NET Random implementation.
+
+| Method | Seed (hex) | Deterministic cases | Random cases | Total per configuration |
+|---|---|---:|---:|---:|
+| Add | 1ADD0001 | 324 | 10,000 | 10,324 |
+| Multiply | 1ADD0002 | 324 | 10,000 | 10,324 |
+| MultiplyAdd | 1ADD0003 | 5,832 | 10,000 | 15,832 |
+| FloatAdd | F10A0001 | 1,296 | 10,000 | 11,296 |
+| Process | F10A0002 | 1,296 | 10,000 | 11,296 |
+| FloatMultiplyAdd | F10A0003 | 46,660 | 10,000 | 56,660 |
+
+The same seeds are used for Debug, Release and ReleaseSmall. There are 347,196 new native differential comparisons per runner build, or 694,392 across Debug and Release runner verification, excluding the retained smoke comparisons. Test output reports aggregate counts and elapsed time, not individual successful random cases. Failures include the managed method identity, native optimization, seed or deterministic phase, case index, original operands and expected/actual results. Binary32 values include hexadecimal representations; a failing raw-bit input can be pasted directly into a deterministic regression without replaying the random sequence.
+
+Integer edge sets form full pair/triple Cartesian products of 18 values: zero, signed one, extrema and adjacent boundaries, positive/negative powers of two and alternating bit patterns. These include signed and intermediate multiplication/addition overflow. Float edge sets form full pair/triple products of 36 raw representations: signed zeros, ordinary values and neighbors, infinities, multiple quiet/signaling NaN patterns, maximum finite values, normal/subnormal boundaries and adjacent subnormals, and rounding ties. They exercise overflow, underflow, invalid operations, cancellation and signed-zero propagation. Four extra multiply-add vectors explicitly distinguish separate rounding from fusion; known separate results are asserted against the managed reference before it is used for the general corpus, and `MathF.FusedMultiplyAdd` must produce a different result for those vectors.
+
+These tests run on Linux x86-64 and assume the expected host floating-point environment: normal round-to-nearest/ties-to-even arithmetic, gradual underflow rather than flush-to-zero, and the ordinary managed runtime's exception environment. Tests do not change global floating-point state. NaN result payloads and signs are not compared. Agreement is not proof of Cortex-M7 FPU configuration, exception behavior or hardware numerical correctness, nor exhaustive ECMA-335 compliance.
 
 ## Output file safety
 

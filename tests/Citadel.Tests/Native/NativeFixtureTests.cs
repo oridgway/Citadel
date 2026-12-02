@@ -13,7 +13,7 @@ public sealed class NativeFixtureTests
         Assert.NotEqual(ordinaryPath, optimizedPath);
         using AssemblyDefinition optimized = AssemblyDefinition.ReadAssembly(optimizedPath);
         using AssemblyDefinition ordinary = AssemblyDefinition.ReadAssembly(ordinaryPath);
-        foreach (string name in new string[] { "Add", "Process" })
+        foreach (string name in new string[] { "Add", "Multiply", "MultiplyAdd", "FloatAdd", "Process", "FloatMultiplyAdd" })
         {
             MethodDefinition optimizedMethod = optimized.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == name);
             MethodDefinition ordinaryMethod = ordinary.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == name);

@@ -1,0 +1,73 @@
+using Mono.Cecil;
+
+namespace Citadel.Compiler;
+
+public static class CilTypeMapper
+{
+    public static bool TryGetDeclaredType(TypeReference type, out CilType declaredType)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        declaredType = CilType.Void;
+        if (type is TypeSpecification)
+        {
+            return false;
+        }
+
+        switch (type.MetadataType)
+        {
+            case MetadataType.Void:
+                declaredType = CilType.Void;
+                return true;
+            case MetadataType.Int32:
+                declaredType = CilType.Int32;
+                return true;
+            case MetadataType.Single:
+                declaredType = CilType.Float32;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public static CilStackType GetStackType(CilType type)
+    {
+        switch (type)
+        {
+            case CilType.Int32:
+                return CilStackType.Int32;
+            case CilType.Float32:
+                return CilStackType.Float;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(type), "The declared type has no supported evaluation stack category.");
+        }
+    }
+
+    public static LlvmType GetStorageType(CilType type)
+    {
+        switch (type)
+        {
+            case CilType.Int32:
+                return LlvmType.I32;
+            case CilType.Float32:
+                return LlvmType.Float;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(type), "The declared type has no supported storage representation.");
+        }
+    }
+
+    // Kept separate from storage mapping: ABI representations can diverge later.
+    public static LlvmType GetSignatureType(CilType type)
+    {
+        switch (type)
+        {
+            case CilType.Void:
+                return LlvmType.Void;
+            case CilType.Int32:
+                return LlvmType.I32;
+            case CilType.Float32:
+                return LlvmType.Float;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(type), "The declared type has no supported function signature representation.");
+        }
+    }
+}

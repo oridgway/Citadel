@@ -103,7 +103,7 @@ Use a strongly typed LLVM type enumeration, expanded incrementally as required. 
 
 ### A-05 — Values and evaluation stack
 
-Use immutable LlvmValue structures and the standard .NET Stack<T> for the compiler evaluation stack.
+Retain immutable LlvmValue structures for LLVM operands. Use immutable CilStackValue structures for CIL evaluation and the standard .NET Stack<CilStackValue> for the evaluation stack.
 
 ### A-06 — LLVM emission
 

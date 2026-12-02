@@ -44,28 +44,23 @@ public sealed class CilTranslator
             return false;
         }
 
-        LlvmType[] parameterTypes = new LlvmType[method.Parameters.Count];
+        CilType[] declaredParameters = new CilType[method.Parameters.Count];
+        LlvmType[] parameterTypes = new LlvmType[declaredParameters.Length];
         for (int index = 0; index < parameterTypes.Length; index++)
         {
-            if (!CilTranslator.TryMapValueType(method.Parameters[index].ParameterType, out LlvmType parameterType))
+            if (!CilTypeMapper.TryGetDeclaredType(method.Parameters[index].ParameterType, out CilType parameterType)
+                || parameterType == CilType.Void)
             {
                 return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32 and System.Single are supported.");
             }
 
-            parameterTypes[index] = parameterType;
+            declaredParameters[index] = parameterType;
+            parameterTypes[index] = CilTypeMapper.GetSignatureType(parameterType);
         }
 
-        LlvmType returnType;
-        if (!CilTranslator.TryMapValueType(method.ReturnType, out returnType))
+        if (!CilTypeMapper.TryGetDeclaredType(method.ReturnType, out CilType returnType))
         {
-            if (method.ReturnType.MetadataType == MetadataType.Void && !(method.ReturnType is TypeSpecification))
-            {
-                returnType = LlvmType.Void;
-            }
-            else
-            {
-                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.Single and System.Void are supported.");
-            }
+            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.Single and System.Void are supported.");
         }
 
         MethodBody body = method.Body;
@@ -79,9 +74,9 @@ public sealed class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL013", "The declared maximum stack depth must not be negative.");
         }
 
-        Stack<LlvmValue> stack = new Stack<LlvmValue>();
+        Stack<CilStackValue> stack = new Stack<CilStackValue>();
         bool terminated = false;
-        emitter.BeginFunction(symbolName, returnType, parameterTypes);
+        emitter.BeginFunction(symbolName, CilTypeMapper.GetSignatureType(returnType), parameterTypes);
         foreach (Instruction instruction in body.Instructions)
         {
             if (terminated)
@@ -96,20 +91,20 @@ public sealed class CilTranslator
                     success = this.TranslateNop(method, instruction, diagnostics);
                     break;
                 case Code.Ldarg_0:
-                    success = this.TranslateShortArgument(method, instruction, 0, stack, emitter, diagnostics);
+                    success = this.TranslateShortArgument(method, instruction, 0, declaredParameters, stack, emitter, diagnostics);
                     break;
                 case Code.Ldarg_1:
-                    success = this.TranslateShortArgument(method, instruction, 1, stack, emitter, diagnostics);
+                    success = this.TranslateShortArgument(method, instruction, 1, declaredParameters, stack, emitter, diagnostics);
                     break;
                 case Code.Ldarg_2:
-                    success = this.TranslateShortArgument(method, instruction, 2, stack, emitter, diagnostics);
+                    success = this.TranslateShortArgument(method, instruction, 2, declaredParameters, stack, emitter, diagnostics);
                     break;
                 case Code.Ldarg_3:
-                    success = this.TranslateShortArgument(method, instruction, 3, stack, emitter, diagnostics);
+                    success = this.TranslateShortArgument(method, instruction, 3, declaredParameters, stack, emitter, diagnostics);
                     break;
                 case Code.Ldarg:
                 case Code.Ldarg_S:
-                    success = this.TranslateParameterArgument(method, instruction, stack, emitter, diagnostics);
+                    success = this.TranslateParameterArgument(method, instruction, declaredParameters, stack, emitter, diagnostics);
                     break;
                 case Code.Ldc_I4_M1:
                 case Code.Ldc_I4_0:
@@ -206,7 +201,7 @@ public sealed class CilTranslator
         return true;
     }
 
-    private bool TranslateIntegerConstant(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, DiagnosticCollection diagnostics)
+    private bool TranslateIntegerConstant(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, DiagnosticCollection diagnostics)
     {
         int value;
         switch (instruction.OpCode.Code)
@@ -238,18 +233,18 @@ public sealed class CilTranslator
                 break;
         }
 
-        stack.Push(new LlvmValue(LlvmType.I32, value.ToString(CultureInfo.InvariantCulture)));
+        stack.Push(new CilStackValue(CilStackType.Int32, new LlvmValue(LlvmType.I32, value.ToString(CultureInfo.InvariantCulture))));
         return true;
     }
 
-    private bool TranslateFloatConstant(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, DiagnosticCollection diagnostics)
+    private bool TranslateFloatConstant(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, DiagnosticCollection diagnostics)
     {
         if (!(instruction.Operand is float value))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL004", "ldc.r4 requires a System.Single operand.", instruction);
         }
 
-        stack.Push(LlvmEmitter.FloatConstant(value));
+        stack.Push(new CilStackValue(CilStackType.Float, LlvmEmitter.FloatConstant(value)));
         return true;
     }
 
@@ -258,17 +253,17 @@ public sealed class CilTranslator
         return CilTranslator.ValidateNoOperand(method, instruction, diagnostics);
     }
 
-    private bool TranslateShortArgument(MethodDefinition method, Instruction instruction, int index, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateShortArgument(MethodDefinition method, Instruction instruction, int index, CilType[] declaredParameters, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (instruction.Operand != null)
         {
             return CilTranslator.Fail(method, diagnostics, "CIL005", "A short-form argument instruction must not have an operand.", instruction);
         }
 
-        return this.LoadArgument(method, instruction, index, stack, emitter, diagnostics);
+        return this.LoadArgument(method, instruction, index, declaredParameters, stack, emitter, diagnostics);
     }
 
-    private bool TranslateParameterArgument(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateParameterArgument(MethodDefinition method, Instruction instruction, CilType[] declaredParameters, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (!(instruction.Operand is ParameterDefinition parameter)
             || parameter.Index < 0 || parameter.Index >= method.Parameters.Count
@@ -279,21 +274,21 @@ public sealed class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL005", "The argument operand must reference a parameter of this method within the opcode's index range.", instruction);
         }
 
-        return this.LoadArgument(method, instruction, parameter.Index, stack, emitter, diagnostics);
+        return this.LoadArgument(method, instruction, parameter.Index, declaredParameters, stack, emitter, diagnostics);
     }
 
-    private bool LoadArgument(MethodDefinition method, Instruction instruction, int index, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool LoadArgument(MethodDefinition method, Instruction instruction, int index, CilType[] declaredParameters, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (index < 0 || index >= method.Parameters.Count)
         {
             return CilTranslator.Fail(method, diagnostics, "CIL005", $"Argument index {index} is outside the method signature.", instruction);
         }
 
-        stack.Push(emitter.GetParameter(index));
+        stack.Push(new CilStackValue(CilTypeMapper.GetStackType(declaredParameters[index]), emitter.GetParameter(index)));
         return true;
     }
 
-    private bool TranslateNegate(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateNegate(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
         {
@@ -305,21 +300,21 @@ public sealed class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL006", "neg requires one supported numeric evaluation stack value.", instruction);
         }
 
-        LlvmValue value = stack.Pop();
+        CilStackValue value = stack.Pop();
         switch (value.Type)
         {
-            case LlvmType.I32:
-                stack.Push(emitter.Negate(value));
+            case CilStackType.Int32:
+                stack.Push(new CilStackValue(value.Type, emitter.Negate(value.Value)));
                 return true;
-            case LlvmType.Float:
-                stack.Push(emitter.FloatNegate(value));
+            case CilStackType.Float:
+                stack.Push(new CilStackValue(value.Type, emitter.FloatNegate(value.Value)));
                 return true;
             default:
                 return CilTranslator.Fail(method, diagnostics, "CIL006", "neg requires a supported numeric type.", instruction);
         }
     }
 
-    private bool TranslateBinary(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateBinary(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
         {
@@ -331,25 +326,26 @@ public sealed class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires two evaluation stack values.", instruction);
         }
 
-        LlvmValue right = stack.Pop();
-        LlvmValue left = stack.Pop();
-        if (left.Type != right.Type || (left.Type != LlvmType.I32 && left.Type != LlvmType.Float))
+        CilStackValue right = stack.Pop();
+        CilStackValue left = stack.Pop();
+        if (left.Type != right.Type || left.Value.Type != right.Value.Type
+            || (left.Type != CilStackType.Int32 && left.Type != CilStackType.Float))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires two values of the same supported numeric type; implicit conversions are not supported.", instruction);
         }
 
-        bool integer = left.Type == LlvmType.I32;
+        bool integer = left.Type == CilStackType.Int32;
         LlvmValue result;
         switch (instruction.OpCode.Code)
         {
             case Code.Add:
-                result = integer ? emitter.Add(left, right) : emitter.FloatAdd(left, right);
+                result = integer ? emitter.Add(left.Value, right.Value) : emitter.FloatAdd(left.Value, right.Value);
                 break;
             case Code.Sub:
-                result = integer ? emitter.Subtract(left, right) : emitter.FloatSubtract(left, right);
+                result = integer ? emitter.Subtract(left.Value, right.Value) : emitter.FloatSubtract(left.Value, right.Value);
                 break;
             case Code.Mul:
-                result = integer ? emitter.Multiply(left, right) : emitter.FloatMultiply(left, right);
+                result = integer ? emitter.Multiply(left.Value, right.Value) : emitter.FloatMultiply(left.Value, right.Value);
                 break;
             case Code.Div:
                 if (integer)
@@ -357,24 +353,24 @@ public sealed class CilTranslator
                     return CilTranslator.Fail(method, diagnostics, "CIL004", "Integer division requires unsupported divide-by-zero and overflow exception semantics (A-17).", instruction);
                 }
 
-                result = emitter.FloatDivide(left, right);
+                result = emitter.FloatDivide(left.Value, right.Value);
                 break;
             default:
                 throw new InvalidOperationException("Unexpected binary arithmetic opcode.");
         }
 
-        stack.Push(result);
+        stack.Push(new CilStackValue(left.Type, result));
         return true;
     }
 
-    private bool TranslateReturn(MethodDefinition method, Instruction instruction, LlvmType returnType, Stack<LlvmValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateReturn(MethodDefinition method, Instruction instruction, CilType returnType, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
         {
             return false;
         }
 
-        if (returnType == LlvmType.Void)
+        if (returnType == CilType.Void)
         {
             if (stack.Count != 0)
             {
@@ -385,34 +381,14 @@ public sealed class CilTranslator
             return true;
         }
 
-        if (stack.Count != 1 || stack.Peek().Type != returnType)
+        if (stack.Count != 1 || stack.Peek().Type != CilTypeMapper.GetStackType(returnType)
+            || stack.Peek().Value.Type != CilTypeMapper.GetSignatureType(returnType))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", "A value return requires exactly one evaluation stack value matching the declared return type.", instruction);
         }
 
-        emitter.Return(stack.Pop());
+        emitter.Return(stack.Pop().Value);
         return true;
-    }
-
-    private static bool TryMapValueType(TypeReference type, out LlvmType mapped)
-    {
-        mapped = LlvmType.Void;
-        if (type is TypeSpecification)
-        {
-            return false;
-        }
-
-        switch (type.MetadataType)
-        {
-            case MetadataType.Int32:
-                mapped = LlvmType.I32;
-                return true;
-            case MetadataType.Single:
-                mapped = LlvmType.Float;
-                return true;
-            default:
-                return false;
-        }
     }
 
     private static bool ValidateNoOperand(MethodDefinition method, Instruction instruction, DiagnosticCollection diagnostics)

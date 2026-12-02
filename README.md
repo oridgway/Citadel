@@ -19,6 +19,12 @@ The supported subset is straight-line static methods with Int32/Single argument 
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
+## Type representations
+
+Declared types (`CilType`: Void, Int32, Float32), CIL evaluation categories (`CilStackType`: Int32, Float), and LLVM representations (`LlvmType`) are separate. The translator uses `Stack<CilStackValue>`; each immutable stack value associates a category with a matching initialized LLVM value. Default stack values fail when either property is consumed. LLVM operand syntax and SSA ownership remain validated by the emitter.
+
+`CilTypeMapper` recognizes primitive metadata without name-based substitutions and rejects type specifications. Explicit mappings distinguish evaluation categories, storage and current function signatures. Int32 maps to Int32/I32, Float32 to Float/Float; Void is valid only at the return signature boundary and has no stack or storage representation. Unsupported metadata retains CIL002 diagnostics; invalid internal mappings fail explicitly. This separation adds no types, instructions, conversions or ABI attributes. The LLVM emitter and LlvmValue remain independent of CIL semantics.
+
 ## Native smoke tests
 
 Native tests currently require a Linux x86-64 test process, .NET 10, and `llvm-as`, `opt`, `llc`, and `clang` on PATH, plus a working host linker and C development toolchain. Nothing is installed automatically. Missing tools and unsupported hosts cause explicit test failures. The toolchain process tests also compile a small host C helper to exercise exit codes, output capture, child termination and paths containing spaces.
@@ -80,7 +86,7 @@ These tests run on Linux x86-64 and assume the expected host floating-point envi
 
 All CIL Int32 constant loads are supported: `ldc.i4.m1`, `ldc.i4.0` through `ldc.i4.8`, `ldc.i4.s`, and `ldc.i4`. Specialized operandless forms reject unexpected operands. Cecil short immediates must be `sbyte` (sign-extended, -128 through 127); full immediates must be `int` and preserve the complete signed 32-bit range. Missing or malformed operands produce CIL004 with method/IL context. Constant pushes use the existing maximum-stack validation (CIL013).
 
-The translator pushes an I32 LlvmValue with invariant decimal text. It emits no materialization instruction and leaves folding and instruction selection to LLVM. For example, Increment translates to `add i32 %arg0, 1` followed by an integer return, without overflow flags. This does not add primitive types, locals, conversions or control flow.
+The translator pushes an Int32 CilStackValue containing an I32 LlvmValue with invariant decimal text. It emits no materialization instruction and leaves folding and instruction selection to LLVM. For example, Increment translates to `add i32 %arg0, 1` followed by an integer return, without overflow flags. This does not add primitive types, locals, conversions or control flow.
 
 The optimized Roslyn fixture adds ReturnNegativeOne, ReturnShortMinimum, ReturnMinimum, ReturnMaximum and ReturnPattern, plus six unchecked unary arithmetic methods: Increment, AddNegative, MultiplyConstant, AddMinimum, AddMaximum and ConstantChain. Ordinary Debug input coverage remains separate. Each unary method is compiled once under each native optimization and compared against its actual managed implementation using 18 deterministic boundaries and 10,000 full-width SplitMix64 inputs. Seeds are C0310001 through C0310006 in the method order above. Parameterless returns receive one deterministic comparison per configuration, with no artificial randomized input.
 
@@ -90,7 +96,7 @@ Cortex-M7 tests additionally cover ReturnMinimum, ReturnMaximum, ReturnPattern, 
 
 ## Single-precision constants
 
-`ldc.r4` requires a System.Single operand and pushes a typed Float LlvmValue. Missing or malformed operands produce CIL004; maximum-stack, arithmetic and return validation remain in force. `ldc.r8` remains unsupported.
+`ldc.r4` requires a System.Single operand and pushes a Float CilStackValue containing a typed Float LlvmValue. Missing or malformed operands produce CIL004; maximum-stack, arithmetic and return validation remain in force. `ldc.r8` remains unsupported.
 
 `LlvmEmitter.FloatConstant` constructs LLVM's ordinary 16-digit hexadecimal binary64 **textual encoding** using integer bit operations on the original binary32 representation. Normal exponents are rebased and fractions shifted; subnormals are normalized exactly. Signed zero, infinities, and quiet/signaling NaN signs and payloads are preserved without float-to-double widening. All generated operations and returns remain `float`; no runtime conversion or materialization instruction is emitted. Operand validation decodes and re-encodes the representation to reject discarded bits, inexact values, malformed hex, decimal literals and injected expressions, while retaining defined typed SSA operands.
 

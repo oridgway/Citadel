@@ -17,6 +17,14 @@ The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLV
 
 The supported subset remains straight-line static integer argument loads, addition, `nop`, and integer/void returns. Locals, branches, floating-point translation, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
+## Output file safety
+
+File output is rejected if normalized input and output paths match, including symbolic links in file or directory components. Windows and macOS comparisons conservatively ignore case; other hosts use ordinal case-sensitive comparison. This can reject distinct case-sensitive paths on macOS or Windows. Unusual case-insensitive mounts on other hosts, Windows short-name/device aliases, and hard-link identity are not detected portably. Paths are lexically normalized before resolving links; this is not a complete filesystem identity check.
+
+Only successful compilation starts writing: IR is written and closed in a uniquely named temporary file in the destination directory, then moved over the destination using an overwrite rename. No copying or direct destination-write fallback is used. Replacement is atomic where the filesystem supports same-directory rename; this does not guarantee crash durability on every filesystem. Failed writes preserve the existing destination, and temporary files are removed on failure. Cleanup failures are diagnosed, though permissions changes or process termination can leave temporary files behind.
+
+An output symlink to another file is replaced as a directory entry rather than followed, after checking that its resolved target is not the input. A distinct hard-link output entry cannot currently be recognized as the input; rename normally replaces that entry without modifying the original input entry's contents. Concurrent filesystem changes can race path checks and rename. These checks protect ordinary usage, not adversarial filesystem mutation.
+
 ## Initial symbol format
 
 Generated symbols use `<Type>_<Method>__<Parameters>_<IdentityHash>`, for example `Arithmetic_Add__Int32_Int32_<16 uppercase hex digits>`. The readable portion uses the declaring type's simple name, the method name, and parameter type names in signature order. An empty parameter list is `Void`, independently of the return type. Characters outside ASCII letters, digits, and underscores become underscores; an initial digit receives a leading underscore. Sanitization affects only the readable portion.

@@ -1,3 +1,4 @@
+using System.Text;
 using Mono.Cecil;
 
 namespace Citadel.Compiler;
@@ -140,22 +141,98 @@ public static class Program
         try
         {
             outputPath = Path.GetFullPath(outputPath);
+            string inputPath = Path.GetFullPath(args[1]);
+            StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (string.Equals(inputPath, outputPath, comparison)
+                || string.Equals(Program.ResolvePath(inputPath), Program.ResolvePath(outputPath), comparison))
+            {
+                error.WriteLine($"error: Output path '{outputPath}' refers to the input assembly; the assembly will not be overwritten.");
+                return 1;
+            }
         }
         catch (ArgumentException exception)
         {
             error.WriteLine($"error: Invalid output path: {exception.Message}");
             return 1;
         }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+        {
+            error.WriteLine($"error: Cannot validate output path '{outputPath}': {exception.Message}");
+            return 1;
+        }
 
+        return Program.WriteOutputFile(outputPath, ir, error);
+    }
+
+    private static string ResolvePath(string path, int linkDepth = 0)
+    {
+        if (linkDepth > 40)
+        {
+            throw new IOException("Too many symbolic links while resolving the output or input path.");
+        }
+
+        string fullPath = Path.GetFullPath(path);
+        string root = Path.GetPathRoot(fullPath)!;
+        string current = root;
+        string[] components = fullPath.Substring(root.Length).Split(new char[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
+        foreach (string component in components)
+        {
+            current = Path.Combine(current, component);
+            FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+            if (info.LinkTarget != null)
+            {
+                FileSystemInfo target = info.ResolveLinkTarget(false) ?? throw new IOException($"Cannot resolve symbolic link '{current}'.");
+                current = Program.ResolvePath(target.FullName, linkDepth + 1);
+            }
+        }
+
+        return Path.TrimEndingDirectorySeparator(current);
+    }
+
+    private static int WriteOutputFile(string outputPath, string ir, TextWriter error)
+    {
+        string? directory = Path.GetDirectoryName(outputPath);
+        if (directory == null)
+        {
+            error.WriteLine($"error: Cannot write LLVM IR to '{outputPath}': the destination must be a file path, not a filesystem root.");
+            return 1;
+        }
+
+        string temporaryPath = Path.Combine(directory, ".citadel-" + Guid.NewGuid().ToString("N") + ".tmp");
+        bool temporaryCreated = false;
         try
         {
-            File.WriteAllText(outputPath, ir);
+            using (FileStream stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                temporaryCreated = true;
+                using StreamWriter writer = new StreamWriter(stream, new UTF8Encoding(false, true));
+                writer.Write(ir);
+            }
+
+            // Both names are in the same directory. Do not fall back to copying
+            // or opening the destination if the filesystem rejects the rename.
+            File.Move(temporaryPath, outputPath, true);
+            temporaryCreated = false;
             return 0;
         }
         catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
         {
             error.WriteLine($"error: Cannot write LLVM IR to '{outputPath}': {exception.Message}");
             return 1;
+        }
+        finally
+        {
+            if (temporaryCreated)
+            {
+                try
+                {
+                    File.Delete(temporaryPath);
+                }
+                catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    error.WriteLine($"error: Cannot remove temporary output file '{temporaryPath}': {exception.Message}");
+                }
+            }
         }
     }
 

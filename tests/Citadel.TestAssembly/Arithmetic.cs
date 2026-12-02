@@ -2,6 +2,10 @@ namespace Citadel.TestAssembly;
 
 public static class Arithmetic
 {
+    public static void Empty()
+    {
+    }
+
     public static int Add(int a, int b)
     {
         return a + b;

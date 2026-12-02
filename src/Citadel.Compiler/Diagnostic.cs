@@ -4,7 +4,7 @@ namespace Citadel.Compiler;
 
 public sealed class Diagnostic
 {
-    public Diagnostic(string id, string message, string? assemblyIdentity, string methodIdentity, int? ilOffset = null)
+    public Diagnostic(string id, string message, string? assemblyIdentity, string? methodIdentity = null, int? ilOffset = null)
     {
         this.Id = id;
         this.Message = message;
@@ -19,14 +19,20 @@ public sealed class Diagnostic
 
     public string? AssemblyIdentity { get; }
 
-    public string MethodIdentity { get; }
+    public string? MethodIdentity { get; }
 
     public int? IlOffset { get; }
 
     public override string ToString()
     {
-        string assembly = this.AssemblyIdentity == null ? string.Empty : $"[{this.AssemblyIdentity}] ";
+        string context = this.AssemblyIdentity == null ? string.Empty : $"[{this.AssemblyIdentity}]";
+        if (this.MethodIdentity != null)
+        {
+            context += (context.Length == 0 ? string.Empty : " ") + this.MethodIdentity;
+        }
+
         string offset = this.IlOffset.HasValue ? " IL_" + this.IlOffset.Value.ToString("x4", CultureInfo.InvariantCulture) : string.Empty;
-        return $"{this.Id}: {assembly}{this.MethodIdentity}{offset}: {this.Message}";
+        context += offset;
+        return $"{this.Id}: {(context.Length == 0 ? string.Empty : context + ": ")}{this.Message}";
     }
 }

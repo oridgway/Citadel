@@ -151,6 +151,22 @@ The mangling format is an internal compiler convention, not a stable public ABI.
 
 This policy does not establish complete ECMA-335 floating-point support.
 
+### A-12 — Native differential execution
+
+Native differential tests initially execute generated x86-64 code through native shared libraries and strongly typed unmanaged delegates. Use standard .NET NativeLibrary and Marshal facilities. Native execution tests are distinct from ordinary compiler unit tests and target-specific tests. Native faults may terminate the test process.
+
+### A-13 — Floating-point comparison
+
+Basic floating-point differential tests compare exact binary32 representations, including signed zero. NaN results are equivalent when both results are NaN, without requiring identical payloads or signs. Do not use numerical tolerances for basic arithmetic.
+
+### A-14 — External toolchain orchestration
+
+External LLVM and Clang process orchestration initially belongs exclusively to the test infrastructure. Do not introduce production compiler dependencies on external process execution during this milestone.
+
+### A-15 — Optimization configurations
+
+Native differential tests exercise unoptimized, production-optimized and size-optimized configurations. Distinguish LLVM IR optimization from native backend optimization.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

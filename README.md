@@ -19,6 +19,42 @@ The supported subset is straight-line static methods with Int32/Single argument 
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
+## Native smoke tests
+
+Native tests currently require a Linux x86-64 test process, .NET 10, and `llvm-as`, `opt`, `llc`, and `clang` on PATH, plus a working host linker and C development toolchain. Nothing is installed automatically. Missing tools and unsupported hosts cause explicit test failures. The toolchain process tests also compile a small host C helper to exercise exit codes, output capture, child termination and paths containing spaces.
+
+```sh
+dotnet build
+dotnet test --filter "Category!=Native&Category!=CortexM7"
+dotnet build -c Release
+dotnet test -c Release --filter "Category!=Native&Category!=CortexM7"
+dotnet test --filter "Category=Native"
+dotnet test -c Release --filter "Category=Native"
+```
+
+Ordinary unit tests do not require LLVM. Tests that invoke external tools or generated native functions carry `Category=Native`. Use `--logger "console;verbosity=detailed"` to see tool versions and managed/native comparisons.
+
+The test project's `BuildOptimizedNativeFixture` target builds the existing `Citadel.TestAssembly` project a second time with `Optimize=true`, separate `obj/NativeFixture/<Configuration>/` intermediates, and output under the test runner's `NativeFixture/` directory. This creates optimized Roslyn CIL regardless of the runner's Debug/Release configuration. The ordinary project reference is unchanged, so Debug-local/branch rejection regressions still exercise the original Debug assembly. No extra project or external tool is needed for the fixture build.
+
+`NativeCompiler` calls the production compiler and symbol mangler, then runs the following commands without a shell in a unique temporary directory (whose name includes spaces):
+
+```sh
+llvm-as method.ll -o method.bc
+opt -passes=verify -disable-output method.bc
+# Release: default<O2>; ReleaseSmall: default<Os>; Debug omits these two steps.
+opt '-passes=default<O2>' method.bc -o optimized.bc
+opt -passes=verify -disable-output optimized.bc
+# Debug uses method.bc and -O0; both Release configurations use -O2.
+llc optimized.bc -mtriple=x86_64-unknown-linux-gnu -mcpu=x86-64 -relocation-model=pic -O2 -filetype=obj -o method.o
+clang -shared -nostdlib -Wl,--no-undefined method.o -o method.so
+```
+
+All tool arguments use `ProcessStartInfo.ArgumentList`; stdout and stderr drain concurrently. Each invocation has a 30-second timeout by default, with process-tree termination and at most five additional seconds to reap/capture after timeout. Failures report the executable, arguments, exit status and captured streams. Tests can select a shorter bounded timeout. Descendant termination is best effort using .NET process-tree APIs; this is not a process sandbox. Native library loading and function execution do not have an isolation boundary or execution timeout.
+
+`NativeModule` owns the library and compilation directory. Callers must dispose it, normally with `using`; it unloads the library before deleting artifacts. Disposal is idempotent, failed deletion is reported and may be retried by calling Dispose again, and function resolution after disposal is rejected. Delegates are valid only while their module is alive and undisposed. There is no finalizer. Native faults can terminate the test process; these tests do not deliberately invoke crashing code.
+
+Smoke tests compare managed Add results (including unchecked overflow) and exactly representable Process products under Debug, Release and ReleaseSmall native optimization. Binary32 comparisons use exact bits, including signed zero; any two NaNs are equivalent without a payload/sign requirement. No numerical tolerances or randomized differential testing are used. x86-64 testing supplements rather than replaces future Cortex-M7 execution tests, including FPU, rounding and subnormal configuration checks.
+
 ## Output file safety
 
 File output is rejected if normalized input and output paths match, including symbolic links in file or directory components. Windows and macOS comparisons conservatively ignore case; other hosts use ordinal case-sensitive comparison. This can reject distinct case-sensitive paths on macOS or Windows. Unusual case-insensitive mounts on other hosts, Windows short-name/device aliases, and hard-link identity are not detected portably. Paths are lexically normalized before resolving links; this is not a complete filesystem identity check.

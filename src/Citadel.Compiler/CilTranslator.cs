@@ -1,3 +1,4 @@
+using System.Globalization;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -113,6 +114,20 @@ public sealed class CilTranslator
                 case Code.Add:
                     success = this.TranslateAdd(method, instruction, stack, emitter, diagnostics);
                     break;
+                case Code.Ldc_I4_M1:
+                case Code.Ldc_I4_0:
+                case Code.Ldc_I4_1:
+                case Code.Ldc_I4_2:
+                case Code.Ldc_I4_3:
+                case Code.Ldc_I4_4:
+                case Code.Ldc_I4_5:
+                case Code.Ldc_I4_6:
+                case Code.Ldc_I4_7:
+                case Code.Ldc_I4_8:
+                case Code.Ldc_I4_S:
+                case Code.Ldc_I4:
+                    success = this.TranslateIntegerConstant(method, instruction, stack, diagnostics);
+                    break;
                 case Code.Mul:
                     success = this.TranslateMultiply(method, instruction, stack, emitter, diagnostics);
                     break;
@@ -171,6 +186,42 @@ public sealed class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL003", "An ordinary managed CIL method body is required.");
         }
 
+        return true;
+    }
+
+    private bool TranslateIntegerConstant(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, DiagnosticCollection diagnostics)
+    {
+        int value;
+        switch (instruction.OpCode.Code)
+        {
+            case Code.Ldc_I4_S:
+                if (!(instruction.Operand is sbyte shortValue))
+                {
+                    return CilTranslator.Fail(method, diagnostics, "CIL004", "ldc.i4.s requires a signed 8-bit immediate operand.", instruction);
+                }
+
+                value = shortValue;
+                break;
+            case Code.Ldc_I4:
+                if (!(instruction.Operand is int fullValue))
+                {
+                    return CilTranslator.Fail(method, diagnostics, "CIL004", "ldc.i4 requires a signed 32-bit immediate operand.", instruction);
+                }
+
+                value = fullValue;
+                break;
+            default:
+                if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
+                {
+                    return false;
+                }
+
+                // Cecil's specialized 0..8 opcode codes are contiguous.
+                value = instruction.OpCode.Code == Code.Ldc_I4_M1 ? -1 : (int)instruction.OpCode.Code - (int)Code.Ldc_I4_0;
+                break;
+        }
+
+        stack.Push(new LlvmValue(LlvmType.I32, value.ToString(CultureInfo.InvariantCulture)));
         return true;
     }
 

@@ -23,4 +23,16 @@ public sealed class ArmObjectReportTests
     {
         Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Process", text, ArmObjectReportTests.ELF, string.Empty));
     }
+
+    [Fact]
+    public void AcceptsMappedLiteralPoolWithoutCountingDataAsInstructions()
+    {
+        string elf = "4: 00000001 8 FUNC GLOBAL DEFAULT 2 Constant\n1: 00000000 0 NOTYPE LOCAL DEFAULT 2 $t\n2: 00000004 0 NOTYPE LOCAL DEFAULT 2 $d.1\n";
+        string text = "00000000 <Constant>:\n 0: 4800 ldr r0, [pc, #0]\n 2: 4770 bx lr\n 4: 12345678 .word 0x12345678\n";
+        ArmObjectReport report = ArmObjectReport.Parse("Constant", text, elf, string.Empty);
+        Assert.Equal(new byte[] { 0x00, 0x48, 0x70, 0x47, 0x78, 0x56, 0x34, 0x12 }, report.Bytes);
+        Assert.Equal(2, report.Instructions.Count);
+        Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Constant", text.Replace(".word", "<unknown>", StringComparison.Ordinal), elf, string.Empty));
+        Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Constant", text, elf.Replace("DEFAULT 2 $d.1", "DEFAULT 3 $d.1", StringComparison.Ordinal), string.Empty));
+    }
 }

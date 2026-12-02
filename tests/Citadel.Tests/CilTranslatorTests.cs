@@ -126,7 +126,7 @@ public sealed class CilTranslatorTests
     [InlineData(Code.Sub)]
     [InlineData(Code.Div)]
     [InlineData(Code.Add_Ovf)]
-    [InlineData(Code.Ldc_I4_0)]
+    [InlineData(Code.Neg)]
     [InlineData(Code.Ldloc_0)]
     [InlineData(Code.Volatile)]
     [InlineData(Code.Tail)]
@@ -651,6 +651,194 @@ public sealed class CilTranslatorTests
         method.Body.Instructions.Add(doublePrecision ? Instruction.Create(OpCodes.Ldc_R8, 1.0) : Instruction.Create(OpCodes.Ldc_R4, 1.0f));
         CilTranslatorTests.Append(method, OpCodes.Ret);
         CilTranslatorTests.AssertFailure(method, "CIL004", method.Body.Instructions[0]);
+    }
+
+    [Theory]
+    [InlineData(Code.Ldc_I4_M1, -1)]
+    [InlineData(Code.Ldc_I4_0, 0)]
+    [InlineData(Code.Ldc_I4_1, 1)]
+    [InlineData(Code.Ldc_I4_2, 2)]
+    [InlineData(Code.Ldc_I4_3, 3)]
+    [InlineData(Code.Ldc_I4_4, 4)]
+    [InlineData(Code.Ldc_I4_5, 5)]
+    [InlineData(Code.Ldc_I4_6, 6)]
+    [InlineData(Code.Ldc_I4_7, 7)]
+    [InlineData(Code.Ldc_I4_8, 8)]
+    [InlineData(Code.Ldc_I4_S, -128)]
+    [InlineData(Code.Ldc_I4_S, -127)]
+    [InlineData(Code.Ldc_I4_S, -1)]
+    [InlineData(Code.Ldc_I4_S, 0)]
+    [InlineData(Code.Ldc_I4_S, 1)]
+    [InlineData(Code.Ldc_I4_S, 126)]
+    [InlineData(Code.Ldc_I4_S, 127)]
+    [InlineData(Code.Ldc_I4, int.MinValue)]
+    [InlineData(Code.Ldc_I4, int.MaxValue)]
+    [InlineData(Code.Ldc_I4, -129)]
+    [InlineData(Code.Ldc_I4, 128)]
+    [InlineData(Code.Ldc_I4, 0)]
+    public void ReturnsEveryIntegerConstantEncodingWithoutMaterialization(Code code, int value)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Constant", false, 0, 1);
+        object? operand = null;
+        if (code == Code.Ldc_I4_S)
+        {
+            operand = (sbyte)value;
+        }
+        else if (code == Code.Ldc_I4)
+        {
+            operand = value;
+        }
+
+        method.Body.Instructions.Add(CilTranslatorTests.CreateConstantInstruction(code, operand));
+        CilTranslatorTests.Append(method, OpCodes.Ret);
+        // Round-trip every valid encoding through Cecil to exercise real operand
+        // decoding, including sign extension of the short immediate.
+        using MemoryStream stream = new MemoryStream();
+        assembly.Write(stream);
+        stream.Position = 0;
+        using AssemblyDefinition loaded = AssemblyDefinition.ReadAssembly(stream);
+        MethodDefinition decoded = loaded.MainModule.GetType("Tests.ConstantContainer").Methods[0];
+        string ir = CilTranslatorTests.Translate(decoded);
+        Assert.Contains("entry:\n    ret i32 " + value.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n}", ir);
+        Assert.DoesNotContain("%tmp", ir);
+        Assert.Equal(ir, CilTranslatorTests.Translate(decoded));
+        decoded.Body.MaxStackSize = 0;
+        CilTranslatorTests.AssertFailure(decoded, "CIL013", decoded.Body.Instructions[0]);
+    }
+
+    [Theory]
+    [InlineData(Code.Ldc_I4_M1)]
+    [InlineData(Code.Ldc_I4_0)]
+    [InlineData(Code.Ldc_I4_1)]
+    [InlineData(Code.Ldc_I4_2)]
+    [InlineData(Code.Ldc_I4_3)]
+    [InlineData(Code.Ldc_I4_4)]
+    [InlineData(Code.Ldc_I4_5)]
+    [InlineData(Code.Ldc_I4_6)]
+    [InlineData(Code.Ldc_I4_7)]
+    [InlineData(Code.Ldc_I4_8)]
+    public void RejectsUnexpectedOperandsOnSpecializedConstants(Code code)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "MalformedConstant", false, 0);
+        Instruction constant = CilTranslatorTests.CreateConstantInstruction(code, 42);
+        method.Body.Instructions.Add(constant);
+        CilTranslatorTests.Append(method, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, "CIL004", constant);
+    }
+
+    [Theory]
+    [InlineData(Code.Ldc_I4_S, "null")]
+    [InlineData(Code.Ldc_I4_S, "int")]
+    [InlineData(Code.Ldc_I4_S, "byte")]
+    [InlineData(Code.Ldc_I4_S, "short")]
+    [InlineData(Code.Ldc_I4_S, "long")]
+    [InlineData(Code.Ldc_I4_S, "string")]
+    [InlineData(Code.Ldc_I4_S, "float")]
+    [InlineData(Code.Ldc_I4, "null")]
+    [InlineData(Code.Ldc_I4, "sbyte")]
+    [InlineData(Code.Ldc_I4, "byte")]
+    [InlineData(Code.Ldc_I4, "short")]
+    [InlineData(Code.Ldc_I4, "long")]
+    [InlineData(Code.Ldc_I4, "uint")]
+    [InlineData(Code.Ldc_I4, "string")]
+    [InlineData(Code.Ldc_I4, "float")]
+    public void RejectsMissingOrIncorrectlyTypedConstantOperands(Code code, string kind)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "BadConstant", false, 0);
+        object? operand = null;
+        switch (kind)
+        {
+            case "int":
+                operand = 128;
+                break;
+            case "sbyte":
+                operand = (sbyte)-1;
+                break;
+            case "byte":
+                operand = (byte)255;
+                break;
+            case "short":
+                operand = (short)-128;
+                break;
+            case "long":
+                operand = (long)int.MaxValue + 1;
+                break;
+            case "uint":
+                operand = uint.MaxValue;
+                break;
+            case "string":
+                operand = "1";
+                break;
+            case "float":
+                operand = 1.0f;
+                break;
+        }
+
+        Instruction constant = CilTranslatorTests.CreateConstantInstruction(code, operand);
+        method.Body.Instructions.Add(constant);
+        CilTranslatorTests.Append(method, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, "CIL004", constant);
+    }
+
+    [Fact]
+    public void ConstantArithmeticUsesInvariantLiteralsAndNoOverflowFlags()
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Increment", false, 1, 2);
+        CilTranslatorTests.Append(method, OpCodes.Ldarg_0, OpCodes.Ldc_I4_1, OpCodes.Add, OpCodes.Ret);
+        Assert.Contains("entry:\n    %tmp0 = add i32 %arg0, 1\n    ret i32 %tmp0", CilTranslatorTests.Translate(method, "Increment"));
+        method.Body.Instructions.Clear();
+        method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_I4, int.MaxValue));
+        CilTranslatorTests.Append(method, OpCodes.Ldc_I4_1, OpCodes.Add);
+        method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_I4_S, (sbyte)-128));
+        CilTranslatorTests.Append(method, OpCodes.Mul, OpCodes.Ret);
+        string ir = CilTranslatorTests.Translate(method);
+        Assert.Contains("%tmp0 = add i32 2147483647, 1\n    %tmp1 = mul i32 %tmp0, -128", ir);
+        Assert.DoesNotContain("nsw", ir);
+        Assert.DoesNotContain("nuw", ir);
+        System.Globalization.CultureInfo original = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo culture = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.GetCultureInfo("fr-FR").Clone();
+            culture.NumberFormat.NegativeSign = "NEG";
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            Assert.Equal(ir, CilTranslatorTests.Translate(method));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = original;
+        }
+
+        method.Body.MaxStackSize = 1;
+        CilTranslatorTests.AssertFailure(method, "CIL013", method.Body.Instructions[1]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IntegerConstantCannotReturnAsVoidOrFloat(bool returnsVoid)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "WrongConstantReturn", returnsVoid, 0, 1);
+        if (!returnsVoid)
+        {
+            method.ReturnType = assembly.MainModule.TypeSystem.Single;
+        }
+
+        CilTranslatorTests.Append(method, OpCodes.Ldc_I4_0, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, returnsVoid ? "CIL007" : "CIL006", method.Body.Instructions[1]);
+    }
+
+    private static Instruction CreateConstantInstruction(Code code, object? operand)
+    {
+        OpCode opcode = (OpCode)typeof(OpCodes).GetFields().Single(field => field.FieldType == typeof(OpCode) && ((OpCode)field.GetValue(null)!).Code == code).GetValue(null)!;
+        Instruction instruction = Instruction.Create(OpCodes.Nop);
+        instruction.OpCode = opcode;
+        instruction.Operand = operand;
+        return instruction;
     }
 
     private static AssemblyDefinition CreateAssembly()

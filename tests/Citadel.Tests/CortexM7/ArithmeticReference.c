@@ -27,3 +27,33 @@ float FloatMultiplyAdd(float a, float b, float c)
 {
     return a * b + c;
 }
+
+int ReturnMinimum(void)
+{
+    return (-2147483647 - 1);
+}
+
+int ReturnMaximum(void)
+{
+    return 2147483647;
+}
+
+int ReturnPattern(void)
+{
+    return 0x12345678;
+}
+
+int Increment(int value)
+{
+    return value + 1;
+}
+
+int MultiplyConstant(int value)
+{
+    return value * 127;
+}
+
+int ConstantChain(int value)
+{
+    return (value + -128) * 257 + 2147483647;
+}

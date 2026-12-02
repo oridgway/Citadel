@@ -22,7 +22,7 @@ internal sealed class ArmObjectReport
 
     public static ArmObjectReport Parse(string symbol, string disassembly, string elf, string undefinedSymbols)
     {
-        Match function = Regex.Match(elf, @"^\s*\d+:\s+([0-9a-fA-F]+)\s+(\d+)\s+FUNC\s+GLOBAL\s+\w+\s+\S+\s+" + Regex.Escape(symbol) + @"\s*$", RegexOptions.Multiline);
+        Match function = Regex.Match(elf, @"^\s*\d+:\s+([0-9a-fA-F]+)\s+(\d+)\s+FUNC\s+GLOBAL\s+\w+\s+(\S+)\s+" + Regex.Escape(symbol) + @"\s*$", RegexOptions.Multiline);
         if (!function.Success)
         {
             throw new InvalidDataException("Missing sized ELF function symbol: " + symbol + "\n" + elf);
@@ -36,6 +36,15 @@ internal sealed class ArmObjectReport
 
         uint start = thumbAddress & ~1U;
         int size = int.Parse(function.Groups[2].Value, CultureInfo.InvariantCulture);
+        List<(uint Address, bool IsData)> mappings = new List<(uint, bool)>();
+        foreach (Match mapping in Regex.Matches(elf, @"^\s*\d+:\s+([0-9a-fA-F]+)\s+\d+\s+NOTYPE\s+LOCAL\s+\w+\s+(\S+)\s+\$(t|d)(?:\.\S+)?\s*$", RegexOptions.Multiline))
+        {
+            if (mapping.Groups[2].Value == function.Groups[3].Value)
+            {
+                mappings.Add((uint.Parse(mapping.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture), mapping.Groups[3].Value == "d"));
+            }
+        }
+
         List<byte> bytes = new List<byte>();
         List<string> instructions = new List<string>();
         bool found = false;
@@ -69,8 +78,11 @@ internal sealed class ArmObjectReport
                 continue; // Exclude alignment padding beyond the ELF symbol size.
             }
 
-            Match instruction = Regex.Match(line, @"^\s*[0-9a-fA-F]+:\s+((?:(?:[0-9a-fA-F]{4}|[0-9a-fA-F]{2})\s+)+)(\S+)(?:\s+(.*))?$");
-            if (!instruction.Success || instruction.Groups[2].Value.StartsWith('<') || instruction.Groups[2].Value.StartsWith('.') || offset != start + bytes.Count)
+            bool isData = mappings.Where(mapping => mapping.Address <= offset).OrderBy(mapping => mapping.Address).LastOrDefault().IsData;
+            Match instruction = Regex.Match(line, @"^\s*[0-9a-fA-F]+:\s+((?:(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{4}|[0-9a-fA-F]{2})\s+)+)(\S+)(?:\s+(.*))?$");
+            string mnemonic = instruction.Groups[2].Value;
+            bool literal = mnemonic == ".word" || mnemonic == ".long" || mnemonic == ".short" || mnemonic == ".byte";
+            if (!instruction.Success || mnemonic.StartsWith('<') || (isData ? !literal : mnemonic.StartsWith('.')) || offset != start + bytes.Count)
             {
                 throw new InvalidDataException("Unknown, incomplete or non-contiguous instruction decoding: " + line);
             }
@@ -79,15 +91,21 @@ internal sealed class ArmObjectReport
             {
                 // ARM objdump prints Thumb halfwords in encoding order. Restore
                 // little-endian memory bytes; also accept byte-formatted output.
-                if (group.Length == 4)
+                if (group.Length == 8 && !isData)
                 {
-                    bytes.Add(byte.Parse(group.Substring(2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                    throw new InvalidDataException("Unexpected Thumb instruction encoding format: " + line);
                 }
 
-                bytes.Add(byte.Parse(group.Substring(0, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                for (int index = group.Length - 2; index >= 0; index -= 2)
+                {
+                    bytes.Add(byte.Parse(group.Substring(index, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                }
             }
 
-            instructions.Add(instruction.Groups[2].Value + (instruction.Groups[3].Success ? " " + instruction.Groups[3].Value.Trim() : string.Empty));
+            if (!isData)
+            {
+                instructions.Add(mnemonic + (instruction.Groups[3].Success ? " " + instruction.Groups[3].Value.Trim() : string.Empty));
+            }
         }
 
         if (!found || size == 0 || bytes.Count != size)

@@ -13,7 +13,7 @@ public sealed class NativeFixtureTests
         Assert.NotEqual(ordinaryPath, optimizedPath);
         using AssemblyDefinition optimized = AssemblyDefinition.ReadAssembly(optimizedPath);
         using AssemblyDefinition ordinary = AssemblyDefinition.ReadAssembly(ordinaryPath);
-        foreach (string name in new string[] { "Add", "Multiply", "MultiplyAdd", "FloatAdd", "Process", "FloatMultiplyAdd", "ReturnNegativeOne", "ReturnShortMinimum", "ReturnMinimum", "ReturnMaximum", "ReturnPattern", "Increment", "AddNegative", "MultiplyConstant", "AddMinimum", "AddMaximum", "ConstantChain" })
+        foreach (string name in new string[] { "Add", "Multiply", "MultiplyAdd", "FloatAdd", "Process", "FloatMultiplyAdd", "ReturnNegativeOne", "ReturnShortMinimum", "ReturnMinimum", "ReturnMaximum", "ReturnPattern", "Increment", "AddNegative", "MultiplyConstant", "AddMinimum", "AddMaximum", "ConstantChain", "ReturnFloatOrdinary", "ReturnPositiveZero", "ReturnNegativeZero", "ReturnFloatMaximum", "ReturnSubnormal", "ReturnInfinity", "ReturnNaN", "Scale", "AddFloatConstant", "AddNegativeFloatConstant", "FloatConstantChain" })
         {
             MethodDefinition optimizedMethod = optimized.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == name);
             MethodDefinition ordinaryMethod = ordinary.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == name);

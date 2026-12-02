@@ -57,3 +57,43 @@ int ConstantChain(int value)
 {
     return (value + -128) * 257 + 2147483647;
 }
+
+float ReturnFloatOrdinary(void)
+{
+    return -1.5f;
+}
+
+float ReturnNegativeZero(void)
+{
+    return -0.0f;
+}
+
+float ReturnSubnormal(void)
+{
+    return 0x1p-149f;
+}
+
+float ReturnInfinity(void)
+{
+    return __builtin_inff();
+}
+
+float ReturnNaN(void)
+{
+    return -__builtin_nanf("");
+}
+
+float Scale(float value)
+{
+    return value * 0.5f;
+}
+
+float AddFloatConstant(float value)
+{
+    return value + 1.5f;
+}
+
+float FloatConstantChain(float value)
+{
+    return (value * 0.5f + -1.5f) * 2.0f;
+}

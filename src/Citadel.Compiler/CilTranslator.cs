@@ -128,6 +128,9 @@ public sealed class CilTranslator
                 case Code.Ldc_I4:
                     success = this.TranslateIntegerConstant(method, instruction, stack, diagnostics);
                     break;
+                case Code.Ldc_R4:
+                    success = this.TranslateFloatConstant(method, instruction, stack, diagnostics);
+                    break;
                 case Code.Mul:
                     success = this.TranslateMultiply(method, instruction, stack, emitter, diagnostics);
                     break;
@@ -222,6 +225,17 @@ public sealed class CilTranslator
         }
 
         stack.Push(new LlvmValue(LlvmType.I32, value.ToString(CultureInfo.InvariantCulture)));
+        return true;
+    }
+
+    private bool TranslateFloatConstant(MethodDefinition method, Instruction instruction, Stack<LlvmValue> stack, DiagnosticCollection diagnostics)
+    {
+        if (!(instruction.Operand is float value))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL004", "ldc.r4 requires a System.Single operand.", instruction);
+        }
+
+        stack.Push(LlvmEmitter.FloatConstant(value));
         return true;
     }
 

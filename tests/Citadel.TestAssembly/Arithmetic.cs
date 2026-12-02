@@ -90,4 +90,59 @@ public static class Arithmetic
     {
         return unchecked((value + -128) * 257 + int.MaxValue);
     }
+
+    public static float ReturnFloatOrdinary()
+    {
+        return -1.5f;
+    }
+
+    public static float ReturnPositiveZero()
+    {
+        return 0.0f;
+    }
+
+    public static float ReturnNegativeZero()
+    {
+        return -0.0f;
+    }
+
+    public static float ReturnFloatMaximum()
+    {
+        return float.MaxValue;
+    }
+
+    public static float ReturnSubnormal()
+    {
+        return float.Epsilon;
+    }
+
+    public static float ReturnInfinity()
+    {
+        return float.PositiveInfinity;
+    }
+
+    public static float ReturnNaN()
+    {
+        return float.NaN;
+    }
+
+    public static float Scale(float value)
+    {
+        return value * 0.5f;
+    }
+
+    public static float AddFloatConstant(float value)
+    {
+        return value + 1.5f;
+    }
+
+    public static float AddNegativeFloatConstant(float value)
+    {
+        return value + -1.5f;
+    }
+
+    public static float FloatConstantChain(float value)
+    {
+        return (value * 0.5f + -1.5f) * 2.0f;
+    }
 }

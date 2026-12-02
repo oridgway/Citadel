@@ -56,6 +56,30 @@ public sealed class CortexM7CodegenTests
     [InlineData("ConstantChain", NativeOptimization.Debug)]
     [InlineData("ConstantChain", NativeOptimization.Release)]
     [InlineData("ConstantChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("ReturnFloatOrdinary", NativeOptimization.Debug)]
+    [InlineData("ReturnFloatOrdinary", NativeOptimization.Release)]
+    [InlineData("ReturnFloatOrdinary", NativeOptimization.ReleaseSmall)]
+    [InlineData("ReturnNegativeZero", NativeOptimization.Debug)]
+    [InlineData("ReturnNegativeZero", NativeOptimization.Release)]
+    [InlineData("ReturnNegativeZero", NativeOptimization.ReleaseSmall)]
+    [InlineData("ReturnSubnormal", NativeOptimization.Debug)]
+    [InlineData("ReturnSubnormal", NativeOptimization.Release)]
+    [InlineData("ReturnSubnormal", NativeOptimization.ReleaseSmall)]
+    [InlineData("ReturnInfinity", NativeOptimization.Debug)]
+    [InlineData("ReturnInfinity", NativeOptimization.Release)]
+    [InlineData("ReturnInfinity", NativeOptimization.ReleaseSmall)]
+    [InlineData("ReturnNaN", NativeOptimization.Debug)]
+    [InlineData("ReturnNaN", NativeOptimization.Release)]
+    [InlineData("ReturnNaN", NativeOptimization.ReleaseSmall)]
+    [InlineData("Scale", NativeOptimization.Debug)]
+    [InlineData("Scale", NativeOptimization.Release)]
+    [InlineData("Scale", NativeOptimization.ReleaseSmall)]
+    [InlineData("AddFloatConstant", NativeOptimization.Debug)]
+    [InlineData("AddFloatConstant", NativeOptimization.Release)]
+    [InlineData("AddFloatConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("FloatConstantChain", NativeOptimization.Debug)]
+    [InlineData("FloatConstantChain", NativeOptimization.Release)]
+    [InlineData("FloatConstantChain", NativeOptimization.ReleaseSmall)]
     public void VerifiesArmCodeAndComparesClang(string method, NativeOptimization optimization)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
@@ -200,6 +224,34 @@ public sealed class CortexM7CodegenTests
                 // Constants can become immediates, literal loads or equivalent
                 // arithmetic. Require an integer result write, not a sequence.
                 Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r0(?:,|$)"));
+                break;
+            case "ReturnFloatOrdinary":
+            case "ReturnNegativeZero":
+            case "ReturnSubnormal":
+            case "ReturnInfinity":
+            case "ReturnNaN":
+            case "Scale":
+            case "AddFloatConstant":
+            case "FloatConstantChain":
+                // Materialization can use VFP immediates, core-register moves
+                // or literal loads. Check the return register, not a sequence.
+                Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+s0(?:,|$)"));
+                if (method == "Scale" || method == "FloatConstantChain")
+                {
+                    Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vmul.f32 ", StringComparison.Ordinal)
+                        || (method == "FloatConstantChain" && instruction.StartsWith("vmla.f32 ", StringComparison.Ordinal)));
+                }
+
+                if (method == "AddFloatConstant")
+                {
+                    Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vadd.f32 ", StringComparison.Ordinal));
+                }
+
+                if (method == "FloatConstantChain")
+                {
+                    Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vadd.f32 ", StringComparison.Ordinal) || instruction.StartsWith("vmla.f32 ", StringComparison.Ordinal));
+                }
+
                 break;
             default:
                 throw new ArgumentException("Unknown Cortex-M7 arithmetic method.", nameof(method));

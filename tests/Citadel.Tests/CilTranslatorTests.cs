@@ -640,15 +640,13 @@ public sealed class CilTranslatorTests
         CilTranslatorTests.AssertFailure(method, "CIL006", method.Body.Instructions[depth]);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void RejectsFloatingPointConstants(bool doublePrecision)
+    [Fact]
+    public void RejectsDoublePrecisionConstants()
     {
         using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
         MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Literal", false, 0);
         method.ReturnType = assembly.MainModule.TypeSystem.Single;
-        method.Body.Instructions.Add(doublePrecision ? Instruction.Create(OpCodes.Ldc_R8, 1.0) : Instruction.Create(OpCodes.Ldc_R4, 1.0f));
+        method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_R8, 1.0));
         CilTranslatorTests.Append(method, OpCodes.Ret);
         CilTranslatorTests.AssertFailure(method, "CIL004", method.Body.Instructions[0]);
     }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 
 namespace Citadel.Compiler;
@@ -35,6 +36,74 @@ public sealed class LlvmEmitter
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), "Unsupported LLVM type.");
         }
+    }
+
+    /// <summary>
+    /// LLVM's ordinary float hex syntax encodes a binary64 bit pattern. Build
+    /// that exact representation with integer operations, including NaN payload
+    /// and signaling bits; no floating-point widening or evaluation occurs.
+    /// </summary>
+    public static LlvmValue FloatConstant(float value)
+    {
+        uint bits = unchecked((uint)BitConverter.SingleToInt32Bits(value));
+        return new LlvmValue(LlvmType.Float, "0x" + LlvmEmitter.EncodeFloatBits(bits).ToString("X16", CultureInfo.InvariantCulture));
+    }
+
+    private static ulong EncodeFloatBits(uint bits)
+    {
+        ulong sign = (ulong)(bits & 0x80000000U) << 32;
+        uint exponent = (bits >> 23) & 0xFF;
+        uint fraction = bits & 0x7FFFFF;
+        if (exponent == 0)
+        {
+            if (fraction == 0)
+            {
+                return sign;
+            }
+
+            int highest = BitOperations.Log2(fraction);
+            return sign | ((ulong)(highest + 874) << 52) | ((ulong)(fraction ^ (1U << highest)) << (52 - highest));
+        }
+
+        ulong encodedExponent = exponent == 255 ? 2047UL : exponent + 896UL;
+        return sign | (encodedExponent << 52) | ((ulong)fraction << 29);
+    }
+
+    private static bool IsFloatConstant(string operand)
+    {
+        if (operand.Length != 18 || !operand.StartsWith("0x", StringComparison.Ordinal)
+            || !ulong.TryParse(operand.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong encoded))
+        {
+            return false;
+        }
+
+        uint sign = (uint)(encoded >> 32) & 0x80000000U;
+        uint exponent = (uint)((encoded >> 52) & 0x7FF);
+        ulong fraction = encoded & 0xFFFFFFFFFFFFFUL;
+        uint bits;
+        if (exponent == 0)
+        {
+            bits = sign; // Only signed zero can round-trip in this range.
+        }
+        else if (exponent == 2047)
+        {
+            bits = sign | 0x7F800000U | (uint)(fraction >> 29);
+        }
+        else if (exponent >= 897 && exponent <= 1150)
+        {
+            bits = sign | ((exponent - 896) << 23) | (uint)(fraction >> 29);
+        }
+        else if (exponent >= 874 && exponent <= 896)
+        {
+            bits = sign | (uint)(((1UL << 52) | fraction) >> (52 - (int)(exponent - 874)));
+        }
+        else
+        {
+            return false;
+        }
+
+        // Reject unrepresentable values and discarded payload/fraction bits.
+        return LlvmEmitter.EncodeFloatBits(bits) == encoded;
     }
 
     /// <summary>Parameter names are generated as %arg0, %arg1, etc.</summary>
@@ -229,9 +298,9 @@ public sealed class LlvmEmitter
         }
 
         if (value.Type != LlvmType.Float || string.IsNullOrEmpty(value.Operand)
-            || !this.localTypes.TryGetValue(value.Operand, out LlvmType actualType) || actualType != LlvmType.Float)
+            || !((this.localTypes.TryGetValue(value.Operand, out LlvmType actualType) && actualType == LlvmType.Float) || LlvmEmitter.IsFloatConstant(value.Operand)))
         {
-            throw new ArgumentException("A defined float parameter or SSA operand is required; floating-point literals are not supported.", nameof(value));
+            throw new ArgumentException("A defined float local or an exact binary32 hexadecimal constant is required.", nameof(value));
         }
     }
 

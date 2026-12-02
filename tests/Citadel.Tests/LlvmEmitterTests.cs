@@ -315,11 +315,11 @@ public sealed class LlvmEmitterTests
 
     [Theory]
     [InlineData("1.5")]
-    [InlineData("0x3FF8000000000000")]
+    [InlineData("0x3FF8000000000001")]
     [InlineData("%missing")]
     [InlineData("%arg1")]
     [InlineData("%arg0\nret void")]
-    public void RejectsFloatLiteralsMalformedOperandsAndIncorrectLocalTypes(string operand)
+    public void RejectsDecimalOrInexactFloatLiteralsMalformedOperandsAndIncorrectLocalTypes(string operand)
     {
         LlvmEmitter emitter = LlvmEmitterTests.CreateEmitter();
         emitter.BeginFunction("Invalid", LlvmType.Float, LlvmType.Float, LlvmType.I32);

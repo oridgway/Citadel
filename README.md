@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with Int32/Single argument loads, all Int32 constant loads, addition, multiplication, `nop`, and Int32/Single/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, double precision, floating-point constants, division, remainder, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset is straight-line static methods with Int32/Single argument loads, all Int32 constant loads, Single constant loads (`ldc.r4`), addition, multiplication, `nop`, and Int32/Single/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, double precision, division, remainder, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -80,7 +80,7 @@ These tests run on Linux x86-64 and assume the expected host floating-point envi
 
 All CIL Int32 constant loads are supported: `ldc.i4.m1`, `ldc.i4.0` through `ldc.i4.8`, `ldc.i4.s`, and `ldc.i4`. Specialized operandless forms reject unexpected operands. Cecil short immediates must be `sbyte` (sign-extended, -128 through 127); full immediates must be `int` and preserve the complete signed 32-bit range. Missing or malformed operands produce CIL004 with method/IL context. Constant pushes use the existing maximum-stack validation (CIL013).
 
-The translator pushes an I32 LlvmValue with invariant decimal text. It emits no materialization instruction and leaves folding and instruction selection to LLVM. For example, Increment translates to `add i32 %arg0, 1` followed by an integer return, without overflow flags. No floating-point constants, new primitive types, locals, conversions or control flow are supported by this change.
+The translator pushes an I32 LlvmValue with invariant decimal text. It emits no materialization instruction and leaves folding and instruction selection to LLVM. For example, Increment translates to `add i32 %arg0, 1` followed by an integer return, without overflow flags. This does not add primitive types, locals, conversions or control flow.
 
 The optimized Roslyn fixture adds ReturnNegativeOne, ReturnShortMinimum, ReturnMinimum, ReturnMaximum and ReturnPattern, plus six unchecked unary arithmetic methods: Increment, AddNegative, MultiplyConstant, AddMinimum, AddMaximum and ConstantChain. Ordinary Debug input coverage remains separate. Each unary method is compiled once under each native optimization and compared against its actual managed implementation using 18 deterministic boundaries and 10,000 full-width SplitMix64 inputs. Seeds are C0310001 through C0310006 in the method order above. Parameterless returns receive one deterministic comparison per configuration, with no artificial randomized input.
 
@@ -88,9 +88,21 @@ This adds 180,339 native comparisons per runner build: six unary methods times 1
 
 Cortex-M7 tests additionally cover ReturnMinimum, ReturnMaximum, ReturnPattern, Increment, MultiplyConstant and ConstantChain, using equivalent wrapping C and all three optimization configurations. Architecture, hard-float ABI, return behavior, complete instruction decoding and runtime dependency checks remain required; performance and byte equality remain observations only.
 
+## Single-precision constants
+
+`ldc.r4` requires a System.Single operand and pushes a typed Float LlvmValue. Missing or malformed operands produce CIL004; maximum-stack, arithmetic and return validation remain in force. `ldc.r8` remains unsupported.
+
+`LlvmEmitter.FloatConstant` constructs LLVM's ordinary 16-digit hexadecimal binary64 **textual encoding** using integer bit operations on the original binary32 representation. Normal exponents are rebased and fractions shifted; subnormals are normalized exactly. Signed zero, infinities, and quiet/signaling NaN signs and payloads are preserved without float-to-double widening. All generated operations and returns remain `float`; no runtime conversion or materialization instruction is emitted. Operand validation decodes and re-encodes the representation to reject discarded bits, inexact values, malformed hex, decimal literals and injected expressions, while retaining defined typed SSA operands.
+
+For example, Scale emits `fmul float %arg0, 0x3FE0000000000000` and returns the result. Unit tests include 26 explicit raw-bit encodings and 10,000 reproducible raw patterns checked against an independent finite-value widening oracle (NaNs are checked by their raw payload bits).
+
+The Roslyn fixture adds seven direct constant returns and four unary arithmetic methods: Scale, AddFloatConstant, AddNegativeFloatConstant and FloatConstantChain. Each unary method receives 26 deterministic patterns and 10,000 raw-bit random inputs under each of the three native optimizations, with seeds F0320001 through F0320004 in that order. Arithmetic uses A-13 NaN equivalence. Direct returns instead check independent exact bit patterns, including 26 serialized Cecil patterns with signaling NaNs. These tests pass through llvm-as, opt verification and native execution, so successful assembly alone is not the bit-preservation oracle.
+
+This adds 120,411 comparisons per runner build (120,312 arithmetic and 99 exact constant returns), bringing all differential suites to 647,946 per build, or 1,295,892 across Debug and Release, excluding 60 retained smoke comparisons. Cortex-M7 adds eight representative constant-return/arithmetic methods under all three configurations. ABI, decoding, precision and dependency assertions remain required; code-size, instruction-count and Clang byte comparisons remain informational. Native bit preservation has been checked on the installed x86-64 LLVM pipeline; Cortex-M7 hardware numerical execution remains future work.
+
 ## Cortex-M7 code generation verification
 
-`CortexM7CodegenTests` exercises Add, Multiply, MultiplyAdd, FloatAdd, Process and FloatMultiplyAdd, plus representative integer constant returns and constant arithmetic, under Debug, Release and ReleaseSmall native optimization. It requires the existing LLVM/Clang tools plus `llvm-objdump`, `llvm-readelf` and `llvm-nm` on PATH. Missing tools fail explicitly. No physical hardware, emulator or board connection is used.
+`CortexM7CodegenTests` exercises Add, Multiply, MultiplyAdd, FloatAdd, Process and FloatMultiplyAdd, plus representative integer and Single constant returns and constant arithmetic, under Debug, Release and ReleaseSmall native optimization. It requires the existing LLVM/Clang tools plus `llvm-objdump`, `llvm-readelf` and `llvm-nm` on PATH. Missing tools fail explicitly. No physical hardware, emulator or board connection is used.
 
 ```sh
 dotnet test --filter "Category=CortexM7"

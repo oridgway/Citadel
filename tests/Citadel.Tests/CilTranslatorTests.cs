@@ -521,12 +521,119 @@ public sealed class CilTranslatorTests
         return AssemblyDefinition.CreateAssembly(new AssemblyNameDefinition("TranslatorTests", new Version(1, 0)), "TranslatorTests", ModuleKind.Dll);
     }
 
-    private static MethodDefinition CreateMethod(ModuleDefinition module, string name, bool returnsVoid, int parameterCount)
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void RejectsDeclaringTypeInitializationRegardlessOfBeforeFieldInit(bool hasStaticConstructor, bool beforeFieldInit)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Identity", false, 1, 1);
+        CilTranslatorTests.Append(method, OpCodes.Ldarg_0, OpCodes.Ret);
+        method.DeclaringType.IsBeforeFieldInit = beforeFieldInit;
+        if (hasStaticConstructor)
+        {
+            MethodDefinition constructor = new MethodDefinition(".cctor", MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.SpecialName | MethodAttributes.RTSpecialName, assembly.MainModule.TypeSystem.Void);
+            method.DeclaringType.Methods.Add(constructor);
+            constructor.Body.MaxStackSize = 0;
+            CilTranslatorTests.Append(constructor, OpCodes.Ret);
+        }
+
+        // Also exercise decoded constructor metadata rather than relying only on
+        // the in-memory flags used to construct the fixture.
+        using MemoryStream stream = new MemoryStream();
+        assembly.Write(stream);
+        stream.Position = 0;
+        using AssemblyDefinition loaded = AssemblyDefinition.ReadAssembly(stream);
+        MethodDefinition decoded = loaded.MainModule.GetType(method.DeclaringType.FullName).Methods.Single(candidate => candidate.Name == "Identity");
+        LlvmEmitter emitter = CilTranslatorTests.CreateEmitter();
+        string initial = emitter.GetIr();
+        DiagnosticCollection diagnostics = new DiagnosticCollection();
+        bool success = new CilTranslator().TryTranslate(decoded, "Identity", emitter, diagnostics);
+        if (hasStaticConstructor)
+        {
+            Assert.False(success);
+            Diagnostic diagnostic = Assert.Single(diagnostics);
+            Assert.Equal("CIL012", diagnostic.Id);
+            Assert.Contains("initialization", diagnostic.Message);
+            Assert.Equal(decoded.FullName, diagnostic.MethodIdentity);
+            Assert.Equal(loaded.Name.FullName, diagnostic.AssemblyIdentity);
+            Assert.Null(diagnostic.IlOffset);
+            Assert.Equal(initial, emitter.GetIr());
+        }
+        else
+        {
+            Assert.True(success);
+            Assert.Empty(diagnostics);
+            Assert.Contains("ret i32 %arg0", emitter.GetIr());
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AcceptsExactDeclaredMaximumStackDepth(int maximum)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "ExactMaximum", maximum == 0, 2, maximum);
+        switch (maximum)
+        {
+            case 0:
+                CilTranslatorTests.Append(method, OpCodes.Nop, OpCodes.Ret);
+                break;
+            case 1:
+                CilTranslatorTests.Append(method, OpCodes.Ldarg_0, OpCodes.Ret);
+                break;
+            default:
+                CilTranslatorTests.Append(method, OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Add, OpCodes.Ldarg_0, OpCodes.Add, OpCodes.Ret);
+                break;
+        }
+
+        Assert.Contains("ret ", CilTranslatorTests.Translate(method));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void RejectsStackExceedingDeclaredMaximumAtOffendingLoad(int maximum)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "ExceededMaximum", false, 2, maximum);
+        CilTranslatorTests.Append(method, OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Add, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, "CIL013", method.Body.Instructions[maximum]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RejectsOperandArgumentLoadsExceedingMaximum(bool shortForm)
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "OperandMaximum", false, 1, 0);
+        Instruction load = Instruction.Create(shortForm ? OpCodes.Ldarg_S : OpCodes.Ldarg, method.Parameters[0]);
+        method.Body.Instructions.Add(load);
+        CilTranslatorTests.Append(method, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, "CIL013", load);
+    }
+
+    [Fact]
+    public void RejectsNegativeDeclaredMaximum()
+    {
+        using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
+        MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "NegativeMaximum", true, 0, -1);
+        CilTranslatorTests.Append(method, OpCodes.Ret);
+        CilTranslatorTests.AssertFailure(method, "CIL013");
+    }
+
+    private static MethodDefinition CreateMethod(ModuleDefinition module, string name, bool returnsVoid, int parameterCount, int maxStackSize = 2)
     {
         TypeDefinition type = new TypeDefinition("Tests", name + "Container", TypeAttributes.Public, module.TypeSystem.Object);
         module.Types.Add(type);
         MethodDefinition method = new MethodDefinition(name, MethodAttributes.Public | MethodAttributes.Static, returnsVoid ? module.TypeSystem.Void : module.TypeSystem.Int32);
         type.Methods.Add(method);
+        method.Body.MaxStackSize = maxStackSize;
         for (int index = 0; index < parameterCount; index++)
         {
             method.Parameters.Add(new ParameterDefinition(module.TypeSystem.Int32));

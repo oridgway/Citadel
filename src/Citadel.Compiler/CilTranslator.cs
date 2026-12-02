@@ -74,6 +74,11 @@ public sealed class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL003", "Local variables and exception handlers are not supported.");
         }
 
+        if (body.MaxStackSize < 0)
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL013", "The declared maximum stack depth must not be negative.");
+        }
+
         Stack<LlvmValue> stack = new Stack<LlvmValue>();
         bool terminated = false;
         emitter.BeginFunction(symbolName, returnType, parameterTypes);
@@ -121,6 +126,11 @@ public sealed class CilTranslator
             {
                 return false;
             }
+
+            if (stack.Count > body.MaxStackSize)
+            {
+                return CilTranslator.Fail(method, diagnostics, "CIL013", $"Evaluation stack depth {stack.Count} exceeds the declared maximum stack depth {body.MaxStackSize}.", instruction);
+            }
         }
 
         if (!terminated)
@@ -147,6 +157,11 @@ public sealed class CilTranslator
             {
                 return CilTranslator.Fail(method, diagnostics, "CIL001", "Methods on generic declaring types are not supported.");
             }
+        }
+
+        if (method.DeclaringType != null && method.DeclaringType.Methods.Any(candidate => candidate.IsStatic && candidate.IsConstructor))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL012", "The declaring type contains a static constructor; implicit type initialization semantics are not supported.");
         }
 
         if (!method.IsIL || !method.IsManaged || method.IsAbstract || method.IsPInvokeImpl || method.IsInternalCall || method.IsForwardRef || !method.HasBody)

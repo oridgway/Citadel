@@ -8,7 +8,7 @@ Citadel is an independent, open-source AOT compiler licensed under Apache 2.0. I
 
 The compiler runs on .NET 10. Generated programs must not implicitly depend on .NET, an interpreter, a virtual machine, an operating system or a garbage collector. Memory management is an explicit runtime policy, not a mandatory compiler policy.
 
-Primary targets are ARM Cortex-M7 and Cortex-M33, with x86-64 used for desktop regression testing. Avoid unnecessary target-specific assumptions. Citadel is independent of Raenix and Musique; do not modify those projects.
+Cortex-M7 is the primary production target. Cortex-M33 is a secondary embedded target, with x86-64 used primarily for desktop regression testing. Avoid unnecessary target-specific assumptions. Citadel is independent of Raenix and Musique; do not modify those projects.
 
 ## Development approach
 

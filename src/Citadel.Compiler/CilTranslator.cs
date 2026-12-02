@@ -51,7 +51,7 @@ public sealed class CilTranslator
             if (!CilTypeMapper.TryGetDeclaredType(method.Parameters[index].ParameterType, out CilType parameterType)
                 || parameterType == CilType.Void)
             {
-                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32 and System.Single are supported.");
+                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32, System.UInt32 and System.Single are supported.");
             }
 
             declaredParameters[index] = parameterType;
@@ -60,7 +60,7 @@ public sealed class CilTranslator
 
         if (!CilTypeMapper.TryGetDeclaredType(method.ReturnType, out CilType returnType))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.Single and System.Void are supported.");
+            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Single and System.Void are supported.");
         }
 
         MethodBody body = method.Body;

@@ -142,3 +142,63 @@ float FloatDivideConstant(float value)
 {
     return value / -1.5f;
 }
+
+unsigned int UIntAdd(unsigned int a, unsigned int b)
+{
+    return a + b;
+}
+
+unsigned int UIntSubtract(unsigned int a, unsigned int b)
+{
+    return a - b;
+}
+
+unsigned int UIntMultiply(unsigned int a, unsigned int b)
+{
+    return a * b;
+}
+
+unsigned int UIntChain(unsigned int a, unsigned int b)
+{
+    return (a - b) * (a + 3U) + b;
+}
+
+unsigned int UIntHighConstant(unsigned int value)
+{
+    return value * 0x80000001U + 0xFFFFFFFFU;
+}
+
+unsigned int UIntZero(void)
+{
+    return 0U;
+}
+
+unsigned int UIntOne(void)
+{
+    return 1U;
+}
+
+unsigned int UIntSignedMaximum(void)
+{
+    return 0x7FFFFFFFU;
+}
+
+unsigned int UIntHighBit(void)
+{
+    return 0x80000000U;
+}
+
+unsigned int UIntMaximum(void)
+{
+    return 0xFFFFFFFFU;
+}
+
+unsigned int UIntRegisterAddress(void)
+{
+    return 0xE000ED00U;
+}
+
+unsigned int UIntMask(void)
+{
+    return 0xFF00FF00U;
+}

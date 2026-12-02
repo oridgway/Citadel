@@ -21,6 +21,9 @@ public static class CilTypeMapper
             case MetadataType.Int32:
                 declaredType = CilType.Int32;
                 return true;
+            case MetadataType.UInt32:
+                declaredType = CilType.UInt32;
+                return true;
             case MetadataType.Single:
                 declaredType = CilType.Float32;
                 return true;
@@ -34,6 +37,7 @@ public static class CilTypeMapper
         switch (type)
         {
             case CilType.Int32:
+            case CilType.UInt32:
                 return CilStackType.Int32;
             case CilType.Float32:
                 return CilStackType.Float;
@@ -47,6 +51,7 @@ public static class CilTypeMapper
         switch (type)
         {
             case CilType.Int32:
+            case CilType.UInt32:
                 return LlvmType.I32;
             case CilType.Float32:
                 return LlvmType.Float;
@@ -63,6 +68,7 @@ public static class CilTypeMapper
             case CilType.Void:
                 return LlvmType.Void;
             case CilType.Int32:
+            case CilType.UInt32:
                 return LlvmType.I32;
             case CilType.Float32:
                 return LlvmType.Float;

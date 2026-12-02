@@ -107,6 +107,42 @@ public sealed class CortexM7CodegenTests
     [InlineData("FloatDivideConstant", NativeOptimization.Debug)]
     [InlineData("FloatDivideConstant", NativeOptimization.Release)]
     [InlineData("FloatDivideConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntAdd", NativeOptimization.Debug)]
+    [InlineData("UIntAdd", NativeOptimization.Release)]
+    [InlineData("UIntAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntSubtract", NativeOptimization.Debug)]
+    [InlineData("UIntSubtract", NativeOptimization.Release)]
+    [InlineData("UIntSubtract", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntMultiply", NativeOptimization.Debug)]
+    [InlineData("UIntMultiply", NativeOptimization.Release)]
+    [InlineData("UIntMultiply", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntChain", NativeOptimization.Debug)]
+    [InlineData("UIntChain", NativeOptimization.Release)]
+    [InlineData("UIntChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntHighConstant", NativeOptimization.Debug)]
+    [InlineData("UIntHighConstant", NativeOptimization.Release)]
+    [InlineData("UIntHighConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntZero", NativeOptimization.Debug)]
+    [InlineData("UIntZero", NativeOptimization.Release)]
+    [InlineData("UIntZero", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntOne", NativeOptimization.Debug)]
+    [InlineData("UIntOne", NativeOptimization.Release)]
+    [InlineData("UIntOne", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntSignedMaximum", NativeOptimization.Debug)]
+    [InlineData("UIntSignedMaximum", NativeOptimization.Release)]
+    [InlineData("UIntSignedMaximum", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntHighBit", NativeOptimization.Debug)]
+    [InlineData("UIntHighBit", NativeOptimization.Release)]
+    [InlineData("UIntHighBit", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntMaximum", NativeOptimization.Debug)]
+    [InlineData("UIntMaximum", NativeOptimization.Release)]
+    [InlineData("UIntMaximum", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntRegisterAddress", NativeOptimization.Debug)]
+    [InlineData("UIntRegisterAddress", NativeOptimization.Release)]
+    [InlineData("UIntRegisterAddress", NativeOptimization.ReleaseSmall)]
+    [InlineData("UIntMask", NativeOptimization.Debug)]
+    [InlineData("UIntMask", NativeOptimization.Release)]
+    [InlineData("UIntMask", NativeOptimization.ReleaseSmall)]
     public void VerifiesArmCodeAndComparesClang(string method, NativeOptimization optimization)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
@@ -220,9 +256,11 @@ public sealed class CortexM7CodegenTests
         switch (method)
         {
             case "Add":
+            case "UIntAdd":
                 Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^adds?(?:\.w)? "));
                 break;
             case "Multiply":
+            case "UIntMultiply":
                 Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^muls?(?:\.w)? "));
                 break;
             case "MultiplyAdd":
@@ -230,11 +268,12 @@ public sealed class CortexM7CodegenTests
                     || (report.Instructions.Any(instruction => Regex.IsMatch(instruction, @"^muls?(?:\.w)? ")) && report.Instructions.Any(instruction => Regex.IsMatch(instruction, @"^adds?(?:\.w)? "))));
                 break;
             case "Subtract":
+            case "UIntSubtract":
             case "Negate":
             case "IntegerArithmeticChain":
             case "SubtractConstant":
                 Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r0(?:,|$)"));
-                if (method == "Subtract" || method == "Negate")
+                if (method == "Subtract" || method == "UIntSubtract" || method == "Negate")
                 {
                     Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:subs?|rsbs?|negs?)(?:\.w)? "));
                 }
@@ -279,6 +318,15 @@ public sealed class CortexM7CodegenTests
                 int add = report.Instructions.ToList().FindIndex(instruction => instruction.StartsWith("vadd.f32 ", StringComparison.Ordinal));
                 Assert.True(report.Instructions.Any(instruction => instruction.StartsWith("vmla.f32 ", StringComparison.Ordinal)) || (multiply >= 0 && add > multiply));
                 break;
+            case "UIntChain":
+            case "UIntHighConstant":
+            case "UIntZero":
+            case "UIntOne":
+            case "UIntSignedMaximum":
+            case "UIntHighBit":
+            case "UIntMaximum":
+            case "UIntRegisterAddress":
+            case "UIntMask":
             case "ReturnMinimum":
             case "ReturnMaximum":
             case "ReturnPattern":

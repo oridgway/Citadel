@@ -190,4 +190,64 @@ public static class Arithmetic
     {
         return value / -1.5f;
     }
+
+    public static uint UIntAdd(uint a, uint b)
+    {
+        return unchecked(a + b);
+    }
+
+    public static uint UIntSubtract(uint a, uint b)
+    {
+        return unchecked(a - b);
+    }
+
+    public static uint UIntMultiply(uint a, uint b)
+    {
+        return unchecked(a * b);
+    }
+
+    public static uint UIntChain(uint a, uint b)
+    {
+        return unchecked((a - b) * (a + 3U) + b);
+    }
+
+    public static uint UIntHighConstant(uint value)
+    {
+        return unchecked(value * 0x80000001U + 0xFFFFFFFFU);
+    }
+
+    public static uint UIntZero()
+    {
+        return 0U;
+    }
+
+    public static uint UIntOne()
+    {
+        return 1U;
+    }
+
+    public static uint UIntSignedMaximum()
+    {
+        return 0x7FFFFFFFU;
+    }
+
+    public static uint UIntHighBit()
+    {
+        return 0x80000000U;
+    }
+
+    public static uint UIntMaximum()
+    {
+        return 0xFFFFFFFFU;
+    }
+
+    public static uint UIntRegisterAddress()
+    {
+        return 0xE000ED00U;
+    }
+
+    public static uint UIntMask()
+    {
+        return 0xFF00FF00U;
+    }
 }

@@ -14,6 +14,7 @@ public sealed class CilTypeMapperTests
         foreach ((TypeReference metadata, CilType declared, CilStackType stack, LlvmType representation) in new (TypeReference, CilType, CilStackType, LlvmType)[]
         {
             (types.Int32, CilType.Int32, CilStackType.Int32, LlvmType.I32),
+            (types.UInt32, CilType.UInt32, CilStackType.Int32, LlvmType.I32),
             (types.Single, CilType.Float32, CilStackType.Float, LlvmType.Float)
         })
         {
@@ -40,9 +41,10 @@ public sealed class CilTypeMapperTests
         foreach (TypeReference type in new TypeReference[]
         {
             types.Boolean, types.Char, types.SByte, types.Byte, types.Int16, types.UInt16,
-            types.UInt32, types.Int64, types.UInt64, types.Double, types.IntPtr, types.UIntPtr,
+            types.Int64, types.UInt64, types.Double, types.IntPtr, types.UIntPtr,
             types.String, types.Object, types.TypedReference,
             new TypeReference("System", "Int32", module, types.CoreLibrary, true),
+            new TypeReference("System", "UInt32", module, types.CoreLibrary, true),
             new TypeReference("System", "Single", module, types.CoreLibrary, true),
             new TypeReference("System", "Void", module, types.CoreLibrary, true),
             new GenericParameter("T", fixture.AddMethod)
@@ -59,7 +61,7 @@ public sealed class CilTypeMapperTests
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         TypeSystem types = fixture.Assembly.MainModule.TypeSystem;
-        foreach (TypeReference underlying in new TypeReference[] { types.Int32, types.Single, types.Void })
+        foreach (TypeReference underlying in new TypeReference[] { types.Int32, types.UInt32, types.Single, types.Void })
         {
             foreach (TypeReference specification in new TypeReference[]
             {
@@ -75,7 +77,7 @@ public sealed class CilTypeMapperTests
 
     [Theory]
     [InlineData(-1)]
-    [InlineData(3)]
+    [InlineData(4)]
     [InlineData(int.MaxValue)]
     public void InvalidInternalMappingsFailExplicitly(int value)
     {

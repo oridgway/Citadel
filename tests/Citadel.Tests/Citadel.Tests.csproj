@@ -29,4 +29,8 @@
              Properties="Configuration=$(Configuration);Optimize=true;OutputPath=$(TargetDir)NativeFixture/;IntermediateOutputPath=obj/NativeFixture/$(Configuration)/;AppendTargetFrameworkToOutputPath=false" />
   </Target>
 
+  <ItemGroup>
+    <None Update="CortexM7/ArithmeticReference.c" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

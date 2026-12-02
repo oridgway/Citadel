@@ -76,6 +76,47 @@ Integer edge sets form full pair/triple Cartesian products of 18 values: zero, s
 
 These tests run on Linux x86-64 and assume the expected host floating-point environment: normal round-to-nearest/ties-to-even arithmetic, gradual underflow rather than flush-to-zero, and the ordinary managed runtime's exception environment. Tests do not change global floating-point state. NaN result payloads and signs are not compared. Agreement is not proof of Cortex-M7 FPU configuration, exception behavior or hardware numerical correctness, nor exhaustive ECMA-335 compliance.
 
+## Cortex-M7 code generation verification
+
+`CortexM7CodegenTests` exercises Add, Multiply, MultiplyAdd, FloatAdd, Process and FloatMultiplyAdd under Debug, Release and ReleaseSmall native optimization. It requires the existing LLVM/Clang tools plus `llvm-objdump`, `llvm-readelf` and `llvm-nm` on PATH. Missing tools fail explicitly. No physical hardware, emulator or board connection is used.
+
+```sh
+dotnet test --filter "Category=CortexM7"
+dotnet test -c Release --filter "Category=CortexM7"
+```
+
+Add `--logger "console;verbosity=detailed"` for actual disassembly, symbol-bounded function bytes, sizes, instruction counts, equality observations, undefined symbols and numeric ARM build attributes. Ordinary unit tests continue to exclude both Native and CortexM7 categories and do not need LLVM.
+
+The target is `thumbv7em-none-eabihf`, Cortex-M7, AAPCS VFP hard-float, with FPv5-D16 (single/double-capable FPU, 32 S/16 D registers, no NEON). This fits the i.MX RT1062: NXP's [RT1060 datasheet](https://www.nxp.com/docs/en/nxp/data-sheets/IMXRT1060CEC.pdf) lists RT1062 variants and the VFPv5 FPU; the NXP [RT1060 reference manual, Rev. 3, section 2.2](https://www.pjrc.com/teensy/IMXRT1060RM_rev3.pdf#page=31) specifies single- and double-precision support. LLVM represents FPv5-D16 as `+fp-armv8d16`; the tests also disable NEON and D32 explicitly. Enabling the target's double-capable FPU does not add double-precision CIL support.
+
+The managed compilation, symbol selection, assembly, verification and IR optimization stages are shared with x86-64 tests through the test-only `LlvmCompilation` helper. ARM objects are inspected as relocatable files and never placed in `NativeModule` or loaded into the host process. Reference C is kept separately in `CortexM7/ArithmeticReference.c` and copied to test output.
+
+After the shared verified-bitcode stage, the actual commands are:
+
+```sh
+llc optimized.bc -mtriple=thumbv7em-none-eabihf -mcpu=cortex-m7 \
+  -mattr=+fp-armv8d16,-neon,-d32 -float-abi=hard -fp-contract=off \
+  -O2 -filetype=obj -o method.o
+clang --target=thumbv7em-none-eabihf -mcpu=cortex-m7 -mthumb \
+  -mfpu=fpv5-d16 -mfloat-abi=hard -mabi=aapcs -O2 \
+  -fwrapv -ffreestanding -ffp-contract=off -c ArithmeticReference.c -o reference.o
+llvm-objdump -d --mcpu=cortex-m7 --mattr=+fp-armv8d16,-neon,-d32 method.o
+llvm-readelf -h -A -s -r method.o
+llvm-nm --undefined-only method.o
+```
+
+The same inspection commands are run for `reference.o`. Debug uses verified `method.bc`, no IR optimization, llc `-O0` and Clang `-O0`. Release uses `default<O2>`, llc `-O2` and Clang `-O2`. ReleaseSmall uses `default<Os>`, llc `-O2` and Clang `-Os`. Integer C arithmetic wraps through `-fwrapv`; neither pipeline enables fast-math, and both disable FP contraction explicitly.
+
+Correctness requirements include complete known instruction decoding, ELF32 little-endian ARM relocatable objects, Thumb function symbols, ARMv7E-M/M-profile, Thumb-2, FP-D16 and AAPCS VFP attributes, native arithmetic, no calls or double conversions, and no fused floating-point multiply-add. The simple optimized float methods must consume s0/s1 and return in s0. Other functions are not constrained to one register allocation. Non-fused VMLA is allowed because the Arm [architecture reference, A7.7.238](https://documentation-service.arm.com/static/606dc36485368c4c2b1bf62f#page=476) specifies a separately rounded multiply followed by an add. VFMA/VFMS/VFNMA/VFNMS are rejected.
+
+Performance regression expectations are separate: optimized Citadel must not exceed the matching Clang function's size/count, Add retains its 4-byte baseline and Process its 6-byte baseline. Debug stack usage/counts are recorded without matching assertions. Function-byte equality is reported but not required; only bytes within the ELF function symbol's address/size are compared, excluding alignment padding and all unrelated object metadata. This is not whole-object equality or an execution proof.
+
+On LLVM/Clang 21.1.8, all twelve optimized comparisons have equal function bytes. Sizes/counts are Add 4/2, Multiply 4/2, MultiplyAdd 6/2, FloatAdd 6/2, Process 6/2 and FloatMultiplyAdd 10/3. The optimized float multiply-add uses non-fused `vmla.f32`, `vmov.f32`, `bx lr`. Debug Citadel/Clang size/count pairs are respectively 4/2 versus 16/8; 4/2 versus 16/8; 6/2 versus 22/10; 6/2 versus 26/8; 6/2 versus 26/8; and 22/7 versus 34/10. All Debug function-byte comparisons differ.
+
+The tests record rather than equate language-specific attribute differences. Both pipelines advertise IEEE denormals and number model, but Citadel/llc reports `ABI_FP_exceptions=1` and Clang `=0`. Clang also emits wchar/enum metadata absent in Citadel objects, and optimization-goal attributes differ for Debug/size builds. These attributes do not configure or establish the actual hardware FP environment.
+
+Optimized Citadel and all Clang objects currently have no undefined symbols. Unoptimized raw LLVM IR can produce the EHABI metadata dependency `__aeabi_unwind_cpp_pr0`; the Debug test permits only this exact symbol with an `R_ARM_NONE` relocation in ARM unwind metadata, while still rejecting calls and any other undefined dependency. It is not an arithmetic helper or managed runtime dependency, but linking such a Debug object into firmware may require discarding unneeded unwind sections or an explicit future unwind policy. This limitation is reported, not hidden by adding a runtime. Cortex-M7 numerical execution, FPSCR/CPACR setup, exception behavior, rounding, subnormal handling and physical timing remain untested.
+
 ## Output file safety
 
 File output is rejected if normalized input and output paths match, including symbolic links in file or directory components. Windows and macOS comparisons conservatively ignore case; other hosts use ordinal case-sensitive comparison. This can reject distinct case-sensitive paths on macOS or Windows. Unusual case-insensitive mounts on other hosts, Windows short-name/device aliases, and hard-link identity are not detected portably. Paths are lexically normalized before resolving links; this is not a complete filesystem identity check.

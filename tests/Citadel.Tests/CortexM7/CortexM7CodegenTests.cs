@@ -1,0 +1,232 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using Citadel.Compiler;
+using Citadel.Tests.Native;
+using Xunit.Abstractions;
+
+namespace Citadel.Tests.CortexM7;
+
+[Trait("Category", "CortexM7")]
+public sealed class CortexM7CodegenTests
+{
+    private const string TRIPLE = "thumbv7em-none-eabihf";
+    private const string CPU = "cortex-m7";
+    private const string FEATURES = "+fp-armv8d16,-neon,-d32";
+    private readonly ITestOutputHelper output;
+
+    public CortexM7CodegenTests(ITestOutputHelper output)
+    {
+        this.output = output;
+    }
+
+    [Theory]
+    [InlineData("Add", NativeOptimization.Debug)]
+    [InlineData("Add", NativeOptimization.Release)]
+    [InlineData("Add", NativeOptimization.ReleaseSmall)]
+    [InlineData("Multiply", NativeOptimization.Debug)]
+    [InlineData("Multiply", NativeOptimization.Release)]
+    [InlineData("Multiply", NativeOptimization.ReleaseSmall)]
+    [InlineData("MultiplyAdd", NativeOptimization.Debug)]
+    [InlineData("MultiplyAdd", NativeOptimization.Release)]
+    [InlineData("MultiplyAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("FloatAdd", NativeOptimization.Debug)]
+    [InlineData("FloatAdd", NativeOptimization.Release)]
+    [InlineData("FloatAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("Process", NativeOptimization.Debug)]
+    [InlineData("Process", NativeOptimization.Release)]
+    [InlineData("Process", NativeOptimization.ReleaseSmall)]
+    [InlineData("FloatMultiplyAdd", NativeOptimization.Debug)]
+    [InlineData("FloatMultiplyAdd", NativeOptimization.Release)]
+    [InlineData("FloatMultiplyAdd", NativeOptimization.ReleaseSmall)]
+    public void VerifiesArmCodeAndComparesClang(string method, NativeOptimization optimization)
+    {
+        Stopwatch elapsed = Stopwatch.StartNew();
+        LlvmToolchain toolchain = new LlvmToolchain();
+        string directory = Path.Combine(Path.GetTempPath(), "Citadel CortexM7 " + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        Exception? failure = null;
+        try
+        {
+            string fixture = Path.Combine(AppContext.BaseDirectory, "NativeFixture", "Citadel.TestAssembly.dll");
+            (string symbol, string bitcode, string backend) = LlvmCompilation.Compile(fixture, "Citadel.TestAssembly.Arithmetic::" + method, new TargetConfiguration(CortexM7CodegenTests.TRIPLE, CortexM7CodegenTests.CPU), optimization, toolchain, directory);
+            toolchain.Run("llc", directory, bitcode, "-mtriple=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mattr=" + CortexM7CodegenTests.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
+            string reference = Path.Combine(AppContext.BaseDirectory, "CortexM7", "ArithmeticReference.c");
+            string clangOptimization;
+            switch (optimization)
+            {
+                case NativeOptimization.Debug:
+                    clangOptimization = "-O0";
+                    break;
+                case NativeOptimization.Release:
+                    clangOptimization = "-O2";
+                    break;
+                case NativeOptimization.ReleaseSmall:
+                    clangOptimization = "-Os";
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(optimization));
+            }
+
+            toolchain.Run("clang", directory, "--target=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-mabi=aapcs", clangOptimization, "-fwrapv", "-ffreestanding", "-ffp-contract=off", "-c", reference, "-o", "reference.o");
+            ArmObjectReport citadel = CortexM7CodegenTests.Inspect(toolchain, directory, "method.o", symbol);
+            ArmObjectReport clang = CortexM7CodegenTests.Inspect(toolchain, directory, "reference.o", method);
+            this.Report(method, optimization, citadel, clang, elapsed.Elapsed);
+            CortexM7CodegenTests.VerifyArchitecture(citadel);
+            CortexM7CodegenTests.VerifyArchitecture(clang);
+            CortexM7CodegenTests.VerifyInstructions(method, citadel, optimization);
+            CortexM7CodegenTests.VerifyInstructions(method, clang, optimization);
+            CortexM7CodegenTests.VerifyDependencies(citadel, optimization, true);
+            CortexM7CodegenTests.VerifyDependencies(clang, optimization, false);
+            if (optimization != NativeOptimization.Debug)
+            {
+                // Performance expectations, separate from semantic checks. Byte
+                // equality is observed, never required across LLVM releases.
+                Assert.True(citadel.Bytes.Length <= clang.Bytes.Length, "Investigate optimized Citadel code-size regression against Clang.");
+                Assert.True(citadel.Instructions.Count <= clang.Instructions.Count, "Investigate optimized Citadel instruction-count regression against Clang.");
+                if (method == "Add")
+                {
+                    Assert.Equal(4, citadel.Bytes.Length);
+                }
+                else if (method == "Process")
+                {
+                    Assert.Equal(6, citadel.Bytes.Length);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            failure = exception;
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(directory, true);
+            }
+            catch (Exception cleanup) when (cleanup is IOException || cleanup is UnauthorizedAccessException)
+            {
+                if (failure != null)
+                {
+                    throw new AggregateException("Cortex-M7 verification and temporary artifact cleanup failed.", failure, cleanup);
+                }
+
+                throw;
+            }
+        }
+    }
+
+    [Fact]
+    public void ReportsAllRequiredToolVersions()
+    {
+        LlvmToolchain toolchain = new LlvmToolchain();
+        foreach (string tool in new string[] { "llvm-as", "opt", "llc", "clang", "llvm-objdump", "llvm-readelf", "llvm-nm" })
+        {
+            string version = toolchain.GetVersion(tool);
+            this.output.WriteLine(tool + ": " + version.Split('\n').First(line => line.Contains("version", StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+
+    private static ArmObjectReport Inspect(LlvmToolchain toolchain, string directory, string file, string symbol)
+    {
+        string disassembly = toolchain.Run("llvm-objdump", directory, "-d", "--mcpu=" + CortexM7CodegenTests.CPU, "--mattr=" + CortexM7CodegenTests.FEATURES, file);
+        string elf = toolchain.Run("llvm-readelf", directory, "-h", "-A", "-s", "-r", file);
+        string undefined = toolchain.Run("llvm-nm", directory, "--undefined-only", file);
+        return ArmObjectReport.Parse(symbol, disassembly, elf, undefined);
+    }
+
+    private static void VerifyArchitecture(ArmObjectReport report)
+    {
+        Assert.Matches(@"Class:\s+ELF32", report.Elf);
+        Assert.Matches(@"Data:.*little endian", report.Elf);
+        Assert.Matches(@"Machine:\s+ARM\s", report.Elf);
+        Assert.Matches(@"Type:\s+REL\s", report.Elf);
+        Assert.Equal(13, report.Attributes["CPU_arch"]); // ARM v7E-M
+        Assert.Equal(77, report.Attributes["CPU_arch_profile"]); // M profile
+        Assert.Equal(0, report.Attributes["ARM_ISA_use"]);
+        Assert.Equal(2, report.Attributes["THUMB_ISA_use"]);
+        Assert.Equal(8, report.Attributes["FP_arch"]); // VFPv5/FPv8 D16, includes DP
+        Assert.Equal(1, report.Attributes["ABI_VFP_args"]); // AAPCS VFP
+        Assert.Equal(1, report.Attributes["ABI_FP_denormal"]);
+        Assert.Equal(3, report.Attributes["ABI_FP_number_model"]);
+        Assert.InRange(report.Attributes["ABI_FP_exceptions"], 0, 1);
+    }
+
+    private static void VerifyInstructions(string method, ArmObjectReport report, NativeOptimization optimization)
+    {
+        foreach (string instruction in report.Instructions)
+        {
+            string mnemonic = instruction.Split(' ')[0];
+            Assert.False(Regex.IsMatch(mnemonic, @"^(?:blx?(?:\.|$)|vfma|vfms|vfnma|vfnms)"), "Prohibited call or fused FP arithmetic: " + instruction);
+            Assert.DoesNotContain(".f64", instruction);
+            Assert.DoesNotContain(".f32.f64", instruction);
+        }
+
+        Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:bx\s+lr$|pop(?:\.w)?\s+.*\bpc\b|ldr(?:\.w)?\s+pc,\s*\[sp\])"));
+        switch (method)
+        {
+            case "Add":
+                Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^adds?(?:\.w)? "));
+                break;
+            case "Multiply":
+                Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^muls?(?:\.w)? "));
+                break;
+            case "MultiplyAdd":
+                Assert.True(report.Instructions.Any(instruction => instruction.StartsWith("mla ", StringComparison.Ordinal))
+                    || (report.Instructions.Any(instruction => Regex.IsMatch(instruction, @"^muls?(?:\.w)? ")) && report.Instructions.Any(instruction => Regex.IsMatch(instruction, @"^adds?(?:\.w)? "))));
+                break;
+            case "FloatAdd":
+                Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vadd.f32 ", StringComparison.Ordinal));
+                break;
+            case "Process":
+                Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vmul.f32 ", StringComparison.Ordinal));
+                break;
+            case "FloatMultiplyAdd":
+                // Non-fused VMLA is allowed; VFMA is rejected above. Otherwise
+                // multiplication must precede the separate single-precision add.
+                int multiply = report.Instructions.ToList().FindIndex(instruction => instruction.StartsWith("vmul.f32 ", StringComparison.Ordinal));
+                int add = report.Instructions.ToList().FindIndex(instruction => instruction.StartsWith("vadd.f32 ", StringComparison.Ordinal));
+                Assert.True(report.Instructions.Any(instruction => instruction.StartsWith("vmla.f32 ", StringComparison.Ordinal)) || (multiply >= 0 && add > multiply));
+                break;
+            default:
+                throw new ArgumentException("Unknown Cortex-M7 arithmetic method.", nameof(method));
+        }
+
+        if (optimization != NativeOptimization.Debug && (method == "FloatAdd" || method == "Process"))
+        {
+            string operation = method == "FloatAdd" ? "vadd.f32" : "vmul.f32";
+            string arithmetic = report.Instructions.Single(instruction => instruction.StartsWith(operation + " ", StringComparison.Ordinal));
+            // This is the simple optimized leaf-function ABI/performance check,
+            // not a general register allocation requirement for other methods.
+            Assert.Matches(@"^" + Regex.Escape(operation) + @"\s+s0,\s*(?:s0,\s*s1|s1,\s*s0)$", arithmetic);
+        }
+    }
+
+    private static void VerifyDependencies(ArmObjectReport report, NativeOptimization optimization, bool citadel)
+    {
+        if (report.UndefinedSymbols.Length == 0)
+        {
+            return;
+        }
+
+        // Raw LLVM Debug IR has no inferred nounwind attribute. EHABI metadata
+        // can reference this personality without a call in the function body.
+        Assert.True(citadel && optimization == NativeOptimization.Debug, "Unexpected undefined dependency: " + report.UndefinedSymbols);
+        string dependency = Assert.Single(report.UndefinedSymbols.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal("U __aeabi_unwind_cpp_pr0", Regex.Replace(dependency.Trim(), @"\s+", " "));
+        Assert.Contains(".rel.ARM.exidx", report.Elf);
+        Assert.Matches(@"R_ARM_NONE\s+[0-9a-fA-F]+\s+__aeabi_unwind_cpp_pr0", report.Elf);
+    }
+
+    private void Report(string method, NativeOptimization optimization, ArmObjectReport citadel, ArmObjectReport clang, TimeSpan elapsed)
+    {
+        this.output.WriteLine($"COMPARE {method} {optimization}: Citadel={citadel.Bytes.Length} bytes/{citadel.Instructions.Count} instructions; Clang={clang.Bytes.Length} bytes/{clang.Instructions.Count} instructions; functionBytesEqual={citadel.Bytes.SequenceEqual(clang.Bytes)}; elapsed={elapsed}");
+        foreach ((string label, ArmObjectReport report) in new (string, ArmObjectReport)[] { ("Citadel", citadel), ("Clang", clang) })
+        {
+            this.output.WriteLine(label + " function bytes: " + Convert.ToHexString(report.Bytes));
+            this.output.WriteLine(label + " instructions:\n" + string.Join("\n", report.Instructions));
+            this.output.WriteLine(label + " undefined symbols: " + (report.UndefinedSymbols.Length == 0 ? "<none>" : report.UndefinedSymbols));
+            this.output.WriteLine(label + " ARM attributes: " + string.Join(", ", report.Attributes.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value)));
+        }
+    }
+}

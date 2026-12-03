@@ -10,7 +10,7 @@ public readonly struct LlvmSignatureType
             throw new ArgumentOutOfRangeException(nameof(extension));
         }
 
-        if (extension != LlvmExtension.None && type != LlvmType.I8 && type != LlvmType.I16)
+        if (extension != LlvmExtension.None && type != LlvmType.I1 && type != LlvmType.I8 && type != LlvmType.I16)
         {
             throw new ArgumentException("Extension attributes require a narrow integer signature type.", nameof(extension));
         }

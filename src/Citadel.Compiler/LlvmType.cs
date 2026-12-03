@@ -7,5 +7,6 @@ public enum LlvmType
     Float,
     I64,
     I8,
-    I16
+    I16,
+    I1
 }

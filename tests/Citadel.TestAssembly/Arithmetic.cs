@@ -470,4 +470,44 @@ public static class Arithmetic
     {
         return unchecked((ushort)value + 7);
     }
+    public static bool BooleanIdentity(bool value)
+    {
+        return value;
+    }
+
+    public static bool BooleanFalse()
+    {
+        return false;
+    }
+
+    public static bool BooleanTrue()
+    {
+        return true;
+    }
+
+    public static bool BooleanSelect0(bool p0, bool p1, bool p2, bool p3, bool p4)
+    {
+        return p0;
+    }
+
+    public static bool BooleanSelect1(bool p0, bool p1, bool p2, bool p3, bool p4)
+    {
+        return p1;
+    }
+
+    public static bool BooleanSelect2(bool p0, bool p1, bool p2, bool p3, bool p4)
+    {
+        return p2;
+    }
+
+    public static bool BooleanSelect3(bool p0, bool p1, bool p2, bool p3, bool p4)
+    {
+        return p3;
+    }
+
+    public static bool BooleanSelect4(bool p0, bool p1, bool p2, bool p3, bool p4)
+    {
+        return p4;
+    }
+
 }

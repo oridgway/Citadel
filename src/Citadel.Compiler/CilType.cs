@@ -12,5 +12,6 @@ public enum CilType
     UInt8,
     Int16,
     UInt16,
-    Char
+    Char,
+    Boolean
 }

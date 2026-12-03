@@ -153,7 +153,7 @@ public sealed class CilTranslatorTests
     [Theory]
     [InlineData("double")]
     [InlineData("decimal")]
-    [InlineData("bool")]
+    [InlineData("nint")]
     [InlineData("object")]
     [InlineData("byref")]
     [InlineData("pointer")]
@@ -172,8 +172,8 @@ public sealed class CilTranslatorTests
             case "decimal":
                 unsupported = module.ImportReference(typeof(decimal));
                 break;
-            case "bool":
-                unsupported = module.TypeSystem.Boolean;
+            case "nint":
+                unsupported = module.TypeSystem.IntPtr;
                 break;
             case "object":
                 unsupported = module.TypeSystem.Object;

@@ -424,3 +424,43 @@ int32_t ConvertU2ThenAdd(int32_t value)
 {
     return (uint16_t)value + 7;
 }
+
+_Bool BooleanIdentity(_Bool value)
+{
+    return value;
+}
+
+_Bool BooleanFalse(void)
+{
+    return 0;
+}
+
+_Bool BooleanTrue(void)
+{
+    return 1;
+}
+
+_Bool BooleanSelect0(_Bool p0, _Bool p1, _Bool p2, _Bool p3, _Bool p4)
+{
+    return p0;
+}
+
+_Bool BooleanSelect1(_Bool p0, _Bool p1, _Bool p2, _Bool p3, _Bool p4)
+{
+    return p1;
+}
+
+_Bool BooleanSelect2(_Bool p0, _Bool p1, _Bool p2, _Bool p3, _Bool p4)
+{
+    return p2;
+}
+
+_Bool BooleanSelect3(_Bool p0, _Bool p1, _Bool p2, _Bool p3, _Bool p4)
+{
+    return p3;
+}
+
+_Bool BooleanSelect4(_Bool p0, _Bool p1, _Bool p2, _Bool p3, _Bool p4)
+{
+    return p4;
+}

@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with supported integer/Single argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single constant loads (`ldc.r4`), addition, subtraction, multiplication, negation, Single division, `nop`, and supported integer/Single/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, double precision, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset is straight-line static methods with supported Boolean/integer/Single argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single constant loads (`ldc.r4`), addition, subtraction, multiplication, negation, Single division, `nop`, and supported Boolean/integer/Single/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, double precision, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -23,7 +23,7 @@ Supported System.Single operations evaluate in native IEEE-754 binary32, an expl
 
 Declared types (`CilType`: Void, Int8, UInt8, Int16, UInt16, Char, Int32, UInt32, Int64, UInt64, Float32), CIL evaluation categories (`CilStackType`: Int32, Int64, Float), and LLVM representations (`LlvmType`) are separate. The translator uses `Stack<CilStackValue>`; each immutable stack value associates a category with a matching initialized LLVM value. Default stack values fail when either property is consumed. LLVM operand syntax and SSA ownership remain validated by the emitter.
 
-`CilTypeMapper` recognizes primitive metadata without name-based substitutions and rejects type specifications. Explicit mappings distinguish evaluation categories, storage and current function signatures, with target-specific extension attributes for small integer signatures. Int32 and UInt32 map to Int32/I32, Int64 and UInt64 to Int64/I64, Float32 to Float/Float; Void is valid only at the return signature boundary and has no stack or storage representation. Unsupported metadata retains CIL002 diagnostics; invalid internal mappings fail explicitly. This separation adds no types, instructions, conversions or ABI attributes. The LLVM emitter and LlvmValue remain independent of CIL semantics.
+`CilTypeMapper` recognizes primitive metadata without name-based substitutions and rejects type specifications. Explicit mappings distinguish evaluation categories, storage and current function signatures, with target-specific extension attributes for small integer signatures. Int32 and UInt32 map to Int32/I32, Int64 and UInt64 to Int64/I64, Float32 to Float/Float; Void is valid only at the return signature boundary and has no stack or storage representation. Unsupported metadata retains CIL002 diagnostics; invalid internal mappings fail explicitly. The LLVM emitter and LlvmValue remain independent of CIL semantics.
 
 ## Native smoke tests
 
@@ -149,6 +149,25 @@ LlvmSignatureType pairs an LLVM type with LlvmExtension (None, SignExtend or Zer
 SmallIntegerDifferentialTests uses explicitly sized delegates, with ushort for Char instead of character marshalling. All unary 8-bit and 16-bit inputs are exhausted, including raw signed representations and surrogate code units. Three binary 8-bit operations exhaust all 65,536 pairs. Three 16-bit binary operations and twelve wider-input conversion/arithmetic methods each receive deterministic boundaries and 10,000 reproducible random inputs per optimization. Seeds C3440001–C344001C follow fixture order. Per runner build this adds 1,772,544 exhaustive, 6,525 boundary and 450,000 randomized comparisons: 2,229,069 new comparisons, bringing all differential suites to 3,653,955 per build (7,307,910 across Debug/Release), excluding retained smoke comparisons.
 
 Cortex-M7 tests add all 28 methods with explicitly sized C references and uint16_t for Char, using all three optimizations. ABI guarantees and LLVM may remove redundant conversions; no extension opcode or function size is mandatory. Architecture, decoding, dependency and Clang ABI checks remain required; performance comparisons remain informational. Physical ARM numerical execution and the existing unoptimized EHABI metadata limitation remain unchanged.
+
+## Boolean support (Milestone 3.4.5)
+
+System.Boolean maps to CilType.Boolean, I8 storage and CilStackType.Int32 with I32 evaluation values. I1 is an LLVM operand type, never a direct CIL evaluation value. Clang-generated C `_Bool` signatures verify `i1 zeroext` parameters and returns for Cortex-M7 `thumbv7em-none-eabihf` and Linux `x86_64-unknown-linux-gnu`. Other Boolean ABI targets fail explicitly with CIL014, including Cortex-M33 pending verification.
+
+Every supported argument-load form zero-extends the native I1 parameter to canonical I32 0 or 1. Existing ldc.i4 instructions provide ordinary false/true constants. Boolean returns require exactly one Int32 evaluation value and normalize it using a typed integer nonzero comparison:
+
+```llvm
+define zeroext i1 @BooleanIdentity(i1 zeroext %arg0) {
+entry:
+    %tmp0 = zext i1 %arg0 to i32
+    %tmp1 = icmp ne i32 %tmp0, 0
+    ret i1 %tmp1
+}
+```
+
+Ordinary C# Boolean values are false/true, represented canonically as 0/1. At the supported return boundary, Int32 zero becomes false and any nonzero value becomes true; no low-bit truncation occurs. Independent emitter execution tests cover 0, 1, 2, -1, 255 and 256. Synthetic CIL tests exercise this compiler boundary policy, not ordinary C# implicit integer-to-Boolean conversions or comprehensive ECMA-335 noncanonical Boolean behavior. Unsafe or malformed noncanonical Boolean storage and invalid native I1 arguments are outside the supported contract. No Boolean memory access, logical operators, CIL comparisons, branches, locals, Double or native-sized integers are added.
+
+Eight optimized Roslyn fixtures cover identity, false/true constants and selection of each of five Boolean argument positions. Tests inspect exact CIL before translation and exhaust all valid input combinations: 164 native comparisons per optimization, 492 per runner build. Explicit U1 input marshalling and raw byte return delegates avoid default .NET Boolean marshalling and check exact canonical 0/1 returns. All three IR/backend configurations run; LLVM verifies the generated IR. Clang ABI tests cover all eight methods on both targets, and Cortex-M7 object checks cover architecture attributes, decoding and dependencies at all three optimizations. LLVM may eliminate widening and normalization. No physical ARM execution is claimed; the existing Debug EHABI metadata dependency exception still applies.
 
 ## Cortex-M7 code generation verification
 

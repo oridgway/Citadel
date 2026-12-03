@@ -15,6 +15,9 @@ public static class CilTypeMapper
 
         switch (type.MetadataType)
         {
+            case MetadataType.Boolean:
+                declaredType = CilType.Boolean;
+                return true;
             case MetadataType.SByte:
                 declaredType = CilType.Int8;
                 return true;
@@ -57,6 +60,7 @@ public static class CilTypeMapper
     {
         switch (type)
         {
+            case CilType.Boolean:
             case CilType.Int8:
             case CilType.UInt8:
             case CilType.Int16:
@@ -79,6 +83,7 @@ public static class CilTypeMapper
     {
         switch (type)
         {
+            case CilType.Boolean:
             case CilType.Int8:
             case CilType.UInt8:
                 return LlvmType.I8;
@@ -99,11 +104,13 @@ public static class CilTypeMapper
         }
     }
 
-    // Kept separate from storage mapping: ABI representations can diverge later.
+    // Representation is separate from storage; target validation belongs to CilAbiMapper.
     public static LlvmType GetSignatureType(CilType type)
     {
         switch (type)
         {
+            case CilType.Boolean:
+                return LlvmType.I1;
             case CilType.Void:
                 return LlvmType.Void;
             case CilType.Int8:

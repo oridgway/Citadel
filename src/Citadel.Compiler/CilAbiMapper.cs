@@ -7,7 +7,7 @@ public static class CilAbiMapper
         ArgumentNullException.ThrowIfNull(target);
         LlvmType representation = CilTypeMapper.GetSignatureType(type);
         LlvmExtension extension = LlvmExtension.None;
-        if (representation == LlvmType.I8 || representation == LlvmType.I16)
+        if (representation == LlvmType.I1 || representation == LlvmType.I8 || representation == LlvmType.I16)
         {
             if (!((target.TargetTriple == "thumbv7em-none-eabihf" && target.CpuName == "cortex-m7")
                 || target.TargetTriple == "x86_64-unknown-linux-gnu"))

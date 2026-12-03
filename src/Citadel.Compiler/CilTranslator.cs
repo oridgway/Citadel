@@ -51,24 +51,24 @@ public sealed class CilTranslator
             if (!CilTypeMapper.TryGetDeclaredType(method.Parameters[index].ParameterType, out CilType parameterType)
                 || parameterType == CilType.Void)
             {
-                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char and System.Single are supported.");
+                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char, System.Boolean and System.Single are supported.");
             }
 
             declaredParameters[index] = parameterType;
             if (!CilAbiMapper.TryGetSignature(parameterType, emitter.Target, out parameterTypes[index]))
             {
-                return CilTranslator.Fail(method, diagnostics, "CIL014", "Small integer ABI mapping is not verified for this target.");
+                return CilTranslator.Fail(method, diagnostics, "CIL014", "Boolean or small integer ABI mapping is not verified for this target.");
             }
         }
 
         if (!CilTypeMapper.TryGetDeclaredType(method.ReturnType, out CilType returnType))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char, System.Single and System.Void are supported.");
+            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char, System.Boolean, System.Single and System.Void are supported.");
         }
 
         if (!CilAbiMapper.TryGetSignature(returnType, emitter.Target, out LlvmSignatureType returnSignature))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL014", "Small integer ABI mapping is not verified for this target.");
+            return CilTranslator.Fail(method, diagnostics, "CIL014", "Boolean or small integer ABI mapping is not verified for this target.");
         }
 
         MethodBody body = method.Body;
@@ -318,7 +318,7 @@ public sealed class CilTranslator
         }
 
         LlvmValue value = emitter.GetParameter(index);
-        if (value.Type == LlvmType.I8 || value.Type == LlvmType.I16)
+        if (value.Type == LlvmType.I1 || value.Type == LlvmType.I8 || value.Type == LlvmType.I16)
         {
             value = declaredParameters[index] == CilType.Int8 || declaredParameters[index] == CilType.Int16
                 ? emitter.SignExtend(value, LlvmType.I32) : emitter.ZeroExtend(value, LlvmType.I32);
@@ -450,7 +450,11 @@ public sealed class CilTranslator
 
         LlvmValue value = stack.Pop().Value;
         LlvmType representation = CilTypeMapper.GetSignatureType(returnType);
-        if (representation == LlvmType.I8 || representation == LlvmType.I16)
+        if (returnType == CilType.Boolean)
+        {
+            value = emitter.IntegerNonzero(value);
+        }
+        else if (representation == LlvmType.I8 || representation == LlvmType.I16)
         {
             value = emitter.Truncate(value, representation);
         }

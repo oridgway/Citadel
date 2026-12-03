@@ -20,6 +20,30 @@ public sealed class CortexM7CodegenTests
     }
 
     [Theory]
+    [InlineData("BooleanIdentity", NativeOptimization.Debug)]
+    [InlineData("BooleanIdentity", NativeOptimization.Release)]
+    [InlineData("BooleanIdentity", NativeOptimization.ReleaseSmall)]
+    [InlineData("BooleanFalse", NativeOptimization.Debug)]
+    [InlineData("BooleanFalse", NativeOptimization.Release)]
+    [InlineData("BooleanFalse", NativeOptimization.ReleaseSmall)]
+    [InlineData("BooleanTrue", NativeOptimization.Debug)]
+    [InlineData("BooleanTrue", NativeOptimization.Release)]
+    [InlineData("BooleanTrue", NativeOptimization.ReleaseSmall)]
+    [InlineData("BooleanSelect0", NativeOptimization.Debug)]
+    [InlineData("BooleanSelect0", NativeOptimization.Release)]
+    [InlineData("BooleanSelect0", NativeOptimization.ReleaseSmall)]
+    [InlineData("BooleanSelect1", NativeOptimization.Debug)]
+    [InlineData("BooleanSelect1", NativeOptimization.Release)]
+    [InlineData("BooleanSelect1", NativeOptimization.ReleaseSmall)]
+    [InlineData("BooleanSelect2", NativeOptimization.Debug)]
+    [InlineData("BooleanSelect2", NativeOptimization.Release)]
+    [InlineData("BooleanSelect2", NativeOptimization.ReleaseSmall)]
+    [InlineData("BooleanSelect3", NativeOptimization.Debug)]
+    [InlineData("BooleanSelect3", NativeOptimization.Release)]
+    [InlineData("BooleanSelect3", NativeOptimization.ReleaseSmall)]
+    [InlineData("BooleanSelect4", NativeOptimization.Debug)]
+    [InlineData("BooleanSelect4", NativeOptimization.Release)]
+    [InlineData("BooleanSelect4", NativeOptimization.ReleaseSmall)]
     [InlineData("Add", NativeOptimization.Debug)]
     [InlineData("Add", NativeOptimization.Release)]
     [InlineData("Add", NativeOptimization.ReleaseSmall)]
@@ -495,6 +519,16 @@ public sealed class CortexM7CodegenTests
                     Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:umull|smull)(?:\.w)? "));
                 }
 
+                break;
+            case "BooleanIdentity":
+            case "BooleanFalse":
+            case "BooleanTrue":
+            case "BooleanSelect0":
+            case "BooleanSelect1":
+            case "BooleanSelect2":
+            case "BooleanSelect3":
+            case "BooleanSelect4":
+                // Canonical i1 results and extension are verified in ABI IR tests.
                 break;
             case "SByteIdentity":
             case "SByteWiden":

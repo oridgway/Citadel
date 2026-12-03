@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Citadel.Compiler;
 
-/// <summary>Emits single-entry-block functions with i32, i64, float or void returns.</summary>
+/// <summary>Emits single-entry-block functions with supported integer, float or void returns.</summary>
 public sealed class LlvmEmitter
 {
     private readonly StringBuilder output;
@@ -32,6 +32,8 @@ public sealed class LlvmEmitter
         {
             case LlvmType.Void:
                 return "void";
+            case LlvmType.I1:
+                return "i1";
             case LlvmType.I8:
                 return "i8";
             case LlvmType.I16:
@@ -138,7 +140,7 @@ public sealed class LlvmEmitter
 
         LlvmEmitter.ValidateFunctionName(name);
         ArgumentNullException.ThrowIfNull(parameterTypes);
-        if (resultType != LlvmType.Void && resultType != LlvmType.I8 && resultType != LlvmType.I16 && resultType != LlvmType.I32 && resultType != LlvmType.I64 && resultType != LlvmType.Float)
+        if (resultType != LlvmType.Void && resultType != LlvmType.I1 && resultType != LlvmType.I8 && resultType != LlvmType.I16 && resultType != LlvmType.I32 && resultType != LlvmType.I64 && resultType != LlvmType.Float)
         {
             throw new ArgumentOutOfRangeException(nameof(resultType), "Only supported integer, float and void function returns are supported.");
         }
@@ -146,7 +148,7 @@ public sealed class LlvmEmitter
         foreach (LlvmSignatureType parameter in parameterTypes)
         {
             LlvmType parameterType = parameter.Type;
-            if (parameterType != LlvmType.I8 && parameterType != LlvmType.I16 && parameterType != LlvmType.I32 && parameterType != LlvmType.I64 && parameterType != LlvmType.Float)
+            if (parameterType != LlvmType.I1 && parameterType != LlvmType.I8 && parameterType != LlvmType.I16 && parameterType != LlvmType.I32 && parameterType != LlvmType.I64 && parameterType != LlvmType.Float)
             {
                 throw new ArgumentOutOfRangeException(nameof(parameterTypes), "Parameters must have a supported non-void type.");
             }
@@ -261,6 +263,8 @@ public sealed class LlvmEmitter
     {
         switch (type)
         {
+            case LlvmType.I1:
+                return 1;
             case LlvmType.I8:
                 return 8;
             case LlvmType.I16:
@@ -272,6 +276,18 @@ public sealed class LlvmEmitter
             default:
                 throw new ArgumentException("An integer type is required.", nameof(type));
         }
+    }
+
+    public LlvmValue IntegerNonzero(LlvmValue value)
+    {
+        this.RequireInstructionState();
+        LlvmEmitter.IntegerWidth(value.Type);
+        this.ValidateOperand(value, value.Type);
+        string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
+        this.nextTemporary = checked(this.nextTemporary + 1);
+        this.localTypes.Add(operand, LlvmType.I1);
+        this.output.Append("    ").Append(operand).Append(" = icmp ne ").Append(LlvmEmitter.FormatType(value.Type)).Append(' ').Append(value.Operand).Append(", 0\n");
+        return new LlvmValue(LlvmType.I1, operand);
     }
 
     public LlvmValue SignExtend(LlvmValue value, LlvmType destination)
@@ -334,7 +350,7 @@ public sealed class LlvmEmitter
         this.RequireInstructionState();
         if (this.returnType == LlvmType.Void)
         {
-            throw new InvalidOperationException("A value return requires an i32, i64 or float function.");
+            throw new InvalidOperationException("A value return requires a non-void function.");
         }
 
         this.ValidateOperand(value, this.returnType);
@@ -411,7 +427,11 @@ public sealed class LlvmEmitter
         }
 
         bool valid;
-        if (expectedType == LlvmType.I64)
+        if (expectedType == LlvmType.I1)
+        {
+            valid = value.Operand == "0" || value.Operand == "1" || value.Operand == "-1";
+        }
+        else if (expectedType == LlvmType.I64)
         {
             valid = value.Operand[0] == '-'
                 ? long.TryParse(value.Operand, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long signedLiteral)
@@ -432,7 +452,7 @@ public sealed class LlvmEmitter
 
     private void ValidateOperand(LlvmValue value, LlvmType expectedType)
     {
-        if (expectedType == LlvmType.I8 || expectedType == LlvmType.I16 || expectedType == LlvmType.I32 || expectedType == LlvmType.I64)
+        if (expectedType == LlvmType.I1 || expectedType == LlvmType.I8 || expectedType == LlvmType.I16 || expectedType == LlvmType.I32 || expectedType == LlvmType.I64)
         {
             this.ValidateIntegerOperand(value, expectedType);
             return;

@@ -464,3 +464,98 @@ _Bool BooleanSelect4(_Bool p0, _Bool p1, _Bool p2, _Bool p3, _Bool p4)
 {
     return p4;
 }
+
+double DoubleAdd(double a, double b)
+{
+    return a + b;
+}
+
+double DoubleSubtract(double a, double b)
+{
+    return a - b;
+}
+
+double DoubleMultiply(double a, double b)
+{
+    return a * b;
+}
+
+double DoubleDivide(double a, double b)
+{
+    return a / b;
+}
+
+double DoubleNegate(double value)
+{
+    return -value;
+}
+
+double DoubleChain(double a, double b)
+{
+    return ((a - b) * b + a) / b;
+}
+
+double DoubleMultiplyAdd(double a, double b, double c)
+{
+    return a * b + c;
+}
+
+double DoubleScale(double value)
+{
+    return value * 0.5;
+}
+
+double DoubleAddConstant(double value)
+{
+    return value + -1.5;
+}
+
+double DoubleDivideConstant(double value)
+{
+    return value / 3.0;
+}
+
+double DoubleConstantChain(double value)
+{
+    return (value * 0.5 + -1.5) / 3.0;
+}
+
+double DoubleIdentity(double value)
+{
+    return value;
+}
+
+double DoubleReturnOrdinary(void)
+{
+    return -1.5;
+}
+
+double DoubleReturnPositiveZero(void)
+{
+    return 0.0;
+}
+
+double DoubleReturnNegativeZero(void)
+{
+    return -0.0;
+}
+
+double DoubleReturnMaximum(void)
+{
+    return 0x1.fffffffffffffp+1023;
+}
+
+double DoubleReturnSubnormal(void)
+{
+    return 0x0.0000000000001p-1022;
+}
+
+double DoubleReturnInfinity(void)
+{
+    return __builtin_inf();
+}
+
+double DoubleReturnNaN(void)
+{
+    return -__builtin_nan("");
+}

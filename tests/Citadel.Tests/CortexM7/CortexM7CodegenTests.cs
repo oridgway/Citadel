@@ -20,6 +20,63 @@ public sealed class CortexM7CodegenTests
     }
 
     [Theory]
+    [InlineData("DoubleAdd", NativeOptimization.Debug)]
+    [InlineData("DoubleAdd", NativeOptimization.Release)]
+    [InlineData("DoubleAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleSubtract", NativeOptimization.Debug)]
+    [InlineData("DoubleSubtract", NativeOptimization.Release)]
+    [InlineData("DoubleSubtract", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleMultiply", NativeOptimization.Debug)]
+    [InlineData("DoubleMultiply", NativeOptimization.Release)]
+    [InlineData("DoubleMultiply", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleDivide", NativeOptimization.Debug)]
+    [InlineData("DoubleDivide", NativeOptimization.Release)]
+    [InlineData("DoubleDivide", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleNegate", NativeOptimization.Debug)]
+    [InlineData("DoubleNegate", NativeOptimization.Release)]
+    [InlineData("DoubleNegate", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleChain", NativeOptimization.Debug)]
+    [InlineData("DoubleChain", NativeOptimization.Release)]
+    [InlineData("DoubleChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleMultiplyAdd", NativeOptimization.Debug)]
+    [InlineData("DoubleMultiplyAdd", NativeOptimization.Release)]
+    [InlineData("DoubleMultiplyAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleScale", NativeOptimization.Debug)]
+    [InlineData("DoubleScale", NativeOptimization.Release)]
+    [InlineData("DoubleScale", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleAddConstant", NativeOptimization.Debug)]
+    [InlineData("DoubleAddConstant", NativeOptimization.Release)]
+    [InlineData("DoubleAddConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleDivideConstant", NativeOptimization.Debug)]
+    [InlineData("DoubleDivideConstant", NativeOptimization.Release)]
+    [InlineData("DoubleDivideConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleConstantChain", NativeOptimization.Debug)]
+    [InlineData("DoubleConstantChain", NativeOptimization.Release)]
+    [InlineData("DoubleConstantChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleIdentity", NativeOptimization.Debug)]
+    [InlineData("DoubleIdentity", NativeOptimization.Release)]
+    [InlineData("DoubleIdentity", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleReturnOrdinary", NativeOptimization.Debug)]
+    [InlineData("DoubleReturnOrdinary", NativeOptimization.Release)]
+    [InlineData("DoubleReturnOrdinary", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleReturnPositiveZero", NativeOptimization.Debug)]
+    [InlineData("DoubleReturnPositiveZero", NativeOptimization.Release)]
+    [InlineData("DoubleReturnPositiveZero", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleReturnNegativeZero", NativeOptimization.Debug)]
+    [InlineData("DoubleReturnNegativeZero", NativeOptimization.Release)]
+    [InlineData("DoubleReturnNegativeZero", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleReturnMaximum", NativeOptimization.Debug)]
+    [InlineData("DoubleReturnMaximum", NativeOptimization.Release)]
+    [InlineData("DoubleReturnMaximum", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleReturnSubnormal", NativeOptimization.Debug)]
+    [InlineData("DoubleReturnSubnormal", NativeOptimization.Release)]
+    [InlineData("DoubleReturnSubnormal", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleReturnInfinity", NativeOptimization.Debug)]
+    [InlineData("DoubleReturnInfinity", NativeOptimization.Release)]
+    [InlineData("DoubleReturnInfinity", NativeOptimization.ReleaseSmall)]
+    [InlineData("DoubleReturnNaN", NativeOptimization.Debug)]
+    [InlineData("DoubleReturnNaN", NativeOptimization.Release)]
+    [InlineData("DoubleReturnNaN", NativeOptimization.ReleaseSmall)]
     [InlineData("BooleanIdentity", NativeOptimization.Debug)]
     [InlineData("BooleanIdentity", NativeOptimization.Release)]
     [InlineData("BooleanIdentity", NativeOptimization.ReleaseSmall)]
@@ -375,7 +432,7 @@ public sealed class CortexM7CodegenTests
 
     private static ArmObjectReport Inspect(LlvmToolchain toolchain, string directory, string file, string symbol)
     {
-        string disassembly = toolchain.Run("llvm-objdump", directory, "-d", "--mcpu=" + CortexM7CodegenTests.CPU, "--mattr=" + CortexM7CodegenTests.FEATURES, file);
+        string disassembly = toolchain.Run("llvm-objdump", directory, "-d", "--disassemble-zeroes", "--mcpu=" + CortexM7CodegenTests.CPU, "--mattr=" + CortexM7CodegenTests.FEATURES, file);
         string elf = toolchain.Run("llvm-readelf", directory, "-h", "-A", "-s", "-r", file);
         string undefined = toolchain.Run("llvm-nm", directory, "--undefined-only", file);
         return ArmObjectReport.Parse(symbol, disassembly, elf, undefined);
@@ -404,13 +461,80 @@ public sealed class CortexM7CodegenTests
         {
             string mnemonic = instruction.Split(' ')[0];
             Assert.False(Regex.IsMatch(mnemonic, @"^(?:blx?(?:\.|$)|vfma|vfms|vfnma|vfnms)"), "Prohibited call or fused FP arithmetic: " + instruction);
-            Assert.DoesNotContain(".f64", instruction);
+            if (!method.StartsWith("Double", StringComparison.Ordinal))
+            {
+                Assert.DoesNotContain(".f64", instruction);
+            }
+            else
+            {
+                Assert.DoesNotContain(".f32", instruction);
+            }
             Assert.DoesNotContain(".f32.f64", instruction);
+            Assert.DoesNotContain(".f64.f32", instruction);
         }
 
         Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:bx\s+lr$|pop(?:\.w)?\s+.*\bpc\b|ldr(?:\.w)?\s+pc,\s*\[sp\])"));
         switch (method)
         {
+            case "DoubleAdd":
+            case "DoubleSubtract":
+            case "DoubleMultiply":
+            case "DoubleDivide":
+            case "DoubleNegate":
+            case "DoubleChain":
+            case "DoubleMultiplyAdd":
+            case "DoubleScale":
+            case "DoubleAddConstant":
+            case "DoubleDivideConstant":
+            case "DoubleConstantChain":
+                string operation64;
+                switch (method)
+                {
+                    case "DoubleAdd":
+                    case "DoubleAddConstant":
+                        operation64 = "vadd.f64";
+                        break;
+                    case "DoubleSubtract":
+                        operation64 = "vsub.f64";
+                        break;
+                    case "DoubleNegate":
+                        operation64 = "vneg.f64";
+                        break;
+                    case "DoubleDivide":
+                    case "DoubleDivideConstant":
+                    case "DoubleChain":
+                    case "DoubleConstantChain":
+                        operation64 = "vdiv.f64";
+                        break;
+                    default:
+                        operation64 = "vmul.f64";
+                        break;
+                }
+
+                Assert.Contains(report.Instructions, instruction => instruction.StartsWith(operation64 + " ", StringComparison.Ordinal)
+                    || (method == "DoubleMultiplyAdd" && instruction.StartsWith("vmla.f64 ", StringComparison.Ordinal)));
+                if (optimization != NativeOptimization.Debug && (method == "DoubleAdd" || method == "DoubleSubtract" || method == "DoubleMultiply" || method == "DoubleDivide"))
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^" + Regex.Escape(operation64) + @"\s+d0,\s*(?:d0,\s*d1|d1,\s*d0)$"));
+                }
+
+                break;
+            case "DoubleIdentity":
+            case "DoubleReturnOrdinary":
+            case "DoubleReturnPositiveZero":
+            case "DoubleReturnNegativeZero":
+            case "DoubleReturnMaximum":
+            case "DoubleReturnSubnormal":
+            case "DoubleReturnInfinity":
+            case "DoubleReturnNaN":
+                // Constants may use VFP immediates, core transfers or literal
+                // pools. Symbol-bounded decoding includes mapped data bytes.
+                if (method != "DoubleIdentity")
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+d0(?:,|$)"));
+                }
+
+                break;
             case "Add":
             case "UIntAdd":
                 Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^adds?(?:\.w)? "));

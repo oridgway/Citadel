@@ -151,7 +151,7 @@ public sealed class CilTranslatorTests
     }
 
     [Theory]
-    [InlineData("double")]
+    [InlineData("nuint")]
     [InlineData("decimal")]
     [InlineData("nint")]
     [InlineData("object")]
@@ -166,8 +166,8 @@ public sealed class CilTranslatorTests
         TypeReference unsupported;
         switch (typeName)
         {
-            case "double":
-                unsupported = module.TypeSystem.Double;
+            case "nuint":
+                unsupported = module.TypeSystem.UIntPtr;
                 break;
             case "decimal":
                 unsupported = module.ImportReference(typeof(decimal));
@@ -641,14 +641,15 @@ public sealed class CilTranslatorTests
     }
 
     [Fact]
-    public void RejectsDoublePrecisionConstants()
+    public void RejectsUnsupportedFloatingPrecisionConversions()
     {
         using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
         MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Literal", false, 0);
         method.ReturnType = assembly.MainModule.TypeSystem.Single;
-        method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_R8, 1.0));
+        method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_R4, 1.0f));
+        method.Body.Instructions.Add(Instruction.Create(OpCodes.Conv_R8));
         CilTranslatorTests.Append(method, OpCodes.Ret);
-        CilTranslatorTests.AssertFailure(method, "CIL004", method.Body.Instructions[0]);
+        CilTranslatorTests.AssertFailure(method, "CIL004", method.Body.Instructions[1]);
     }
 
     [Theory]

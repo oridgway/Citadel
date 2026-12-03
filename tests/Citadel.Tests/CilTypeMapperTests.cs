@@ -22,6 +22,7 @@ public sealed class CilTypeMapperTests
             (types.UInt32, CilType.UInt32, CilStackType.Int32, LlvmType.I32),
             (types.Int64, CilType.Int64, CilStackType.Int64, LlvmType.I64),
             (types.UInt64, CilType.UInt64, CilStackType.Int64, LlvmType.I64),
+            (types.Double, CilType.Float64, CilStackType.Float, LlvmType.Double),
             (types.Single, CilType.Float32, CilStackType.Float, LlvmType.Float)
         })
         {
@@ -47,7 +48,7 @@ public sealed class CilTypeMapperTests
         TypeSystem types = module.TypeSystem;
         foreach (TypeReference type in new TypeReference[]
         {
-            types.Double, types.IntPtr, types.UIntPtr,
+            types.IntPtr, types.UIntPtr,
             types.String, types.Object, types.TypedReference,
             new TypeReference("System", "Int32", module, types.CoreLibrary, true),
             new TypeReference("System", "UInt32", module, types.CoreLibrary, true),
@@ -67,7 +68,7 @@ public sealed class CilTypeMapperTests
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         TypeSystem types = fixture.Assembly.MainModule.TypeSystem;
-        foreach (TypeReference underlying in new TypeReference[] { types.Int32, types.UInt32, types.Int64, types.UInt64, types.Single, types.Boolean, types.Void })
+        foreach (TypeReference underlying in new TypeReference[] { types.Int32, types.UInt32, types.Int64, types.UInt64, types.Single, types.Double, types.Boolean, types.Void })
         {
             foreach (TypeReference specification in new TypeReference[]
             {
@@ -83,7 +84,7 @@ public sealed class CilTypeMapperTests
 
     [Theory]
     [InlineData(-1)]
-    [InlineData(12)]
+    [InlineData(13)]
     [InlineData(int.MaxValue)]
     public void InvalidInternalMappingsFailExplicitly(int value)
     {

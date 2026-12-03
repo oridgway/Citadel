@@ -8,5 +8,6 @@ public enum LlvmType
     I64,
     I8,
     I16,
-    I1
+    I1,
+    Double
 }

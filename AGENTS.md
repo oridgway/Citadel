@@ -251,6 +251,23 @@ Performance considerations must not silently alter the numerical precision reque
 - Defer comprehensive external C library interoperability until concrete requirements justify it.
 - Avoid implementing an independent general-purpose ABI engine.
 
+### A-23 — Feature scope and development priorities
+
+Citadel aims to enable C# systems programming, rather than achieve exhaustive C# or .NET compatibility.
+
+- Prioritize language features that satisfy demonstrated systems programming requirements.
+- Raenix serves as the initial driving application and practical reference workload.
+- Prefer practical usability over exhaustive language feature coverage.
+- Defer features whose implementation cost substantially outweighs their immediate benefit.
+- Unsupported features must be explicitly rejected rather than implemented with incorrect or incomplete semantics.
+- Deferred features are not permanently excluded from Citadel.
+- Maintain an architecture and regression test suite that facilitate future extensions and open-source contributions.
+- Evaluate contributions against correctness, architectural consistency and maintainability rather than solely against Raenix's immediate requirements.
+
+Once Citadel provides sufficient functionality for meaningful Raenix development, subsequent compiler development should increasingly be driven by concrete application requirements.
+
+Full C# language support is a desirable long-term ambition, not a prerequisite for project success.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

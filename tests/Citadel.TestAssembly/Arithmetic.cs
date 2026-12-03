@@ -510,4 +510,99 @@ public static class Arithmetic
         return p4;
     }
 
+    public static double DoubleAdd(double a, double b)
+    {
+        return a + b;
+    }
+
+    public static double DoubleSubtract(double a, double b)
+    {
+        return a - b;
+    }
+
+    public static double DoubleMultiply(double a, double b)
+    {
+        return a * b;
+    }
+
+    public static double DoubleDivide(double a, double b)
+    {
+        return a / b;
+    }
+
+    public static double DoubleNegate(double value)
+    {
+        return -value;
+    }
+
+    public static double DoubleChain(double a, double b)
+    {
+        return ((a - b) * b + a) / b;
+    }
+
+    public static double DoubleMultiplyAdd(double a, double b, double c)
+    {
+        return a * b + c;
+    }
+
+    public static double DoubleScale(double value)
+    {
+        return value * 0.5;
+    }
+
+    public static double DoubleAddConstant(double value)
+    {
+        return value + -1.5;
+    }
+
+    public static double DoubleDivideConstant(double value)
+    {
+        return value / 3.0;
+    }
+
+    public static double DoubleConstantChain(double value)
+    {
+        return (value * 0.5 + -1.5) / 3.0;
+    }
+
+    public static double DoubleIdentity(double value)
+    {
+        return value;
+    }
+
+    public static double DoubleReturnOrdinary()
+    {
+        return -1.5;
+    }
+
+    public static double DoubleReturnPositiveZero()
+    {
+        return 0.0;
+    }
+
+    public static double DoubleReturnNegativeZero()
+    {
+        return -0.0;
+    }
+
+    public static double DoubleReturnMaximum()
+    {
+        return double.MaxValue;
+    }
+
+    public static double DoubleReturnSubnormal()
+    {
+        return double.Epsilon;
+    }
+
+    public static double DoubleReturnInfinity()
+    {
+        return double.PositiveInfinity;
+    }
+
+    public static double DoubleReturnNaN()
+    {
+        return double.NaN;
+    }
+
 }

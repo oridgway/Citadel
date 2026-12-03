@@ -48,6 +48,9 @@ public static class CilTypeMapper
             case MetadataType.UInt64:
                 declaredType = CilType.UInt64;
                 return true;
+            case MetadataType.Double:
+                declaredType = CilType.Float64;
+                return true;
             case MetadataType.Single:
                 declaredType = CilType.Float32;
                 return true;
@@ -72,6 +75,7 @@ public static class CilTypeMapper
             case CilType.Int64:
             case CilType.UInt64:
                 return CilStackType.Int64;
+            case CilType.Float64:
             case CilType.Float32:
                 return CilStackType.Float;
             default:
@@ -97,6 +101,8 @@ public static class CilTypeMapper
             case CilType.Int64:
             case CilType.UInt64:
                 return LlvmType.I64;
+            case CilType.Float64:
+                return LlvmType.Double;
             case CilType.Float32:
                 return LlvmType.Float;
             default:
@@ -126,6 +132,8 @@ public static class CilTypeMapper
             case CilType.Int64:
             case CilType.UInt64:
                 return LlvmType.I64;
+            case CilType.Float64:
+                return LlvmType.Double;
             case CilType.Float32:
                 return LlvmType.Float;
             default:

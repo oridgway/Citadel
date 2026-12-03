@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with supported Boolean/integer/Single argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single constant loads (`ldc.r4`), addition, subtraction, multiplication, negation, Single division, `nop`, and supported Boolean/integer/Single/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, double precision, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -96,7 +96,7 @@ Cortex-M7 tests additionally cover ReturnMinimum, ReturnMaximum, ReturnPattern, 
 
 ## Single-precision constants
 
-`ldc.r4` requires a System.Single operand and pushes a Float CilStackValue containing a typed Float LlvmValue. Missing or malformed operands produce CIL004; maximum-stack, arithmetic and return validation remain in force. `ldc.r8` remains unsupported.
+`ldc.r4` requires a System.Single operand and pushes a Float CilStackValue containing a typed Float LlvmValue. Missing or malformed operands produce CIL004; maximum-stack, arithmetic and return validation remain in force. Double constants use the separate exact binary64 encoding described below.
 
 `LlvmEmitter.FloatConstant` constructs LLVM's ordinary 16-digit hexadecimal binary64 **textual encoding** using integer bit operations on the original binary32 representation. Normal exponents are rebased and fractions shifted; subnormals are normalized exactly. Signed zero, infinities, and quiet/signaling NaN signs and payloads are preserved without float-to-double widening. All generated operations and returns remain `float`; no runtime conversion or materialization instruction is emitted. Operand validation decodes and re-encodes the representation to reject discarded bits, inexact values, malformed hex, decimal literals and injected expressions, while retaining defined typed SSA operands.
 
@@ -165,13 +165,53 @@ entry:
 }
 ```
 
-Ordinary C# Boolean values are false/true, represented canonically as 0/1. At the supported return boundary, Int32 zero becomes false and any nonzero value becomes true; no low-bit truncation occurs. Independent emitter execution tests cover 0, 1, 2, -1, 255 and 256. Synthetic CIL tests exercise this compiler boundary policy, not ordinary C# implicit integer-to-Boolean conversions or comprehensive ECMA-335 noncanonical Boolean behavior. Unsafe or malformed noncanonical Boolean storage and invalid native I1 arguments are outside the supported contract. No Boolean memory access, logical operators, CIL comparisons, branches, locals, Double or native-sized integers are added.
+Ordinary C# Boolean values are false/true, represented canonically as 0/1. At the supported return boundary, Int32 zero becomes false and any nonzero value becomes true; no low-bit truncation occurs. Independent emitter execution tests cover 0, 1, 2, -1, 255 and 256. Synthetic CIL tests exercise this compiler boundary policy, not ordinary C# implicit integer-to-Boolean conversions or comprehensive ECMA-335 noncanonical Boolean behavior. Unsafe or malformed noncanonical Boolean storage and invalid native I1 arguments are outside the supported contract. This Boolean milestone added no Boolean memory access, logical operators, CIL comparisons, branches, locals or native-sized integers.
 
 Eight optimized Roslyn fixtures cover identity, false/true constants and selection of each of five Boolean argument positions. Tests inspect exact CIL before translation and exhaust all valid input combinations: 164 native comparisons per optimization, 492 per runner build. Explicit U1 input marshalling and raw byte return delegates avoid default .NET Boolean marshalling and check exact canonical 0/1 returns. All three IR/backend configurations run; LLVM verifies the generated IR. Clang ABI tests cover all eight methods on both targets, and Cortex-M7 object checks cover architecture attributes, decoding and dependencies at all three optimizations. LLVM may eliminate widening and normalization. No physical ARM execution is claimed; the existing Debug EHABI metadata dependency exception still applies.
 
+## Double precision (Milestone 3.4.6)
+
+System.Double metadata maps to CilType.Float64, CilStackType.Float and LlvmType.Double for storage, evaluation representation and signatures. Single retains Float32/Float/Float. The shared evaluation category retains each value's actual precision. Binary arithmetic requires matching LLVM representations, and returns require the declared precision; no implicit promotion or demotion occurs.
+
+The existing FloatAdd, FloatSubtract, FloatMultiply, FloatDivide and FloatNegate emitter APIs select `float` or `double` from the operands. They validate SSA definitions and matching types before emission. The translator reuses its existing add/sub/mul/div/neg handlers and adds only `ldc.r8`, which requires a System.Double operand. No fast-math flags, reassociation, approximate reciprocal or implicit fusion is enabled. Floating-point remainder and conv.r4/conv.r8/conv.r.un remain rejected.
+
+```llvm
+define double @DoubleMultiplyAdd(double %arg0, double %arg1, double %arg2) {
+entry:
+    %tmp0 = fmul double %arg0, %arg1
+    %tmp1 = fadd double %tmp0, %arg2
+    ret double %tmp1
+}
+```
+
+DoubleConstant reads BitConverter.DoubleToInt64Bits and formats the raw bits as `0x` plus 16 invariant hexadecimal digits. There is no arithmetic or conversion during encoding. Every binary64 pattern is representable, including signed zeros, subnormals, infinities and signed quiet/signaling NaN payloads. Double operand validation requires exactly 16 ASCII hexadecimal digits after lowercase `0x`; decimal literals, control characters, malformed literals, raw expressions and undefined/mistyped SSA operands fail. Single's existing exact binary32 encoding and validation remain unchanged. Unit tests exercise 10,000 raw binary64 patterns with seed D064B17 and serialize the 36-pattern boundary corpus through Cecil.
+
+Binary64Assert compares exact bits for non-NaN arithmetic, including signed zero, and accepts any two NaN arithmetic results. Direct constant returns instead compare exact independent raw bits, including NaN signs, payloads and signaling bits. Native delegates use double parameters/returns. Tests assume round-to-nearest/ties-to-even and gradual underflow on the Linux x86-64 host; they do not change floating-point state.
+
+Twelve parameterized Roslyn methods cover all five arithmetic operations, identity, chained arithmetic, multiply-add and constant arithmetic. Each receives 10,000 full-width SplitMix64 inputs per optimization using NextBits64, with independent seeds D0640001–D064000C; previous sequences are unchanged. The 36-pattern corpus exhausts unary inputs, binary pairs and multiply-add triples, covering cancellation, overflow, underflow, rounding boundaries, signed-zero division, zero/zero, infinity/infinity and NaNs. Four independent multiply-add vectors establish separately rounded managed and native results and distinguish Math.FusedMultiplyAdd. Across Debug/Release/ReleaseSmall native optimization this adds 360,000 random and 160,068 deterministic arithmetic comparisons. Seven Roslyn and 36 serialized Cecil constant methods add 129 exact native constant comparisons: 520,197 new comparisons per runner build, 1,040,394 across Debug and Release.
+
+Clang ABI tests compare all 19 Double functions on Cortex-M7 thumbv7em-none-eabihf and Linux x86_64-unknown-linux-gnu: parameters and returns are plain `double`, with no signext/zeroext attributes. Cortex-M7 uses d0/d1 for simple binary inputs and d0 for returns under AAPCS VFP. All 19 functions run through LLVM verification and ARM object inspection at the three optimization configurations, using FPv5-D16 hard-float. Representative optimized output on LLVM 21.1.8 is:
+
+```asm
+; DoubleAdd
+vadd.f64 d0, d0, d1
+bx lr
+; DoubleDivide
+vdiv.f64 d0, d0, d1
+bx lr
+; DoubleMultiplyAdd: VMLA rounds multiplication separately; it is not VFMA
+vmla.f64 d2, d0, d1
+vmov.f64 d0, d2
+bx lr
+```
+
+Double tests require hardware binary64 arithmetic and valid literal-pool decoding. llvm-objdump uses --disassemble-zeroes so zero-filled double literal pools are fully reported instead of abbreviated as `...`; the parser still rejects incomplete decoding. Identity may correctly consist solely of `bx lr`, even without IR optimization. Existing Single methods still reject unintended .f64 operations, and both precisions reject conversion and fused VFMA/VFMS/VFNMA/VFNMS instructions. Code sizes, instruction counts and Clang comparisons remain informational.
+
+No new arithmetic/runtime helpers are required by the tested Double methods. Optimized Citadel and all Clang objects have no undefined dependencies. The existing unoptimized Citadel EHABI metadata dependency `__aeabi_unwind_cpp_pr0` remains subject to its exact symbol/relocation check. Physical Cortex-M7 numerical execution, target FPU setup, rounding/subnormal configuration and timing remain separate objectives. No floating-point conversions, remainder, native-sized integers, control flow, local variables or software floating-point runtime are introduced.
+
 ## Cortex-M7 code generation verification
 
-`CortexM7CodegenTests` exercises Add, Multiply, MultiplyAdd, FloatAdd, Process and FloatMultiplyAdd, plus representative integer and Single constant returns, constant arithmetic, subtraction, negation and Single division, under Debug, Release and ReleaseSmall native optimization. It requires the existing LLVM/Clang tools plus `llvm-objdump`, `llvm-readelf` and `llvm-nm` on PATH. Missing tools fail explicitly. No physical hardware, emulator or board connection is used.
+`CortexM7CodegenTests` exercises Add, Multiply, MultiplyAdd, FloatAdd, Process and FloatMultiplyAdd, plus representative integer, Single and Double constant returns, constant arithmetic, subtraction, negation and floating-point division, under Debug, Release and ReleaseSmall native optimization. It requires the existing LLVM/Clang tools plus `llvm-objdump`, `llvm-readelf` and `llvm-nm` on PATH. Missing tools fail explicitly. No physical hardware, emulator or board connection is used.
 
 ```sh
 dotnet test --filter "Category=CortexM7"
@@ -180,7 +220,7 @@ dotnet test -c Release --filter "Category=CortexM7"
 
 Add `--logger "console;verbosity=detailed"` for actual disassembly, symbol-bounded function bytes, sizes, instruction counts, equality observations, undefined symbols and numeric ARM build attributes. Ordinary unit tests continue to exclude both Native and CortexM7 categories and do not need LLVM.
 
-The target is `thumbv7em-none-eabihf`, Cortex-M7, AAPCS VFP hard-float, with FPv5-D16 (single/double-capable FPU, 32 S/16 D registers, no NEON). This fits the i.MX RT1062: NXP's [RT1060 datasheet](https://www.nxp.com/docs/en/nxp/data-sheets/IMXRT1060CEC.pdf) lists RT1062 variants and the VFPv5 FPU; the NXP [RT1060 reference manual, Rev. 3, section 2.2](https://www.pjrc.com/teensy/IMXRT1060RM_rev3.pdf#page=31) specifies single- and double-precision support. LLVM represents FPv5-D16 as `+fp-armv8d16`; the tests also disable NEON and D32 explicitly. Enabling the target's double-capable FPU does not add double-precision CIL support.
+The target is `thumbv7em-none-eabihf`, Cortex-M7, AAPCS VFP hard-float, with FPv5-D16 (single/double-capable FPU, 32 S/16 D registers, no NEON). This fits the i.MX RT1062: NXP's [RT1060 datasheet](https://www.nxp.com/docs/en/nxp/data-sheets/IMXRT1060CEC.pdf) lists RT1062 variants and the VFPv5 FPU; the NXP [RT1060 reference manual, Rev. 3, section 2.2](https://www.pjrc.com/teensy/IMXRT1060RM_rev3.pdf#page=31) specifies single- and double-precision support. LLVM represents FPv5-D16 as `+fp-armv8d16`; the tests also disable NEON and D32 explicitly. Double CIL operations now use this same FPU configuration.
 
 The managed compilation, symbol selection, assembly, verification and IR optimization stages are shared with x86-64 tests through the test-only `LlvmCompilation` helper. ARM objects are inspected as relocatable files and never placed in `NativeModule` or loaded into the host process. Reference C is kept separately in `CortexM7/ArithmeticReference.c` and copied to test output.
 
@@ -200,7 +240,7 @@ llvm-nm --undefined-only method.o
 
 The same inspection commands are run for `reference.o`. Debug uses verified `method.bc`, no IR optimization, llc `-O0` and Clang `-O0`. Release uses `default<O2>`, llc `-O2` and Clang `-O2`. ReleaseSmall uses `default<Os>`, llc `-O2` and Clang `-Os`. Integer C arithmetic wraps through `-fwrapv`; neither pipeline enables fast-math, and both disable FP contraction explicitly.
 
-Correctness requirements include complete known instruction decoding, ELF32 little-endian ARM relocatable objects, Thumb function symbols, ARMv7E-M/M-profile, Thumb-2, FP-D16 and AAPCS VFP attributes, native arithmetic, no calls or double conversions, and no fused floating-point multiply-add. The simple optimized float methods must consume s0/s1 and return in s0. Other functions are not constrained to one register allocation. Non-fused VMLA is allowed because the Arm [architecture reference, A7.7.238](https://documentation-service.arm.com/static/606dc36485368c4c2b1bf62f#page=476) specifies a separately rounded multiply followed by an add. VFMA/VFMS/VFNMA/VFNMS are rejected.
+Correctness requirements include complete known instruction decoding, ELF32 little-endian ARM relocatable objects, Thumb function symbols, ARMv7E-M/M-profile, Thumb-2, FP-D16 and AAPCS VFP attributes, native arithmetic, no calls or precision conversions, and no fused floating-point multiply-add. The simple optimized float methods must consume s0/s1 and return in s0. Other functions are not constrained to one register allocation. Non-fused VMLA is allowed because the Arm [architecture reference, A7.7.238](https://documentation-service.arm.com/static/606dc36485368c4c2b1bf62f#page=476) specifies a separately rounded multiply followed by an add. VFMA/VFMS/VFNMA/VFNMS are rejected.
 
 Under A-16, all machine-code sizes, instruction counts, Clang comparisons and function-byte equality results are informational. Citadel is not required to match or outperform Clang. Add's historical 4-byte and Process's 6-byte sizes are reported as baseline comparisons with deltas, never asserted. Only bytes within the ELF function symbol's address/size are compared, excluding alignment padding and unrelated object metadata. Literal-pool data within that extent is accepted only where ELF mapping symbols identify data, contributes to the byte count and is not counted as instructions. Unknown instruction decoding still fails. Constants may use immediates, literal pools or other valid LLVM-selected sequences; no particular constant sequence or function size is required. This is not whole-object equality or an execution proof.
 

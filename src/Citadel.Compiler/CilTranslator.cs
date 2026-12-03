@@ -51,7 +51,7 @@ public sealed class CilTranslator
             if (!CilTypeMapper.TryGetDeclaredType(method.Parameters[index].ParameterType, out CilType parameterType)
                 || parameterType == CilType.Void)
             {
-                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char, System.Boolean and System.Single are supported.");
+                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char, System.Boolean, System.Double and System.Single are supported.");
             }
 
             declaredParameters[index] = parameterType;
@@ -63,7 +63,7 @@ public sealed class CilTranslator
 
         if (!CilTypeMapper.TryGetDeclaredType(method.ReturnType, out CilType returnType))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char, System.Boolean, System.Single and System.Void are supported.");
+            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char, System.Boolean, System.Double, System.Single and System.Void are supported.");
         }
 
         if (!CilAbiMapper.TryGetSignature(returnType, emitter.Target, out LlvmSignatureType returnSignature))
@@ -130,6 +130,9 @@ public sealed class CilTranslator
                     break;
                 case Code.Ldc_I8:
                     success = this.TranslateLongConstant(method, instruction, stack, diagnostics);
+                    break;
+                case Code.Ldc_R8:
+                    success = this.TranslateDoubleConstant(method, instruction, stack, diagnostics);
                     break;
                 case Code.Ldc_R4:
                     success = this.TranslateFloatConstant(method, instruction, stack, diagnostics);
@@ -278,6 +281,17 @@ public sealed class CilTranslator
         }
 
         stack.Push(new CilStackValue(CilStackType.Float, LlvmEmitter.FloatConstant(value)));
+        return true;
+    }
+
+    private bool TranslateDoubleConstant(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, DiagnosticCollection diagnostics)
+    {
+        if (!(instruction.Operand is double value))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL004", "ldc.r8 requires a System.Double operand.", instruction);
+        }
+
+        stack.Push(new CilStackValue(CilStackType.Float, LlvmEmitter.DoubleConstant(value)));
         return true;
     }
 

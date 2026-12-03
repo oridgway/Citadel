@@ -35,4 +35,15 @@ public sealed class ArmObjectReportTests
         Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Constant", text.Replace(".word", "<unknown>", StringComparison.Ordinal), elf, string.Empty));
         Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Constant", text, elf.Replace("DEFAULT 2 $d.1", "DEFAULT 3 $d.1", StringComparison.Ordinal), string.Empty));
     }
+    [Fact]
+    public void DoubleZeroLiteralPoolRequiresCompleteByteDecoding()
+    {
+        string elf = "4: 00000001 16 FUNC GLOBAL DEFAULT 2 Constant\n1: 00000000 0 NOTYPE LOCAL DEFAULT 2 $t\n2: 00000008 0 NOTYPE LOCAL DEFAULT 2 $d.1\n";
+        string text = "00000000 <Constant>:\n 0: ed9f 0b01 vldr d0, [pc, #4]\n 4: 4770 bx lr\n 6: bf00 nop\n 8: 00000000 .word 0x00000000\n c: 00000000 .word 0x00000000\n";
+        ArmObjectReport report = ArmObjectReport.Parse("Constant", text, elf, string.Empty);
+        Assert.Equal(16, report.Bytes.Length);
+        Assert.Equal(new byte[8], report.Bytes.Skip(8).ToArray());
+        Assert.Equal(3, report.Instructions.Count);
+        Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Constant", text.Replace(" 8: 00000000 .word 0x00000000\n c: 00000000 .word 0x00000000", "\t\t...", StringComparison.Ordinal), elf, string.Empty));
+    }
 }

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Citadel.Compiler;
 
-/// <summary>Emits single-entry-block functions with supported integer, float or void returns.</summary>
+/// <summary>Emits single-entry-block functions with supported integer, floating-point or void returns.</summary>
 public sealed class LlvmEmitter
 {
     private readonly StringBuilder output;
@@ -42,6 +42,8 @@ public sealed class LlvmEmitter
                 return "i32";
             case LlvmType.I64:
                 return "i64";
+            case LlvmType.Double:
+                return "double";
             case LlvmType.Float:
                 return "float";
             default:
@@ -58,6 +60,40 @@ public sealed class LlvmEmitter
     {
         uint bits = unchecked((uint)BitConverter.SingleToInt32Bits(value));
         return new LlvmValue(LlvmType.Float, "0x" + LlvmEmitter.EncodeFloatBits(bits).ToString("X16", CultureInfo.InvariantCulture));
+    }
+
+    public static LlvmValue DoubleConstant(double value)
+    {
+        ulong bits = unchecked((ulong)BitConverter.DoubleToInt64Bits(value));
+        return new LlvmValue(LlvmType.Double, "0x" + bits.ToString("X16", CultureInfo.InvariantCulture));
+    }
+
+    private static bool IsDoubleConstant(string operand)
+    {
+        if (operand.Length != 18 || !operand.StartsWith("0x", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        for (int index = 2; index < operand.Length; index++)
+        {
+            if (!char.IsAsciiHexDigit(operand[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static LlvmType GetFloatingType(LlvmValue value)
+    {
+        if (value.Type != LlvmType.Float && value.Type != LlvmType.Double)
+        {
+            throw new ArgumentException("A float or double operand is required.", nameof(value));
+        }
+
+        return value.Type;
     }
 
     private static ulong EncodeFloatBits(uint bits)
@@ -140,15 +176,15 @@ public sealed class LlvmEmitter
 
         LlvmEmitter.ValidateFunctionName(name);
         ArgumentNullException.ThrowIfNull(parameterTypes);
-        if (resultType != LlvmType.Void && resultType != LlvmType.I1 && resultType != LlvmType.I8 && resultType != LlvmType.I16 && resultType != LlvmType.I32 && resultType != LlvmType.I64 && resultType != LlvmType.Float)
+        if (resultType != LlvmType.Void && resultType != LlvmType.I1 && resultType != LlvmType.I8 && resultType != LlvmType.I16 && resultType != LlvmType.I32 && resultType != LlvmType.I64 && resultType != LlvmType.Float && resultType != LlvmType.Double)
         {
-            throw new ArgumentOutOfRangeException(nameof(resultType), "Only supported integer, float and void function returns are supported.");
+            throw new ArgumentOutOfRangeException(nameof(resultType), "Only supported integer, floating-point and void function returns are supported.");
         }
 
         foreach (LlvmSignatureType parameter in parameterTypes)
         {
             LlvmType parameterType = parameter.Type;
-            if (parameterType != LlvmType.I1 && parameterType != LlvmType.I8 && parameterType != LlvmType.I16 && parameterType != LlvmType.I32 && parameterType != LlvmType.I64 && parameterType != LlvmType.Float)
+            if (parameterType != LlvmType.I1 && parameterType != LlvmType.I8 && parameterType != LlvmType.I16 && parameterType != LlvmType.I32 && parameterType != LlvmType.I64 && parameterType != LlvmType.Float && parameterType != LlvmType.Double)
             {
                 throw new ArgumentOutOfRangeException(nameof(parameterTypes), "Parameters must have a supported non-void type.");
             }
@@ -205,12 +241,12 @@ public sealed class LlvmEmitter
 
     public LlvmValue FloatAdd(LlvmValue left, LlvmValue right)
     {
-        return this.EmitBinary("fadd", LlvmType.Float, left, right);
+        return this.EmitBinary("fadd", LlvmEmitter.GetFloatingType(left), left, right);
     }
 
     public LlvmValue FloatMultiply(LlvmValue left, LlvmValue right)
     {
-        return this.EmitBinary("fmul", LlvmType.Float, left, right);
+        return this.EmitBinary("fmul", LlvmEmitter.GetFloatingType(left), left, right);
     }
 
     public LlvmValue Subtract(LlvmValue left, LlvmValue right)
@@ -225,23 +261,24 @@ public sealed class LlvmEmitter
 
     public LlvmValue FloatSubtract(LlvmValue left, LlvmValue right)
     {
-        return this.EmitBinary("fsub", LlvmType.Float, left, right);
+        return this.EmitBinary("fsub", LlvmEmitter.GetFloatingType(left), left, right);
     }
 
     public LlvmValue FloatDivide(LlvmValue left, LlvmValue right)
     {
-        return this.EmitBinary("fdiv", LlvmType.Float, left, right);
+        return this.EmitBinary("fdiv", LlvmEmitter.GetFloatingType(left), left, right);
     }
 
     public LlvmValue FloatNegate(LlvmValue value)
     {
         this.RequireInstructionState();
-        this.ValidateOperand(value, LlvmType.Float);
+        LlvmType type = LlvmEmitter.GetFloatingType(value);
+        this.ValidateOperand(value, type);
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
-        this.localTypes.Add(operand, LlvmType.Float);
-        this.output.Append("    ").Append(operand).Append(" = fneg float ").Append(value.Operand).Append('\n');
-        return new LlvmValue(LlvmType.Float, operand);
+        this.localTypes.Add(operand, type);
+        this.output.Append("    ").Append(operand).Append(" = fneg ").Append(LlvmEmitter.FormatType(type)).Append(' ').Append(value.Operand).Append('\n');
+        return new LlvmValue(type, operand);
     }
 
     private static string FormatExtension(LlvmExtension extension)
@@ -458,10 +495,12 @@ public sealed class LlvmEmitter
             return;
         }
 
-        if (value.Type != LlvmType.Float || string.IsNullOrEmpty(value.Operand)
-            || !((this.localTypes.TryGetValue(value.Operand, out LlvmType actualType) && actualType == LlvmType.Float) || LlvmEmitter.IsFloatConstant(value.Operand)))
+        if ((expectedType != LlvmType.Float && expectedType != LlvmType.Double)
+            || value.Type != expectedType || string.IsNullOrEmpty(value.Operand)
+            || !((this.localTypes.TryGetValue(value.Operand, out LlvmType actualType) && actualType == expectedType)
+                || (expectedType == LlvmType.Float ? LlvmEmitter.IsFloatConstant(value.Operand) : LlvmEmitter.IsDoubleConstant(value.Operand))))
         {
-            throw new ArgumentException("A defined float local or an exact binary32 hexadecimal constant is required.", nameof(value));
+            throw new ArgumentException("A defined floating-point local of matching precision or an exact hexadecimal constant is required.", nameof(value));
         }
     }
 

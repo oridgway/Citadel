@@ -46,7 +46,7 @@ public sealed class MethodSelectorTests
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         ModuleDefinition module = fixture.Assembly.MainModule;
-        CompilationTestAssembly.CreateMethod(module, "Example", "Arithmetic", "Add", module.TypeSystem.Double, module.TypeSystem.Double);
+        CompilationTestAssembly.CreateMethod(module, "Example", "Arithmetic", "Add", module.TypeSystem.IntPtr, module.TypeSystem.IntPtr);
         DiagnosticCollection diagnostics = new DiagnosticCollection();
         Assert.False(new MethodSelector().TrySelect(fixture.Assembly, "Example.Arithmetic::Add", out MethodDefinition? method, diagnostics));
         Assert.Null(method);

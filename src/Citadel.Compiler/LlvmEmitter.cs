@@ -11,6 +11,7 @@ public sealed class LlvmEmitter
     private readonly HashSet<string> functionNames = new HashSet<string>(StringComparer.Ordinal);
     private readonly Dictionary<string, LlvmType> localTypes = new Dictionary<string, LlvmType>(StringComparer.Ordinal);
     private readonly List<LlvmValue> parameters = new List<LlvmValue>();
+    private readonly SortedDictionary<string, string> intrinsicDeclarations = new SortedDictionary<string, string>(StringComparer.Ordinal);
     private bool functionOpen;
     private bool terminated;
     private LlvmType returnType;
@@ -374,6 +375,40 @@ public sealed class LlvmEmitter
         return this.EmitValidatedConversion("fptrunc", value, LlvmType.Float);
     }
 
+    public LlvmValue SaturatingFloatToSignedInteger(LlvmValue value, LlvmType destinationType)
+    {
+        return this.EmitSaturatingFloatToInteger(value, destinationType, true);
+    }
+
+    public LlvmValue SaturatingFloatToUnsignedInteger(LlvmValue value, LlvmType destinationType)
+    {
+        return this.EmitSaturatingFloatToInteger(value, destinationType, false);
+    }
+
+    private LlvmValue EmitSaturatingFloatToInteger(LlvmValue value, LlvmType destinationType, bool signed)
+    {
+        this.RequireInstructionState();
+        LlvmEmitter.GetFloatingType(value);
+        if (destinationType != LlvmType.I8 && destinationType != LlvmType.I16 && destinationType != LlvmType.I32 && destinationType != LlvmType.I64)
+        {
+            throw new ArgumentException("An I8, I16, I32 or I64 saturation destination is required.", nameof(destinationType));
+        }
+
+        this.ValidateOperand(value, value.Type);
+        string source = LlvmEmitter.FormatType(value.Type);
+        string destination = LlvmEmitter.FormatType(destinationType);
+        string name = (signed ? "llvm.fptosi.sat." : "llvm.fptoui.sat.") + destination + (value.Type == LlvmType.Float ? ".f32" : ".f64");
+        // Dotted LLVM intrinsic names cannot collide with the user function
+        // identifiers accepted by ValidateFunctionName. Register only validated,
+        // emitted calls; sorted keys give deterministic, deduplicated declarations.
+        this.intrinsicDeclarations.TryAdd(name, "declare " + destination + " @" + name + "(" + source + ")\n");
+        string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
+        this.nextTemporary = checked(this.nextTemporary + 1);
+        this.localTypes.Add(operand, destinationType);
+        this.output.Append("    ").Append(operand).Append(" = call ").Append(destination).Append(" @").Append(name).Append('(').Append(source).Append(' ').Append(value.Operand).Append(")\n");
+        return new LlvmValue(destinationType, operand);
+    }
+
     private static string FormatExtension(LlvmExtension extension)
     {
         switch (extension)
@@ -523,7 +558,12 @@ public sealed class LlvmEmitter
             throw new InvalidOperationException("Complete the current function before retrieving IR.");
         }
 
-        return this.output.ToString();
+        if (this.intrinsicDeclarations.Count == 0)
+        {
+            return this.output.ToString();
+        }
+
+        return this.output.ToString() + "\n" + string.Concat(this.intrinsicDeclarations.Values);
     }
 
     private void RequireInstructionState()

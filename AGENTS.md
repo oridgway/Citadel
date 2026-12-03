@@ -291,7 +291,7 @@ Full C# language support is a desirable long-term ambition, not a prerequisite f
 - Verify native code generation and runtime dependencies before accepting individual conversion implementations.
 - Defer checked conversions and their exception semantics under A-17.
 
-A-25 is recorded for implementation in Milestone 3.5.3c; it is not implemented by Milestone 3.5.3a.
+A-25 is implemented for the verified target/conversion combinations documented in README.md under Milestone 3.5.3c.
 
 ### A-26 — Floating-point conversion precision
 

@@ -50,7 +50,7 @@ public sealed class IntegerConversionTests
     [InlineData(Code.Conv_U4)]
     [InlineData(Code.Conv_I8)]
     [InlineData(Code.Conv_U8)]
-    public void RejectsUnderflowMalformedOperandsAndFloatingInputs(Code code)
+    public void RejectsUnderflowMalformedOperandsAndNativeInputs(Code code)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         ModuleDefinition module = fixture.Assembly.MainModule;
@@ -60,14 +60,6 @@ public sealed class IntegerConversionTests
         IntegerConversionTests.Failure(empty, "CIL006");
         conversion.Operand = 1;
         IntegerConversionTests.Failure(empty, "CIL004");
-
-        foreach (TypeReference source in new TypeReference[] { module.TypeSystem.Single, module.TypeSystem.Double })
-        {
-            MethodDefinition method = IntegerConversionTests.Method(module, module.TypeSystem.Int64, source);
-            method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldarg_0));
-            method.Body.Instructions.Add(Instruction.Create(IntegerConversionTests.Opcode(code)));
-            IntegerConversionTests.Failure(method, "CIL006");
-        }
 
         MethodDefinition native = IntegerConversionTests.Method(module, module.TypeSystem.Int64, module.TypeSystem.IntPtr);
         native.Body.Instructions.Add(Instruction.Create(OpCodes.Ldarg_0));

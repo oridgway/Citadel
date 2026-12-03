@@ -55,7 +55,9 @@ public sealed class SmallIntegerTests
             SmallIntegerTests.Failure(method, "CIL004");
             conversion.Operand = null;
             method.Parameters[0].ParameterType = module.TypeSystem.Single;
-            SmallIntegerTests.Failure(method, "CIL006");
+            conversion.OpCode = OpCodes.Conv_Ovf_I1;
+            SmallIntegerTests.Failure(method, "CIL004");
+            conversion.OpCode = SmallIntegerTests.Opcode(code);
             method.Parameters[0].ParameterType = source;
             method.Body.MaxStackSize = 0;
             SmallIntegerTests.Failure(method, "CIL013");

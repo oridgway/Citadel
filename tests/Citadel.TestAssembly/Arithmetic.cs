@@ -1050,4 +1050,84 @@ public static class Arithmetic
         return (float)value * 0.5f;
     }
 
+    public static sbyte SatConvertSingleI1(float value)
+    {
+        return unchecked((sbyte)value);
+    }
+
+    public static byte SatConvertSingleU1(float value)
+    {
+        return unchecked((byte)value);
+    }
+
+    public static short SatConvertSingleI2(float value)
+    {
+        return unchecked((short)value);
+    }
+
+    public static ushort SatConvertSingleU2(float value)
+    {
+        return unchecked((ushort)value);
+    }
+
+    public static int SatConvertSingleI4(float value)
+    {
+        return unchecked((int)value);
+    }
+
+    public static uint SatConvertSingleU4(float value)
+    {
+        return unchecked((uint)value);
+    }
+
+    public static long SatConvertSingleI8(float value)
+    {
+        return unchecked((long)value);
+    }
+
+    public static ulong SatConvertSingleU8(float value)
+    {
+        return unchecked((ulong)value);
+    }
+
+    public static sbyte SatConvertDoubleI1(double value)
+    {
+        return unchecked((sbyte)value);
+    }
+
+    public static byte SatConvertDoubleU1(double value)
+    {
+        return unchecked((byte)value);
+    }
+
+    public static short SatConvertDoubleI2(double value)
+    {
+        return unchecked((short)value);
+    }
+
+    public static ushort SatConvertDoubleU2(double value)
+    {
+        return unchecked((ushort)value);
+    }
+
+    public static int SatConvertDoubleI4(double value)
+    {
+        return unchecked((int)value);
+    }
+
+    public static uint SatConvertDoubleU4(double value)
+    {
+        return unchecked((uint)value);
+    }
+
+    public static long SatConvertDoubleI8(double value)
+    {
+        return unchecked((long)value);
+    }
+
+    public static ulong SatConvertDoubleU8(double value)
+    {
+        return unchecked((ulong)value);
+    }
+
 }

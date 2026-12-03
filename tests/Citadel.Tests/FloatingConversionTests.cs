@@ -149,15 +149,15 @@ public sealed class FloatingConversionTests
     }
 
     [Theory]
-    [InlineData(Code.Conv_I1)]
-    [InlineData(Code.Conv_U1)]
-    [InlineData(Code.Conv_I2)]
-    [InlineData(Code.Conv_U2)]
-    [InlineData(Code.Conv_I4)]
-    [InlineData(Code.Conv_U4)]
-    [InlineData(Code.Conv_I8)]
-    [InlineData(Code.Conv_U8)]
-    public void FloatingPointToIntegerRemainsRejectedUnderDeferredA25(Code code)
+    [InlineData(Code.Conv_Ovf_I1)]
+    [InlineData(Code.Conv_Ovf_U1)]
+    [InlineData(Code.Conv_Ovf_I2)]
+    [InlineData(Code.Conv_Ovf_U2)]
+    [InlineData(Code.Conv_Ovf_I4)]
+    [InlineData(Code.Conv_Ovf_U4)]
+    [InlineData(Code.Conv_Ovf_I8)]
+    [InlineData(Code.Conv_Ovf_U8)]
+    public void CheckedFloatingPointToIntegerRemainsRejectedUnderA17(Code code)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         ModuleDefinition module = fixture.Assembly.MainModule;
@@ -167,7 +167,7 @@ public sealed class FloatingConversionTests
             method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldarg_0));
             method.Body.Instructions.Add(Instruction.Create(FloatingConversionTests.Opcode(code)));
             method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
-            FloatingConversionTests.Failure(method, "CIL006");
+            FloatingConversionTests.Failure(method, "CIL004");
         }
     }
 

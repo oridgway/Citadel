@@ -22,6 +22,78 @@ public sealed class CortexM7CodegenTests
     }
 
     [Theory]
+    [InlineData("SatConvertSingleI1", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleI1", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleI1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleU1", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleU1", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleU1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleI2", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleI2", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleI2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleU2", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleU2", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleU2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleI4", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleI4", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleI4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleU4", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleU4", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleU4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleI1", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleI1", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleI1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleU1", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleU1", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleU1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleI2", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleI2", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleI2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleU2", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleU2", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleU2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleI4", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleI4", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleI4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleU4", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleU4", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleU4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleI1", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleI1", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleI1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleU1", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleU1", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleU1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleI2", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleI2", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleI2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleU2", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleU2", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleU2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleI4", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleI4", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleI4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleU4", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleU4", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleU4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleI1", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleI1", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleI1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleU1", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleU1", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleU1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleI2", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleI2", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleI2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleU2", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleU2", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleU2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleI4", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleI4", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleI4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleU4", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleU4", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleU4", NativeOptimization.ReleaseSmall)]
     [InlineData("FpConvertIntToSingle", NativeOptimization.Debug)]
     [InlineData("FpConvertIntToSingle", NativeOptimization.Release)]
     [InlineData("FpConvertIntToSingle", NativeOptimization.ReleaseSmall)]
@@ -730,8 +802,15 @@ public sealed class CortexM7CodegenTests
             string referenceMethod = unmasked ? method.Substring("Unmasked".Length) : method;
             bool integerSynthetic = method.StartsWith("IntegerSynthetic", StringComparison.Ordinal);
             bool floatingSynthetic = method.StartsWith("FpSynthetic", StringComparison.Ordinal);
-            using CompilationTestAssembly? synthetic = unmasked || integerSynthetic || floatingSynthetic ? new CompilationTestAssembly() : null;
-            if (floatingSynthetic)
+            bool saturatingSynthetic = method.StartsWith("SatSynthetic", StringComparison.Ordinal);
+            using CompilationTestAssembly? synthetic = unmasked || integerSynthetic || floatingSynthetic || saturatingSynthetic ? new CompilationTestAssembly() : null;
+            if (saturatingSynthetic)
+            {
+                SaturationCases.AddSyntheticMethods(synthetic!.Assembly.MainModule);
+                fixture = synthetic.Save();
+                selector = "Example.Saturation::" + method;
+            }
+            else if (floatingSynthetic)
             {
                 FloatingConversionCases.AddSyntheticMethods(synthetic!.Assembly.MainModule);
                 fixture = synthetic.Save();
@@ -881,7 +960,8 @@ public sealed class CortexM7CodegenTests
             }
             else
             {
-                bool doublePrecision = floatingConversion
+                bool saturation = method.StartsWith("SatConvert", StringComparison.Ordinal) || method.StartsWith("SatSynthetic", StringComparison.Ordinal);
+                bool doublePrecision = saturation ? method.Contains("Double", StringComparison.Ordinal) : floatingConversion
                     ? method.EndsWith("ToDouble", StringComparison.Ordinal) || method.EndsWith("DoubleIdentity", StringComparison.Ordinal)
                     : method.StartsWith("Double", StringComparison.Ordinal);
                 Assert.DoesNotContain(doublePrecision ? ".f32" : ".f64", instruction);
@@ -893,6 +973,32 @@ public sealed class CortexM7CodegenTests
         Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:bx\s+lr$|pop(?:\.w)?\s+.*\bpc\b|ldr(?:\.w)?\s+pc,\s*\[sp\])"));
         switch (method)
         {
+            case "SatConvertSingleI1":
+            case "SatConvertSingleU1":
+            case "SatConvertSingleI2":
+            case "SatConvertSingleU2":
+            case "SatConvertSingleI4":
+            case "SatConvertSingleU4":
+            case "SatConvertDoubleI1":
+            case "SatConvertDoubleU1":
+            case "SatConvertDoubleI2":
+            case "SatConvertDoubleU2":
+            case "SatConvertDoubleI4":
+            case "SatConvertDoubleU4":
+            case "SatSyntheticSingleI1":
+            case "SatSyntheticSingleU1":
+            case "SatSyntheticSingleI2":
+            case "SatSyntheticSingleU2":
+            case "SatSyntheticSingleI4":
+            case "SatSyntheticSingleU4":
+            case "SatSyntheticDoubleI1":
+            case "SatSyntheticDoubleU1":
+            case "SatSyntheticDoubleI2":
+            case "SatSyntheticDoubleU2":
+            case "SatSyntheticDoubleI4":
+            case "SatSyntheticDoubleU4":
+                Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vcvt.", StringComparison.Ordinal));
+                break;
             case "FpConvertIntToSingle":
             case "FpConvertIntToDouble":
             case "FpConvertUIntToSingle":

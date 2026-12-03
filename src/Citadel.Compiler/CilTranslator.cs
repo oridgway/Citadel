@@ -455,6 +455,11 @@ public sealed class CilTranslator
             return false;
         }
 
+        if (stack.Count != 0 && stack.Peek().Type == CilStackType.Float)
+        {
+            return this.TranslateSaturatingIntegerConversion(method, instruction, stack, emitter, diagnostics);
+        }
+
         if (stack.Count == 0
             || !((stack.Peek().Type == CilStackType.Int32 && stack.Peek().Value.Type == LlvmType.I32)
                 || (stack.Peek().Type == CilStackType.Int64 && stack.Peek().Value.Type == LlvmType.I64)))
@@ -501,6 +506,67 @@ public sealed class CilTranslator
         }
 
         stack.Push(new CilStackValue(category, result));
+        return true;
+    }
+
+    private bool TranslateSaturatingIntegerConversion(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        CilStackValue input = stack.Peek();
+        if (input.Value.Type != LlvmType.Float && input.Value.Type != LlvmType.Double)
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", "Saturating conversion requires a supported floating-point representation.", instruction);
+        }
+
+        LlvmType destination;
+        bool signed;
+        switch (instruction.OpCode.Code)
+        {
+            case Code.Conv_I1:
+            case Code.Conv_U1:
+                destination = LlvmType.I8;
+                signed = instruction.OpCode.Code == Code.Conv_I1;
+                break;
+            case Code.Conv_I2:
+            case Code.Conv_U2:
+                destination = LlvmType.I16;
+                signed = instruction.OpCode.Code == Code.Conv_I2;
+                break;
+            case Code.Conv_I4:
+            case Code.Conv_U4:
+                destination = LlvmType.I32;
+                signed = instruction.OpCode.Code == Code.Conv_I4;
+                break;
+            case Code.Conv_I8:
+            case Code.Conv_U8:
+                destination = LlvmType.I64;
+                signed = instruction.OpCode.Code == Code.Conv_I8;
+                break;
+            default:
+                throw new InvalidOperationException("Unexpected saturating conversion opcode.");
+        }
+
+        bool x64 = emitter.Target.TargetTriple == "x86_64-unknown-linux-gnu";
+        bool cortexM7 = emitter.Target.TargetTriple == "thumbv7em-none-eabihf" && emitter.Target.CpuName == "cortex-m7";
+        if (!x64 && !cortexM7)
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL015", "Saturating floating-point-to-integer conversion is not verified for this target.", instruction);
+        }
+
+        if (cortexM7 && destination == LlvmType.I64)
+        {
+            string helper = "__aeabi_" + (input.Value.Type == LlvmType.Float ? "f" : "d") + (signed ? "2lz" : "2ulz");
+            return CilTranslator.Fail(method, diagnostics, "CIL015", $"Saturating {LlvmEmitter.FormatType(input.Value.Type)}-to-{(signed ? "signed" : "unsigned")} i64 conversion requires unsupported runtime helper '{helper}' on Cortex-M7.", instruction);
+        }
+
+        LlvmValue result = signed
+            ? emitter.SaturatingFloatToSignedInteger(stack.Pop().Value, destination)
+            : emitter.SaturatingFloatToUnsignedInteger(stack.Pop().Value, destination);
+        if (destination == LlvmType.I8 || destination == LlvmType.I16)
+        {
+            result = signed ? emitter.SignExtend(result, LlvmType.I32) : emitter.ZeroExtend(result, LlvmType.I32);
+        }
+
+        stack.Push(new CilStackValue(destination == LlvmType.I64 ? CilStackType.Int64 : CilStackType.Int32, result));
         return true;
     }
 

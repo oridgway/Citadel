@@ -56,7 +56,7 @@ public sealed class SmallIntegerAbiTests
                 count++;
             }
 
-            Assert.Equal(43, count);
+            Assert.Equal(51, count);
         }
         finally
         {
@@ -84,7 +84,7 @@ public sealed class SmallIntegerAbiTests
 
     private static string Representation(string text)
     {
-        string type = Regex.Match(text, @"\b(?:i8|i16|i32|i64|float|void)\b").Value;
+        string type = Regex.Match(text, @"\b(?:i8|i16|i32|i64|float|double|void)\b").Value;
         Assert.NotEmpty(type);
         string extension = Regex.Match(text, @"\b(?:signext|zeroext)\b").Value;
         return type + ":" + extension;

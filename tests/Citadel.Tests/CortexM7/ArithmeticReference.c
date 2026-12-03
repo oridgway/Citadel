@@ -1221,3 +1221,662 @@ double FpSyntheticDoubleSignedToDouble(double value)
 {
     return (double)(value);
 }
+
+// A-25 references check NaN and exact power-of-two cutoffs before every cast.
+// The remaining cast domain is safe even when max integer rounds upward in FP.
+
+int8_t SatConvertSingleI1(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p7f)
+    {
+        return INT8_MAX;
+    }
+
+    if (value <= -0x1p7f)
+    {
+        return INT8_MIN;
+    }
+
+    return (int8_t)value;
+}
+
+uint8_t SatConvertSingleU1(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p8f)
+    {
+        return UINT8_MAX;
+    }
+
+    if (value <= 0.0f)
+    {
+        return 0;
+    }
+
+    return (uint8_t)value;
+}
+
+int16_t SatConvertSingleI2(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p15f)
+    {
+        return INT16_MAX;
+    }
+
+    if (value <= -0x1p15f)
+    {
+        return INT16_MIN;
+    }
+
+    return (int16_t)value;
+}
+
+uint16_t SatConvertSingleU2(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p16f)
+    {
+        return UINT16_MAX;
+    }
+
+    if (value <= 0.0f)
+    {
+        return 0;
+    }
+
+    return (uint16_t)value;
+}
+
+int32_t SatConvertSingleI4(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p31f)
+    {
+        return INT32_MAX;
+    }
+
+    if (value <= -0x1p31f)
+    {
+        return INT32_MIN;
+    }
+
+    return (int32_t)value;
+}
+
+uint32_t SatConvertSingleU4(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p32f)
+    {
+        return UINT32_MAX;
+    }
+
+    if (value <= 0.0f)
+    {
+        return 0;
+    }
+
+    return (uint32_t)value;
+}
+
+#if !defined(__arm__)
+int64_t SatConvertSingleI8(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p63f)
+    {
+        return INT64_MAX;
+    }
+
+    if (value <= -0x1p63f)
+    {
+        return INT64_MIN;
+    }
+
+    return (int64_t)value;
+}
+#endif
+
+#if !defined(__arm__)
+uint64_t SatConvertSingleU8(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p64f)
+    {
+        return UINT64_MAX;
+    }
+
+    if (value <= 0.0f)
+    {
+        return 0;
+    }
+
+    return (uint64_t)value;
+}
+#endif
+
+int8_t SatConvertDoubleI1(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p7)
+    {
+        return INT8_MAX;
+    }
+
+    if (value <= -0x1p7)
+    {
+        return INT8_MIN;
+    }
+
+    return (int8_t)value;
+}
+
+uint8_t SatConvertDoubleU1(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p8)
+    {
+        return UINT8_MAX;
+    }
+
+    if (value <= 0.0)
+    {
+        return 0;
+    }
+
+    return (uint8_t)value;
+}
+
+int16_t SatConvertDoubleI2(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p15)
+    {
+        return INT16_MAX;
+    }
+
+    if (value <= -0x1p15)
+    {
+        return INT16_MIN;
+    }
+
+    return (int16_t)value;
+}
+
+uint16_t SatConvertDoubleU2(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p16)
+    {
+        return UINT16_MAX;
+    }
+
+    if (value <= 0.0)
+    {
+        return 0;
+    }
+
+    return (uint16_t)value;
+}
+
+int32_t SatConvertDoubleI4(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p31)
+    {
+        return INT32_MAX;
+    }
+
+    if (value <= -0x1p31)
+    {
+        return INT32_MIN;
+    }
+
+    return (int32_t)value;
+}
+
+uint32_t SatConvertDoubleU4(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p32)
+    {
+        return UINT32_MAX;
+    }
+
+    if (value <= 0.0)
+    {
+        return 0;
+    }
+
+    return (uint32_t)value;
+}
+
+#if !defined(__arm__)
+int64_t SatConvertDoubleI8(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p63)
+    {
+        return INT64_MAX;
+    }
+
+    if (value <= -0x1p63)
+    {
+        return INT64_MIN;
+    }
+
+    return (int64_t)value;
+}
+#endif
+
+#if !defined(__arm__)
+uint64_t SatConvertDoubleU8(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p64)
+    {
+        return UINT64_MAX;
+    }
+
+    if (value <= 0.0)
+    {
+        return 0;
+    }
+
+    return (uint64_t)value;
+}
+#endif
+
+int32_t SatSyntheticSingleI1(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p7f)
+    {
+        return INT8_MAX;
+    }
+
+    if (value <= -0x1p7f)
+    {
+        return INT8_MIN;
+    }
+
+    return (int8_t)value;
+}
+
+int32_t SatSyntheticSingleU1(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p8f)
+    {
+        return UINT8_MAX;
+    }
+
+    if (value <= 0.0f)
+    {
+        return 0;
+    }
+
+    return (uint8_t)value;
+}
+
+int32_t SatSyntheticSingleI2(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p15f)
+    {
+        return INT16_MAX;
+    }
+
+    if (value <= -0x1p15f)
+    {
+        return INT16_MIN;
+    }
+
+    return (int16_t)value;
+}
+
+int32_t SatSyntheticSingleU2(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p16f)
+    {
+        return UINT16_MAX;
+    }
+
+    if (value <= 0.0f)
+    {
+        return 0;
+    }
+
+    return (uint16_t)value;
+}
+
+int32_t SatSyntheticSingleI4(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p31f)
+    {
+        return INT32_MAX;
+    }
+
+    if (value <= -0x1p31f)
+    {
+        return INT32_MIN;
+    }
+
+    return (int32_t)value;
+}
+
+uint32_t SatSyntheticSingleU4(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p32f)
+    {
+        return UINT32_MAX;
+    }
+
+    if (value <= 0.0f)
+    {
+        return 0;
+    }
+
+    return (uint32_t)value;
+}
+
+#if !defined(__arm__)
+int64_t SatSyntheticSingleI8(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p63f)
+    {
+        return INT64_MAX;
+    }
+
+    if (value <= -0x1p63f)
+    {
+        return INT64_MIN;
+    }
+
+    return (int64_t)value;
+}
+#endif
+
+#if !defined(__arm__)
+uint64_t SatSyntheticSingleU8(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p64f)
+    {
+        return UINT64_MAX;
+    }
+
+    if (value <= 0.0f)
+    {
+        return 0;
+    }
+
+    return (uint64_t)value;
+}
+#endif
+
+int32_t SatSyntheticDoubleI1(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p7)
+    {
+        return INT8_MAX;
+    }
+
+    if (value <= -0x1p7)
+    {
+        return INT8_MIN;
+    }
+
+    return (int8_t)value;
+}
+
+int32_t SatSyntheticDoubleU1(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p8)
+    {
+        return UINT8_MAX;
+    }
+
+    if (value <= 0.0)
+    {
+        return 0;
+    }
+
+    return (uint8_t)value;
+}
+
+int32_t SatSyntheticDoubleI2(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p15)
+    {
+        return INT16_MAX;
+    }
+
+    if (value <= -0x1p15)
+    {
+        return INT16_MIN;
+    }
+
+    return (int16_t)value;
+}
+
+int32_t SatSyntheticDoubleU2(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p16)
+    {
+        return UINT16_MAX;
+    }
+
+    if (value <= 0.0)
+    {
+        return 0;
+    }
+
+    return (uint16_t)value;
+}
+
+int32_t SatSyntheticDoubleI4(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p31)
+    {
+        return INT32_MAX;
+    }
+
+    if (value <= -0x1p31)
+    {
+        return INT32_MIN;
+    }
+
+    return (int32_t)value;
+}
+
+uint32_t SatSyntheticDoubleU4(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p32)
+    {
+        return UINT32_MAX;
+    }
+
+    if (value <= 0.0)
+    {
+        return 0;
+    }
+
+    return (uint32_t)value;
+}
+
+#if !defined(__arm__)
+int64_t SatSyntheticDoubleI8(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p63)
+    {
+        return INT64_MAX;
+    }
+
+    if (value <= -0x1p63)
+    {
+        return INT64_MIN;
+    }
+
+    return (int64_t)value;
+}
+#endif
+
+#if !defined(__arm__)
+uint64_t SatSyntheticDoubleU8(double value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p64)
+    {
+        return UINT64_MAX;
+    }
+
+    if (value <= 0.0)
+    {
+        return 0;
+    }
+
+    return (uint64_t)value;
+}
+#endif

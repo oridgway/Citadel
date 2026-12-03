@@ -239,6 +239,26 @@ public sealed class LlvmEmitter
         return this.EmitBinary("mul", LlvmEmitter.GetIntegerType(left), left, right);
     }
 
+    public LlvmValue BitwiseAnd(LlvmValue left, LlvmValue right)
+    {
+        return this.EmitBinary("and", LlvmEmitter.GetIntegerType(left), left, right);
+    }
+
+    public LlvmValue BitwiseOr(LlvmValue left, LlvmValue right)
+    {
+        return this.EmitBinary("or", LlvmEmitter.GetIntegerType(left), left, right);
+    }
+
+    public LlvmValue BitwiseXor(LlvmValue left, LlvmValue right)
+    {
+        return this.EmitBinary("xor", LlvmEmitter.GetIntegerType(left), left, right);
+    }
+
+    public LlvmValue BitwiseNot(LlvmValue value)
+    {
+        return this.BitwiseXor(value, new LlvmValue(LlvmEmitter.GetIntegerType(value), "-1"));
+    }
+
     public LlvmValue FloatAdd(LlvmValue left, LlvmValue right)
     {
         return this.EmitBinary("fadd", LlvmEmitter.GetFloatingType(left), left, right);

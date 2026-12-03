@@ -20,6 +20,105 @@ public sealed class CortexM7CodegenTests
     }
 
     [Theory]
+    [InlineData("BitwiseIntAnd", NativeOptimization.Debug)]
+    [InlineData("BitwiseIntAnd", NativeOptimization.Release)]
+    [InlineData("BitwiseIntAnd", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseIntOr", NativeOptimization.Debug)]
+    [InlineData("BitwiseIntOr", NativeOptimization.Release)]
+    [InlineData("BitwiseIntOr", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseIntXor", NativeOptimization.Debug)]
+    [InlineData("BitwiseIntXor", NativeOptimization.Release)]
+    [InlineData("BitwiseIntXor", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseIntNot", NativeOptimization.Debug)]
+    [InlineData("BitwiseIntNot", NativeOptimization.Release)]
+    [InlineData("BitwiseIntNot", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseUIntAnd", NativeOptimization.Debug)]
+    [InlineData("BitwiseUIntAnd", NativeOptimization.Release)]
+    [InlineData("BitwiseUIntAnd", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseUIntOr", NativeOptimization.Debug)]
+    [InlineData("BitwiseUIntOr", NativeOptimization.Release)]
+    [InlineData("BitwiseUIntOr", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseUIntXor", NativeOptimization.Debug)]
+    [InlineData("BitwiseUIntXor", NativeOptimization.Release)]
+    [InlineData("BitwiseUIntXor", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseUIntNot", NativeOptimization.Debug)]
+    [InlineData("BitwiseUIntNot", NativeOptimization.Release)]
+    [InlineData("BitwiseUIntNot", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseLongAnd", NativeOptimization.Debug)]
+    [InlineData("BitwiseLongAnd", NativeOptimization.Release)]
+    [InlineData("BitwiseLongAnd", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseLongOr", NativeOptimization.Debug)]
+    [InlineData("BitwiseLongOr", NativeOptimization.Release)]
+    [InlineData("BitwiseLongOr", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseLongXor", NativeOptimization.Debug)]
+    [InlineData("BitwiseLongXor", NativeOptimization.Release)]
+    [InlineData("BitwiseLongXor", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseLongNot", NativeOptimization.Debug)]
+    [InlineData("BitwiseLongNot", NativeOptimization.Release)]
+    [InlineData("BitwiseLongNot", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseULongAnd", NativeOptimization.Debug)]
+    [InlineData("BitwiseULongAnd", NativeOptimization.Release)]
+    [InlineData("BitwiseULongAnd", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseULongOr", NativeOptimization.Debug)]
+    [InlineData("BitwiseULongOr", NativeOptimization.Release)]
+    [InlineData("BitwiseULongOr", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseULongXor", NativeOptimization.Debug)]
+    [InlineData("BitwiseULongXor", NativeOptimization.Release)]
+    [InlineData("BitwiseULongXor", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseULongNot", NativeOptimization.Debug)]
+    [InlineData("BitwiseULongNot", NativeOptimization.Release)]
+    [InlineData("BitwiseULongNot", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseSetBits", NativeOptimization.Debug)]
+    [InlineData("BitwiseSetBits", NativeOptimization.Release)]
+    [InlineData("BitwiseSetBits", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseClearBits", NativeOptimization.Debug)]
+    [InlineData("BitwiseClearBits", NativeOptimization.Release)]
+    [InlineData("BitwiseClearBits", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseToggleBits", NativeOptimization.Debug)]
+    [InlineData("BitwiseToggleBits", NativeOptimization.Release)]
+    [InlineData("BitwiseToggleBits", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseExtractMaskedBits", NativeOptimization.Debug)]
+    [InlineData("BitwiseExtractMaskedBits", NativeOptimization.Release)]
+    [InlineData("BitwiseExtractMaskedBits", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseChain32", NativeOptimization.Debug)]
+    [InlineData("BitwiseChain32", NativeOptimization.Release)]
+    [InlineData("BitwiseChain32", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseChain64", NativeOptimization.Debug)]
+    [InlineData("BitwiseChain64", NativeOptimization.Release)]
+    [InlineData("BitwiseChain64", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseRegisterMask", NativeOptimization.Debug)]
+    [InlineData("BitwiseRegisterMask", NativeOptimization.Release)]
+    [InlineData("BitwiseRegisterMask", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseWordMask", NativeOptimization.Debug)]
+    [InlineData("BitwiseWordMask", NativeOptimization.Release)]
+    [InlineData("BitwiseWordMask", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseSByteNot", NativeOptimization.Debug)]
+    [InlineData("BitwiseSByteNot", NativeOptimization.Release)]
+    [InlineData("BitwiseSByteNot", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseByteXor", NativeOptimization.Debug)]
+    [InlineData("BitwiseByteXor", NativeOptimization.Release)]
+    [InlineData("BitwiseByteXor", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseShortOr", NativeOptimization.Debug)]
+    [InlineData("BitwiseShortOr", NativeOptimization.Release)]
+    [InlineData("BitwiseShortOr", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseUShortNot", NativeOptimization.Debug)]
+    [InlineData("BitwiseUShortNot", NativeOptimization.Release)]
+    [InlineData("BitwiseUShortNot", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseCharAnd", NativeOptimization.Debug)]
+    [InlineData("BitwiseCharAnd", NativeOptimization.Release)]
+    [InlineData("BitwiseCharAnd", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseSmallMixed", NativeOptimization.Debug)]
+    [InlineData("BitwiseSmallMixed", NativeOptimization.Release)]
+    [InlineData("BitwiseSmallMixed", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseBooleanAnd", NativeOptimization.Debug)]
+    [InlineData("BitwiseBooleanAnd", NativeOptimization.Release)]
+    [InlineData("BitwiseBooleanAnd", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseBooleanOr", NativeOptimization.Debug)]
+    [InlineData("BitwiseBooleanOr", NativeOptimization.Release)]
+    [InlineData("BitwiseBooleanOr", NativeOptimization.ReleaseSmall)]
+    [InlineData("BitwiseBooleanXor", NativeOptimization.Debug)]
+    [InlineData("BitwiseBooleanXor", NativeOptimization.Release)]
+    [InlineData("BitwiseBooleanXor", NativeOptimization.ReleaseSmall)]
     [InlineData("DoubleAdd", NativeOptimization.Debug)]
     [InlineData("DoubleAdd", NativeOptimization.Release)]
     [InlineData("DoubleAdd", NativeOptimization.ReleaseSmall)]
@@ -476,6 +575,63 @@ public sealed class CortexM7CodegenTests
         Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:bx\s+lr$|pop(?:\.w)?\s+.*\bpc\b|ldr(?:\.w)?\s+pc,\s*\[sp\])"));
         switch (method)
         {
+            case "BitwiseIntAnd":
+            case "BitwiseIntOr":
+            case "BitwiseIntXor":
+            case "BitwiseIntNot":
+            case "BitwiseUIntAnd":
+            case "BitwiseUIntOr":
+            case "BitwiseUIntXor":
+            case "BitwiseUIntNot":
+            case "BitwiseLongAnd":
+            case "BitwiseLongOr":
+            case "BitwiseLongXor":
+            case "BitwiseLongNot":
+            case "BitwiseULongAnd":
+            case "BitwiseULongOr":
+            case "BitwiseULongXor":
+            case "BitwiseULongNot":
+            case "BitwiseSetBits":
+            case "BitwiseClearBits":
+            case "BitwiseToggleBits":
+            case "BitwiseExtractMaskedBits":
+            case "BitwiseChain32":
+            case "BitwiseChain64":
+            case "BitwiseRegisterMask":
+            case "BitwiseWordMask":
+            case "BitwiseSByteNot":
+            case "BitwiseByteXor":
+            case "BitwiseShortOr":
+            case "BitwiseUShortNot":
+            case "BitwiseCharAnd":
+            case "BitwiseSmallMixed":
+            case "BitwiseBooleanAnd":
+            case "BitwiseBooleanOr":
+            case "BitwiseBooleanXor":
+                // LLVM may combine Boolean normalization, constant masking and
+                // narrow ABI conversions. Require a native logical instruction
+                // without prescribing which equivalent form it chooses.
+                if (method == "BitwiseWordMask")
+                {
+                    // The upper word is already in r1; clearing the lower word
+                    // can be a zero move, without a logical instruction.
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r0(?:,|$)"));
+                }
+                else
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:ands?|orrs?|eors?|mvns?|bics?|orns?|bfc|bfi|ubfx|sbfx|uxtb16)(?:\.w)? "));
+                }
+
+                if (method.StartsWith("BitwiseLong", StringComparison.Ordinal) || method.StartsWith("BitwiseULong", StringComparison.Ordinal) || method == "BitwiseChain64")
+                {
+                    // Both doubleword halves must be produced. ABI and complete
+                    // decoding checks remain separate from instruction selection.
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r0(?:,|$)"));
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r1(?:,|$)"));
+                    Assert.True(report.Instructions.Count(instruction => Regex.IsMatch(instruction, @"^(?:ands?|orrs?|eors?|mvns?|bics?|orns?|bfc|bfi|ubfx|sbfx|uxtb16)(?:\.w)? ")) >= 2);
+                }
+
+                break;
             case "DoubleAdd":
             case "DoubleSubtract":
             case "DoubleMultiply":

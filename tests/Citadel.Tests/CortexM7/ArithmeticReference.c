@@ -559,3 +559,168 @@ double DoubleReturnNaN(void)
 {
     return -__builtin_nan("");
 }
+
+int32_t BitwiseIntAnd(int32_t a, int32_t b)
+{
+    return a & b;
+}
+
+int32_t BitwiseIntOr(int32_t a, int32_t b)
+{
+    return a | b;
+}
+
+int32_t BitwiseIntXor(int32_t a, int32_t b)
+{
+    return a ^ b;
+}
+
+int32_t BitwiseIntNot(int32_t value)
+{
+    return ~value;
+}
+
+uint32_t BitwiseUIntAnd(uint32_t a, uint32_t b)
+{
+    return a & b;
+}
+
+uint32_t BitwiseUIntOr(uint32_t a, uint32_t b)
+{
+    return a | b;
+}
+
+uint32_t BitwiseUIntXor(uint32_t a, uint32_t b)
+{
+    return a ^ b;
+}
+
+uint32_t BitwiseUIntNot(uint32_t value)
+{
+    return ~value;
+}
+
+int64_t BitwiseLongAnd(int64_t a, int64_t b)
+{
+    return a & b;
+}
+
+int64_t BitwiseLongOr(int64_t a, int64_t b)
+{
+    return a | b;
+}
+
+int64_t BitwiseLongXor(int64_t a, int64_t b)
+{
+    return a ^ b;
+}
+
+int64_t BitwiseLongNot(int64_t value)
+{
+    return ~value;
+}
+
+uint64_t BitwiseULongAnd(uint64_t a, uint64_t b)
+{
+    return a & b;
+}
+
+uint64_t BitwiseULongOr(uint64_t a, uint64_t b)
+{
+    return a | b;
+}
+
+uint64_t BitwiseULongXor(uint64_t a, uint64_t b)
+{
+    return a ^ b;
+}
+
+uint64_t BitwiseULongNot(uint64_t value)
+{
+    return ~value;
+}
+
+uint32_t BitwiseSetBits(uint32_t value, uint32_t mask)
+{
+    return value | mask;
+}
+
+uint32_t BitwiseClearBits(uint32_t value, uint32_t mask)
+{
+    return value & ~mask;
+}
+
+uint32_t BitwiseToggleBits(uint32_t value, uint32_t mask)
+{
+    return value ^ mask;
+}
+
+uint32_t BitwiseExtractMaskedBits(uint32_t value, uint32_t mask)
+{
+    return value & mask;
+}
+
+uint32_t BitwiseChain32(uint32_t a, uint32_t b)
+{
+    return ((a & 0x55555555u) | (b & 0xAAAAAAAAu)) ^ 0x00FF00FFu;
+}
+
+uint64_t BitwiseChain64(uint64_t a, uint64_t b)
+{
+    return ((a & 0x5555555555555555ULL) | (b & 0xAAAAAAAAAAAAAAAAULL)) ^ 0x00FF00FF00FF00FFULL;
+}
+
+uint32_t BitwiseRegisterMask(uint32_t value)
+{
+    return value & 0x00FF00FFu;
+}
+
+uint64_t BitwiseWordMask(uint64_t value)
+{
+    return value & 0xFFFFFFFF00000000ULL;
+}
+
+int8_t BitwiseSByteNot(int8_t value)
+{
+    return (int8_t)~value;
+}
+
+uint8_t BitwiseByteXor(uint8_t a, uint8_t b)
+{
+    return (uint8_t)(a ^ b);
+}
+
+int16_t BitwiseShortOr(int16_t value)
+{
+    return (int16_t)(value | 0x8001);
+}
+
+uint16_t BitwiseUShortNot(uint16_t value)
+{
+    return (uint16_t)~value;
+}
+
+uint16_t BitwiseCharAnd(uint16_t value)
+{
+    return (uint16_t)(value & 0xFFF0);
+}
+
+int32_t BitwiseSmallMixed(int8_t a, uint8_t b)
+{
+    return a & ~b;
+}
+
+_Bool BitwiseBooleanAnd(_Bool a, _Bool b)
+{
+    return a & b;
+}
+
+_Bool BitwiseBooleanOr(_Bool a, _Bool b)
+{
+    return a | b;
+}
+
+_Bool BitwiseBooleanXor(_Bool a, _Bool b)
+{
+    return a ^ b;
+}

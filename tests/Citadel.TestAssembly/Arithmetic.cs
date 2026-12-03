@@ -605,4 +605,169 @@ public static class Arithmetic
         return double.NaN;
     }
 
+    public static int BitwiseIntAnd(int a, int b)
+    {
+        return a & b;
+    }
+
+    public static int BitwiseIntOr(int a, int b)
+    {
+        return a | b;
+    }
+
+    public static int BitwiseIntXor(int a, int b)
+    {
+        return a ^ b;
+    }
+
+    public static int BitwiseIntNot(int value)
+    {
+        return ~value;
+    }
+
+    public static uint BitwiseUIntAnd(uint a, uint b)
+    {
+        return a & b;
+    }
+
+    public static uint BitwiseUIntOr(uint a, uint b)
+    {
+        return a | b;
+    }
+
+    public static uint BitwiseUIntXor(uint a, uint b)
+    {
+        return a ^ b;
+    }
+
+    public static uint BitwiseUIntNot(uint value)
+    {
+        return ~value;
+    }
+
+    public static long BitwiseLongAnd(long a, long b)
+    {
+        return a & b;
+    }
+
+    public static long BitwiseLongOr(long a, long b)
+    {
+        return a | b;
+    }
+
+    public static long BitwiseLongXor(long a, long b)
+    {
+        return a ^ b;
+    }
+
+    public static long BitwiseLongNot(long value)
+    {
+        return ~value;
+    }
+
+    public static ulong BitwiseULongAnd(ulong a, ulong b)
+    {
+        return a & b;
+    }
+
+    public static ulong BitwiseULongOr(ulong a, ulong b)
+    {
+        return a | b;
+    }
+
+    public static ulong BitwiseULongXor(ulong a, ulong b)
+    {
+        return a ^ b;
+    }
+
+    public static ulong BitwiseULongNot(ulong value)
+    {
+        return ~value;
+    }
+
+    public static uint BitwiseSetBits(uint value, uint mask)
+    {
+        return value | mask;
+    }
+
+    public static uint BitwiseClearBits(uint value, uint mask)
+    {
+        return value & ~mask;
+    }
+
+    public static uint BitwiseToggleBits(uint value, uint mask)
+    {
+        return value ^ mask;
+    }
+
+    public static uint BitwiseExtractMaskedBits(uint value, uint mask)
+    {
+        return value & mask;
+    }
+
+    public static uint BitwiseChain32(uint a, uint b)
+    {
+        return ((a & 0x55555555u) | (b & 0xAAAAAAAAu)) ^ 0x00FF00FFu;
+    }
+
+    public static ulong BitwiseChain64(ulong a, ulong b)
+    {
+        return ((a & 0x5555555555555555UL) | (b & 0xAAAAAAAAAAAAAAAAUL)) ^ 0x00FF00FF00FF00FFUL;
+    }
+
+    public static uint BitwiseRegisterMask(uint value)
+    {
+        return value & 0x00FF00FFu;
+    }
+
+    public static ulong BitwiseWordMask(ulong value)
+    {
+        return value & 0xFFFFFFFF00000000UL;
+    }
+
+    public static sbyte BitwiseSByteNot(sbyte value)
+    {
+        return unchecked((sbyte)~value);
+    }
+
+    public static byte BitwiseByteXor(byte a, byte b)
+    {
+        return unchecked((byte)(a ^ b));
+    }
+
+    public static short BitwiseShortOr(short value)
+    {
+        return unchecked((short)(value | 0x8001));
+    }
+
+    public static ushort BitwiseUShortNot(ushort value)
+    {
+        return unchecked((ushort)~value);
+    }
+
+    public static char BitwiseCharAnd(char value)
+    {
+        return unchecked((char)(value & 0xFFF0));
+    }
+
+    public static int BitwiseSmallMixed(sbyte a, byte b)
+    {
+        return a & ~b;
+    }
+
+    public static bool BitwiseBooleanAnd(bool a, bool b)
+    {
+        return a & b;
+    }
+
+    public static bool BitwiseBooleanOr(bool a, bool b)
+    {
+        return a | b;
+    }
+
+    public static bool BitwiseBooleanXor(bool a, bool b)
+    {
+        return a ^ b;
+    }
+
 }

@@ -143,6 +143,14 @@ public sealed class CilTranslator
                 case Code.Div:
                     success = this.TranslateBinary(method, instruction, stack, emitter, diagnostics);
                     break;
+                case Code.And:
+                case Code.Or:
+                case Code.Xor:
+                    success = this.TranslateBitwiseBinary(method, instruction, stack, emitter, diagnostics);
+                    break;
+                case Code.Not:
+                    success = this.TranslateBitwiseNot(method, instruction, stack, emitter, diagnostics);
+                    break;
                 case Code.Conv_I1:
                 case Code.Conv_U1:
                 case Code.Conv_I2:
@@ -359,6 +367,63 @@ public sealed class CilTranslator
         LlvmValue narrow = emitter.Truncate(stack.Pop().Value, width);
         LlvmValue result = code == Code.Conv_I1 || code == Code.Conv_I2 ? emitter.SignExtend(narrow, LlvmType.I32) : emitter.ZeroExtend(narrow, LlvmType.I32);
         stack.Push(new CilStackValue(CilStackType.Int32, result));
+        return true;
+    }
+
+    private bool TranslateBitwiseBinary(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
+        {
+            return false;
+        }
+
+        if (stack.Count < 2)
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires two integer evaluation stack values.", instruction);
+        }
+
+        CilStackValue right = stack.Pop();
+        CilStackValue left = stack.Pop();
+        if (left.Type != right.Type || left.Value.Type != right.Value.Type
+            || (left.Type != CilStackType.Int32 && left.Type != CilStackType.Int64))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires matching Int32 or Int64 evaluation values; implicit conversions are not supported.", instruction);
+        }
+
+        LlvmValue result;
+        switch (instruction.OpCode.Code)
+        {
+            case Code.And:
+                result = emitter.BitwiseAnd(left.Value, right.Value);
+                break;
+            case Code.Or:
+                result = emitter.BitwiseOr(left.Value, right.Value);
+                break;
+            case Code.Xor:
+                result = emitter.BitwiseXor(left.Value, right.Value);
+                break;
+            default:
+                throw new InvalidOperationException("Unexpected binary bitwise opcode.");
+        }
+
+        stack.Push(new CilStackValue(left.Type, result));
+        return true;
+    }
+
+    private bool TranslateBitwiseNot(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
+        {
+            return false;
+        }
+
+        if (stack.Count == 0 || (stack.Peek().Type != CilStackType.Int32 && stack.Peek().Type != CilStackType.Int64))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", "not requires one Int32 or Int64 evaluation value.", instruction);
+        }
+
+        CilStackValue value = stack.Pop();
+        stack.Push(new CilStackValue(value.Type, emitter.BitwiseNot(value.Value)));
         return true;
     }
 

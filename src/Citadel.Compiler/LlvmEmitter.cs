@@ -337,6 +337,43 @@ public sealed class LlvmEmitter
         return new LlvmValue(type, operand);
     }
 
+    public LlvmValue SignedIntegerToFloat(LlvmValue value, LlvmType destinationType)
+    {
+        return this.EmitIntegerToFloat("sitofp", value, destinationType);
+    }
+
+    public LlvmValue UnsignedIntegerToFloat(LlvmValue value, LlvmType destinationType)
+    {
+        return this.EmitIntegerToFloat("uitofp", value, destinationType);
+    }
+
+    private LlvmValue EmitIntegerToFloat(string opcode, LlvmValue value, LlvmType destinationType)
+    {
+        this.RequireInstructionState();
+        LlvmEmitter.GetIntegerType(value);
+        if (destinationType != LlvmType.Float && destinationType != LlvmType.Double)
+        {
+            throw new ArgumentException("A Float or Double destination is required.", nameof(destinationType));
+        }
+
+        this.ValidateOperand(value, value.Type);
+        return this.EmitValidatedConversion(opcode, value, destinationType);
+    }
+
+    public LlvmValue FloatExtend(LlvmValue value)
+    {
+        this.RequireInstructionState();
+        this.ValidateOperand(value, LlvmType.Float);
+        return this.EmitValidatedConversion("fpext", value, LlvmType.Double);
+    }
+
+    public LlvmValue FloatTruncate(LlvmValue value)
+    {
+        this.RequireInstructionState();
+        this.ValidateOperand(value, LlvmType.Double);
+        return this.EmitValidatedConversion("fptrunc", value, LlvmType.Float);
+    }
+
     private static string FormatExtension(LlvmExtension extension)
     {
         switch (extension)
@@ -409,6 +446,11 @@ public sealed class LlvmEmitter
         }
 
         this.ValidateOperand(value, value.Type);
+        return this.EmitValidatedConversion(opcode, value, destination);
+    }
+
+    private LlvmValue EmitValidatedConversion(string opcode, LlvmValue value, LlvmType destination)
+    {
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
         this.localTypes.Add(operand, destination);

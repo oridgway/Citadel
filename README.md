@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -120,7 +120,7 @@ The new suites contribute 283,932 comparisons per runner build, bringing all dif
 
 System.UInt32 is recognized as the declared `CilType.UInt32`, shares `CilStackType.Int32` with Int32, and uses `LlvmType.I32` for storage and function signatures. Declared signedness remains available at method boundaries and in symbol identities. The compiler does not attach signedness to stack values or infer opcode semantics from declarations. Valid mixed Int32/UInt32 CIL arithmetic and returns are accepted without conversions.
 
-Existing `ldc.i4` instructions retain their signed Int32 operands and preserve every 32-bit pattern for UInt32 returns. For example, UIntMaximum emits `ret i32 -1`, UIntHighBit emits `ret i32 -2147483648`, and UIntRegisterAddress emits `ret i32 -536810240` for 0xE000ED00. No conversion instructions are needed. Add/subtract/multiply and CIL negation use wrapping signless i32 operations without overflow flags. Division, remainder and checked arithmetic remain rejected under A-17; floating-point, checked and native-sized conversions remain unsupported.
+Existing `ldc.i4` instructions retain their signed Int32 operands and preserve every 32-bit pattern for UInt32 returns. For example, UIntMaximum emits `ret i32 -1`, UIntHighBit emits `ret i32 -2147483648`, and UIntRegisterAddress emits `ret i32 -536810240` for 0xE000ED00. No conversion instructions are needed. Add/subtract/multiply and CIL negation use wrapping signless i32 operations without overflow flags. Division, remainder and checked arithmetic remain rejected under A-17; floating-point-to-integer, checked and native-sized conversions remain unsupported.
 
 `UInt32DifferentialTests` uses correctly typed uint unmanaged delegates. UIntAdd, UIntSubtract, UIntMultiply and UIntChain each receive all 256 pairs of 16 boundary patterns plus 10,000 full-width random input sets; UIntHighConstant receives 16 deterministic patterns plus 10,000 random inputs. Seeds are C3420001–C3420005 in that order, reused under Debug, Release and ReleaseSmall native optimization. Seven direct constant returns have independent expected patterns, including zero, one, signed/high-bit boundaries, the maximum value, a register address and a mask. All arithmetic reference expressions are explicitly unchecked.
 
@@ -142,7 +142,7 @@ Cortex-M7 verification adds all sixteen Roslyn methods under three optimization 
 
 SByte/Byte use declared Int8/UInt8 and I8 storage/signatures; Int16/UInt16/Char use I16 storage/signatures. All evaluate as CilStackType.Int32 backed by I32. Signed arguments are sign-extended and unsigned/Char arguments zero-extended to I32. Small returns truncate the Int32 evaluation value to the declared width. Char is a raw unsigned UTF-16 code unit, including surrogate values and 0xFFFF; no character validation is performed.
 
-The emitter exposes typed SignExtend, ZeroExtend and Truncate operations, validates integer widths/direction, literals and SSA types, and retains I32/I64 arithmetic. `conv.i1`, `conv.u1`, `conv.i2`, `conv.u2` accept Int32/Int64 evaluation operands, truncate to I8/I16, then sign/zero-extend to I32. Floating-point inputs, checked conversions and native-sized conversions remain rejected. LLVM owns elimination of redundant operations.
+The emitter exposes typed SignExtend, ZeroExtend and Truncate operations, validates integer widths/direction, literals and SSA types, and retains I32/I64 arithmetic. `conv.i1`, `conv.u1`, `conv.i2`, `conv.u2` accept Int32/Int64 evaluation operands, truncate to I8/I16, then sign/zero-extend to I32. Floating-point inputs to integer conversions, checked conversions and native-sized conversions remain rejected. LLVM owns elimination of redundant operations.
 
 LlvmSignatureType pairs an LLVM type with LlvmExtension (None, SignExtend or ZeroExtend). The simple emitter signature API remains available. CilAbiMapper maps declared small types to signext/zeroext on the verified Cortex-M7 thumbv7em-none-eabihf and Linux x86_64-unknown-linux-gnu targets. Other small-type target combinations fail with CIL014; existing wider signatures remain unchanged. Automated tests compare Clang-generated LLVM parameter and return types/attributes for all 28 new methods on both targets. Production compilation invokes no external tool.
 
@@ -173,7 +173,7 @@ Eight optimized Roslyn fixtures cover identity, false/true constants and selecti
 
 System.Double metadata maps to CilType.Float64, CilStackType.Float and LlvmType.Double for storage, evaluation representation and signatures. Single retains Float32/Float/Float. The shared evaluation category retains each value's actual precision. Binary arithmetic requires matching LLVM representations, and returns require the declared precision; no implicit promotion or demotion occurs.
 
-The existing FloatAdd, FloatSubtract, FloatMultiply, FloatDivide and FloatNegate emitter APIs select `float` or `double` from the operands. They validate SSA definitions and matching types before emission. The translator reuses its existing add/sub/mul/div/neg handlers and adds only `ldc.r8`, which requires a System.Double operand. No fast-math flags, reassociation, approximate reciprocal or implicit fusion is enabled. Floating-point remainder and conv.r4/conv.r8/conv.r.un remain rejected.
+The existing FloatAdd, FloatSubtract, FloatMultiply, FloatDivide and FloatNegate emitter APIs select `float` or `double` from the operands. They validate SSA definitions and matching types before emission. The translator reuses its existing add/sub/mul/div/neg handlers and adds only `ldc.r8`, which requires a System.Double operand. No fast-math flags, reassociation, approximate reciprocal or implicit fusion is enabled. Floating-point remainder remains rejected. Explicit precision and integer-to-floating conversions are described below.
 
 ```llvm
 define double @DoubleMultiplyAdd(double %arg0, double %arg1, double %arg2) {
@@ -205,7 +205,7 @@ vmov.f64 d0, d2
 bx lr
 ```
 
-Double tests require hardware binary64 arithmetic and valid literal-pool decoding. llvm-objdump uses --disassemble-zeroes so zero-filled double literal pools are fully reported instead of abbreviated as `...`; the parser still rejects incomplete decoding. Identity may correctly consist solely of `bx lr`, even without IR optimization. Existing Single methods still reject unintended .f64 operations, and both precisions reject conversion and fused VFMA/VFMS/VFNMA/VFNMS instructions. Code sizes, instruction counts and Clang comparisons remain informational.
+Double tests require hardware binary64 arithmetic and valid literal-pool decoding. llvm-objdump uses --disassemble-zeroes so zero-filled double literal pools are fully reported instead of abbreviated as `...`; the parser still rejects incomplete decoding. Identity may correctly consist solely of `bx lr`, even without IR optimization. Existing Single methods still reject unintended .f64 operations, and both precisions reject fused VFMA/VFMS/VFNMA/VFNMS instructions. Precision changes are permitted only in explicitly tested conversion methods. Code sizes, instruction counts and Clang comparisons remain informational.
 
 No new arithmetic/runtime helpers are required by the tested Double methods. Optimized Citadel and all Clang objects have no undefined dependencies. The existing unoptimized Citadel EHABI metadata dependency `__aeabi_unwind_cpp_pr0` remains subject to its exact symbol/relocation check. Physical Cortex-M7 numerical execution, target FPU setup, rounding/subnormal configuration and timing remain separate objectives. No floating-point conversions, remainder, native-sized integers, control flow, local variables or software floating-point runtime are introduced.
 
@@ -263,7 +263,7 @@ uxtb16 r0, r0
 bx lr
 ```
 
-Equivalent AND/ORR/EOR/MVN/BIC/ORN, bitfield and byte-mask forms are accepted without prescribing an instruction sequence. An upper-word-only 64-bit mask may simply zero r0 while retaining r1. Sizes, instruction counts and Clang comparisons remain informational. No new runtime dependencies are required; the existing unoptimized Citadel EHABI metadata exception remains unchanged. Physical Cortex-M7 execution is still separate verification work. Floating-point/checked/native-sized conversions, comparisons, branches, locals, checked arithmetic, integer division/remainder, floating-point remainder, native-sized integers and exception infrastructure remain deferred.
+Equivalent AND/ORR/EOR/MVN/BIC/ORN, bitfield and byte-mask forms are accepted without prescribing an instruction sequence. An upper-word-only 64-bit mask may simply zero r0 while retaining r1. Sizes, instruction counts and Clang comparisons remain informational. No new runtime dependencies are required; the existing unoptimized Citadel EHABI metadata exception remains unchanged. Physical Cortex-M7 execution is still separate verification work. Floating-point-to-integer/checked/native-sized conversions, comparisons, branches, locals, checked arithmetic, integer division/remainder, floating-point remainder, native-sized integers and exception infrastructure remain deferred.
 
 ## Shift operations (Milestone 3.5.2)
 
@@ -324,7 +324,7 @@ bx lr
 
 LLVM lowers I64 shifts into native multiword sequences and may use predicated instructions; no manual multiword lowering or CIL control-flow support is added. C references explicitly mask every distance and use unsigned operands for wrapping left shifts. Signed right shifts and unsigned-to-signed casts use the verified Clang two's-complement target conventions. Performance metrics remain informational; instruction sequences are not prescribed.
 
-No new arithmetic helper dependencies are required in the tested shift methods. The existing Debug Citadel EHABI metadata dependency remains checked by exact symbol and relocation, while optimized Citadel and all Clang objects have no undefined dependencies. Physical Cortex-M7 numerical execution remains unverified. Native-sized shifts, floating-point/checked conversions, rotation intrinsics, comparisons, locals, branches and exception infrastructure remain deferred.
+No new arithmetic helper dependencies are required in the tested shift methods. The existing Debug Citadel EHABI metadata dependency remains checked by exact symbol and relocation, while optimized Citadel and all Clang objects have no undefined dependencies. Physical Cortex-M7 numerical execution remains unverified. Native-sized shifts, floating-point-to-integer/checked conversions, rotation intrinsics, comparisons, locals, branches and exception infrastructure remain deferred.
 
 ## Integer conversions (Milestone 3.5.3a)
 
@@ -390,7 +390,78 @@ bx lr
 
 No particular extension or truncation sequence is required when ABI guarantees or register placement make it redundant. Machine-code size, instruction count and Clang byte comparisons remain informational. No new runtime helpers are required; only the existing Debug Citadel EHABI metadata dependency remains. Physical Cortex-M7 execution is still separate work.
 
-A-25 is now recorded in AGENTS.md for Milestone 3.5.3c: representable floating-point-to-integer conversions will truncate toward zero, otherwise unspecified unchecked results will saturate deterministically, and NaN will become zero. This milestone implements none of that policy. All floating-point/integer conversions, floating-point precision conversions, checked conversions and native-sized integers remain rejected; no saturation intrinsic, exception infrastructure, local variables, comparisons or control flow are added.
+A-25 is now recorded in AGENTS.md for Milestone 3.5.3c: representable floating-point-to-integer conversions will truncate toward zero, otherwise unspecified unchecked results will saturate deterministically, and NaN will become zero. This milestone implements none of that policy. Floating-point-to-integer conversions, checked conversions and native-sized integers remain rejected; no saturation intrinsic, exception infrastructure, local variables, comparisons or control flow are added.
+
+## Floating-point conversions (Milestone 3.5.3b)
+
+A-26 preserves explicitly requested Single/Double precision and selects integer interpretation from CIL instructions rather than declarations. Signed integer conv.r4/conv.r8 emit sitofp directly to Float/Double. Localized recognition of an immediate conv.r.un + conv.r4/conv.r8 pair emits uitofp directly to that destination. In particular, unsigned-to-Single does not pass through Double. The Float evaluation category retains the actual LLVM precision.
+
+| Input/operation | conv.r4 | conv.r8 | Linux x86-64 | Cortex-M7 |
+|---|---|---|---|---|
+| Int32 evaluation, signed | sitofp to Float | sitofp to Double | Supported | Supported |
+| Int32 evaluation, conv.r.un pair | uitofp to Float | uitofp to Double | Supported | Supported |
+| Int64 evaluation, signed | sitofp to Float | sitofp to Double | Supported | Deferred: l2f/l2d helpers |
+| Int64 evaluation, conv.r.un pair | uitofp to Float | uitofp to Double | Supported | Deferred: ul2f/ul2d helpers |
+| Float representation | Identity | fpext to Double | Supported | Supported |
+| Double representation | fptrunc to Float | Identity | Supported | Supported |
+
+Identity conversions reuse the operand and emit no instructions. Other target combinations reject unverified nonidentity conversions with CIL015; identities require no new target operation. Cortex-M33 conversion code generation remains unverified. Floating-point-to-integer operations remain rejected under deferred A-25.
+
+The emitter provides SignedIntegerToFloat, UnsignedIntegerToFloat, FloatExtend and FloatTruncate, validating source/destination representations and SSA operands before sharing the existing conversion emission/temporary tracking. It emits no fast-math flags or implicit precision stages:
+
+```llvm
+%signed = sitofp i32 %arg0 to double
+%unsigned = uitofp i32 %arg0 to float
+%extended = fpext float %arg1 to double
+%truncated = fptrunc double %arg2 to float
+```
+
+Both unsigned-sequence instruction encodings are validated. The translator consumes the pair once and retains stack-depth and contextual IL diagnostics. Standalone conv.r.un, intervening instructions, unsupported followers and floating-point inputs are rejected instead of guessing precision. Ambiguous sequences produce CIL016; malformed followers identify the follower's IL offset. Normal conversions after a consumed pair are processed independently. This local sequence recognition must be reconsidered before adding control flow, since future branch targets could enter either instruction independently.
+
+Actual optimized Roslyn CIL for UInt32 and UInt64 casts in the installed .NET 10 toolchain is `ldarg.0; conv.r.un; conv.r4/conv.r8; ret`, including unsigned-to-Double casts. No standalone unsigned conversion was observed in these fixtures. Single/Double identity casts emit conv.r4/conv.r8, which Citadel removes semantically. Fourteen Roslyn fixtures cover signed/unsigned 32/64-bit integers, precision changes, identities and post-conversion arithmetic. Twenty serialized Cecil fixtures independently test signed/unsigned interpretation for both declared signednesses and both destinations, plus all four floating precision/identity combinations.
+
+Native delegates use the actual integer and floating types. Each method receives 10,000 reproducible full-width random inputs per optimization. Integer boundaries include extrema and values around 2^24/2^53 and halfway points. Floating boundaries include normal/subnormal transitions, signed zeros, infinities, quiet/signaling NaNs and Double-to-Single overflow/underflow. Existing Binary32Assert/Binary64Assert exact-bit policies apply, with NaN equivalence for conversion results. Test adapters transport Single results through Double only after the requested conversion has already rounded; no intermediate Double precedes the reference Single conversion.
+
+Three independent raw-bit regression vectors distinguish direct unsigned integer-to-Single conversion from conversion through Double. For example, 0x8000008000000001 converts directly to binary32 bits 0x5F000001, while the Double route produces 0x5F000000. A no-inline managed cast is checked against independent expected bits before serving as an oracle, and a separate no-inline intermediate forces the Double route. All vectors pass at all three optimizations.
+
+Across Debug/Release/ReleaseSmall native optimization, new comparisons per runner build are:
+
+| Corpus | Boundary | Randomized | Total |
+|---|---:|---:|---:|
+| Roslyn conversions | 1,086 | 420,000 | 421,086 |
+| Serialized opcode matrix | 1,356 | 600,000 | 601,356 |
+| Independent double-rounding regressions | 9 | 0 | 9 |
+| Total | 2,451 | 1,020,000 | 1,022,451 |
+
+Debug and Release together add 2,044,902 native comparisons while retaining earlier regressions. Seeds F3530001–F353000E cover Roslyn fixture order; F3531001–F3531014 cover synthetic order. Existing sequences remain unchanged. Single raw inputs use the low 32 bits of the full-width generator, and projected integer boundary patterns are deduplicated before testing.
+
+Target probes at all three optimization settings identify these unsupported Cortex-M7 dependencies exactly:
+
+| Conversion | Helper |
+|---|---|
+| Signed Int64 to Single | __aeabi_l2f |
+| Signed Int64 to Double | __aeabi_l2d |
+| Unsigned Int64 to Single | __aeabi_ul2f |
+| Unsigned Int64 to Double | __aeabi_ul2d |
+
+CIL015 rejects these combinations before successful IR publication, including synthetic sequences whose declared signedness differs from opcode interpretation. Linux x86-64 supports them independently and produces no undefined conversion helper symbols. No software conversion routine or helper library is added. Dedicated probes inspect deferred ARM dependencies in isolation; their C references are excluded from the shared ARM reference object so the existing supported-function dependency checks remain strict. The existing Debug EHABI metadata exception remains subject to exact symbol/relocation checks.
+
+Cortex-M7 tests add 66 supported cases across all three optimizations: ten Roslyn and twelve synthetic methods. Architecture/ABI, full instruction/literal-pool decoding and dependency checks are retained. Per-method precision rules permit explicit VCVT precision changes and enforce the requested arithmetic precision afterward; existing arithmetic methods retain their precision prohibitions and all methods retain fused-operation rejection. Clang ABI checks cover all fourteen Roslyn functions on Linux x86-64 and the ten supported Cortex-M7 functions. Representative optimized output is:
+
+```asm
+; Unsigned Int32 to Single
+vmov s0, r0
+vcvt.f32.u32 s0, s0
+bx lr
+; Single to Double
+vcvt.f64.f32 d0, s0
+bx lr
+; Double to Single
+vcvt.f32.f64 s0, d0
+bx lr
+```
+
+Sizes, instruction counts and Clang comparisons remain informational. Physical Cortex-M7 numerical execution and FPU rounding/subnormal setup remain separate objectives. Standalone/ambiguous unsigned sequences, unverified target operations, Cortex-M7 64-bit integer-to-floating conversions, floating-point-to-integer conversions/A-25 saturation, checked conversions, native-sized integers, comparisons, locals, branches and exception infrastructure remain deferred.
 
 ## Cortex-M7 code generation verification
 

@@ -137,8 +137,8 @@ public sealed class SmallIntegerTests
     [Theory]
     [InlineData(Code.Conv_Ovf_I1)]
     [InlineData(Code.Conv_Ovf_U2_Un)]
-    [InlineData(Code.Conv_R4)]
-    [InlineData(Code.Conv_R_Un)]
+    [InlineData(Code.Conv_Ovf_I4)]
+    [InlineData(Code.Conv_Ovf_U4)]
     [InlineData(Code.Conv_I)]
     [InlineData(Code.Conv_U)]
     public void CheckedAndOtherConversionsRemainRejected(Code code)

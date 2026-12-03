@@ -1022,3 +1022,202 @@ uint64_t IntegerSyntheticU8FromULong(uint64_t value)
 {
     return (uint64_t)value;
 }
+
+// ARM references requiring unsupported 64-bit conversion helpers are excluded
+// from this shared object. Dedicated dependency tests probe them in isolation.
+// Casts request destination precision directly; no intermediate double is used
+// for integer-to-float reference expressions.
+
+float FpConvertIntToSingle(int32_t value)
+{
+    return (float)value;
+}
+
+double FpConvertIntToDouble(int32_t value)
+{
+    return (double)value;
+}
+
+float FpConvertUIntToSingle(uint32_t value)
+{
+    return (float)value;
+}
+
+double FpConvertUIntToDouble(uint32_t value)
+{
+    return (double)value;
+}
+
+#if !defined(__arm__)
+float FpConvertLongToSingle(int64_t value)
+{
+    return (float)value;
+}
+#endif
+
+#if !defined(__arm__)
+double FpConvertLongToDouble(int64_t value)
+{
+    return (double)value;
+}
+#endif
+
+#if !defined(__arm__)
+float FpConvertULongToSingle(uint64_t value)
+{
+    return (float)value;
+}
+#endif
+
+#if !defined(__arm__)
+double FpConvertULongToDouble(uint64_t value)
+{
+    return (double)value;
+}
+#endif
+
+double FpConvertSingleToDouble(float value)
+{
+    return (double)value;
+}
+
+float FpConvertDoubleToSingle(double value)
+{
+    return (float)value;
+}
+
+float FpConvertSingleIdentity(float value)
+{
+    return value;
+}
+
+double FpConvertDoubleIdentity(double value)
+{
+    return value;
+}
+
+float FpConvertUIntSingleThenAdd(uint32_t value)
+{
+    return (float)value + 0.5f;
+}
+
+float FpConvertDoubleSingleThenMultiply(double value)
+{
+    return (float)value * 0.5f;
+}
+
+float FpSyntheticIntSignedToSingle(int32_t value)
+{
+    return (float)((int32_t)value);
+}
+
+float FpSyntheticIntUnsignedToSingle(int32_t value)
+{
+    return (float)((uint32_t)value);
+}
+
+double FpSyntheticIntSignedToDouble(int32_t value)
+{
+    return (double)((int32_t)value);
+}
+
+double FpSyntheticIntUnsignedToDouble(int32_t value)
+{
+    return (double)((uint32_t)value);
+}
+
+float FpSyntheticUIntSignedToSingle(uint32_t value)
+{
+    return (float)((int32_t)value);
+}
+
+float FpSyntheticUIntUnsignedToSingle(uint32_t value)
+{
+    return (float)((uint32_t)value);
+}
+
+double FpSyntheticUIntSignedToDouble(uint32_t value)
+{
+    return (double)((int32_t)value);
+}
+
+double FpSyntheticUIntUnsignedToDouble(uint32_t value)
+{
+    return (double)((uint32_t)value);
+}
+
+#if !defined(__arm__)
+float FpSyntheticLongSignedToSingle(int64_t value)
+{
+    return (float)((int64_t)value);
+}
+#endif
+
+#if !defined(__arm__)
+float FpSyntheticLongUnsignedToSingle(int64_t value)
+{
+    return (float)((uint64_t)value);
+}
+#endif
+
+#if !defined(__arm__)
+double FpSyntheticLongSignedToDouble(int64_t value)
+{
+    return (double)((int64_t)value);
+}
+#endif
+
+#if !defined(__arm__)
+double FpSyntheticLongUnsignedToDouble(int64_t value)
+{
+    return (double)((uint64_t)value);
+}
+#endif
+
+#if !defined(__arm__)
+float FpSyntheticULongSignedToSingle(uint64_t value)
+{
+    return (float)((int64_t)value);
+}
+#endif
+
+#if !defined(__arm__)
+float FpSyntheticULongUnsignedToSingle(uint64_t value)
+{
+    return (float)((uint64_t)value);
+}
+#endif
+
+#if !defined(__arm__)
+double FpSyntheticULongSignedToDouble(uint64_t value)
+{
+    return (double)((int64_t)value);
+}
+#endif
+
+#if !defined(__arm__)
+double FpSyntheticULongUnsignedToDouble(uint64_t value)
+{
+    return (double)((uint64_t)value);
+}
+#endif
+
+float FpSyntheticSingleSignedToSingle(float value)
+{
+    return (float)(value);
+}
+
+double FpSyntheticSingleSignedToDouble(float value)
+{
+    return (double)(value);
+}
+
+float FpSyntheticDoubleSignedToSingle(double value)
+{
+    return (float)(value);
+}
+
+double FpSyntheticDoubleSignedToDouble(double value)
+{
+    return (double)(value);
+}

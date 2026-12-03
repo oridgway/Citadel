@@ -641,13 +641,13 @@ public sealed class CilTranslatorTests
     }
 
     [Fact]
-    public void RejectsUnsupportedFloatingPrecisionConversions()
+    public void RejectsUnsupportedCheckedFloatingToIntegerConversions()
     {
         using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
         MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Literal", false, 0);
         method.ReturnType = assembly.MainModule.TypeSystem.Single;
         method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_R4, 1.0f));
-        method.Body.Instructions.Add(Instruction.Create(OpCodes.Conv_R8));
+        method.Body.Instructions.Add(Instruction.Create(OpCodes.Conv_Ovf_I4));
         CilTranslatorTests.Append(method, OpCodes.Ret);
         CilTranslatorTests.AssertFailure(method, "CIL004", method.Body.Instructions[1]);
     }

@@ -22,6 +22,72 @@ public sealed class CortexM7CodegenTests
     }
 
     [Theory]
+    [InlineData("FpConvertIntToSingle", NativeOptimization.Debug)]
+    [InlineData("FpConvertIntToSingle", NativeOptimization.Release)]
+    [InlineData("FpConvertIntToSingle", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpConvertIntToDouble", NativeOptimization.Debug)]
+    [InlineData("FpConvertIntToDouble", NativeOptimization.Release)]
+    [InlineData("FpConvertIntToDouble", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpConvertUIntToSingle", NativeOptimization.Debug)]
+    [InlineData("FpConvertUIntToSingle", NativeOptimization.Release)]
+    [InlineData("FpConvertUIntToSingle", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpConvertUIntToDouble", NativeOptimization.Debug)]
+    [InlineData("FpConvertUIntToDouble", NativeOptimization.Release)]
+    [InlineData("FpConvertUIntToDouble", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpConvertSingleToDouble", NativeOptimization.Debug)]
+    [InlineData("FpConvertSingleToDouble", NativeOptimization.Release)]
+    [InlineData("FpConvertSingleToDouble", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpConvertDoubleToSingle", NativeOptimization.Debug)]
+    [InlineData("FpConvertDoubleToSingle", NativeOptimization.Release)]
+    [InlineData("FpConvertDoubleToSingle", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpConvertSingleIdentity", NativeOptimization.Debug)]
+    [InlineData("FpConvertSingleIdentity", NativeOptimization.Release)]
+    [InlineData("FpConvertSingleIdentity", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpConvertDoubleIdentity", NativeOptimization.Debug)]
+    [InlineData("FpConvertDoubleIdentity", NativeOptimization.Release)]
+    [InlineData("FpConvertDoubleIdentity", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpConvertUIntSingleThenAdd", NativeOptimization.Debug)]
+    [InlineData("FpConvertUIntSingleThenAdd", NativeOptimization.Release)]
+    [InlineData("FpConvertUIntSingleThenAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpConvertDoubleSingleThenMultiply", NativeOptimization.Debug)]
+    [InlineData("FpConvertDoubleSingleThenMultiply", NativeOptimization.Release)]
+    [InlineData("FpConvertDoubleSingleThenMultiply", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticIntSignedToSingle", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticIntSignedToSingle", NativeOptimization.Release)]
+    [InlineData("FpSyntheticIntSignedToSingle", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticIntUnsignedToSingle", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticIntUnsignedToSingle", NativeOptimization.Release)]
+    [InlineData("FpSyntheticIntUnsignedToSingle", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticIntSignedToDouble", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticIntSignedToDouble", NativeOptimization.Release)]
+    [InlineData("FpSyntheticIntSignedToDouble", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticIntUnsignedToDouble", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticIntUnsignedToDouble", NativeOptimization.Release)]
+    [InlineData("FpSyntheticIntUnsignedToDouble", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticUIntSignedToSingle", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticUIntSignedToSingle", NativeOptimization.Release)]
+    [InlineData("FpSyntheticUIntSignedToSingle", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticUIntUnsignedToSingle", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticUIntUnsignedToSingle", NativeOptimization.Release)]
+    [InlineData("FpSyntheticUIntUnsignedToSingle", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticUIntSignedToDouble", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticUIntSignedToDouble", NativeOptimization.Release)]
+    [InlineData("FpSyntheticUIntSignedToDouble", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticUIntUnsignedToDouble", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticUIntUnsignedToDouble", NativeOptimization.Release)]
+    [InlineData("FpSyntheticUIntUnsignedToDouble", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticSingleSignedToSingle", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticSingleSignedToSingle", NativeOptimization.Release)]
+    [InlineData("FpSyntheticSingleSignedToSingle", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticSingleSignedToDouble", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticSingleSignedToDouble", NativeOptimization.Release)]
+    [InlineData("FpSyntheticSingleSignedToDouble", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticDoubleSignedToSingle", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticDoubleSignedToSingle", NativeOptimization.Release)]
+    [InlineData("FpSyntheticDoubleSignedToSingle", NativeOptimization.ReleaseSmall)]
+    [InlineData("FpSyntheticDoubleSignedToDouble", NativeOptimization.Debug)]
+    [InlineData("FpSyntheticDoubleSignedToDouble", NativeOptimization.Release)]
+    [InlineData("FpSyntheticDoubleSignedToDouble", NativeOptimization.ReleaseSmall)]
     [InlineData("IntegerConvertIntToUInt", NativeOptimization.Debug)]
     [InlineData("IntegerConvertIntToUInt", NativeOptimization.Release)]
     [InlineData("IntegerConvertIntToUInt", NativeOptimization.ReleaseSmall)]
@@ -663,8 +729,15 @@ public sealed class CortexM7CodegenTests
             bool unmasked = method.StartsWith("Unmasked", StringComparison.Ordinal);
             string referenceMethod = unmasked ? method.Substring("Unmasked".Length) : method;
             bool integerSynthetic = method.StartsWith("IntegerSynthetic", StringComparison.Ordinal);
-            using CompilationTestAssembly? synthetic = unmasked || integerSynthetic ? new CompilationTestAssembly() : null;
-            if (integerSynthetic)
+            bool floatingSynthetic = method.StartsWith("FpSynthetic", StringComparison.Ordinal);
+            using CompilationTestAssembly? synthetic = unmasked || integerSynthetic || floatingSynthetic ? new CompilationTestAssembly() : null;
+            if (floatingSynthetic)
+            {
+                FloatingConversionCases.AddSyntheticMethods(synthetic!.Assembly.MainModule);
+                fixture = synthetic.Save();
+                selector = "Example.FloatingConversions::" + method;
+            }
+            else if (integerSynthetic)
             {
                 IntegerConversionCases.AddSyntheticMethods(synthetic!.Assembly.MainModule);
                 fixture = synthetic.Save();
@@ -791,21 +864,64 @@ public sealed class CortexM7CodegenTests
         {
             string mnemonic = instruction.Split(' ')[0];
             Assert.False(Regex.IsMatch(mnemonic, @"^(?:blx?(?:\.|$)|vfma|vfms|vfnma|vfnms)"), "Prohibited call or fused FP arithmetic: " + instruction);
-            if (!method.StartsWith("Double", StringComparison.Ordinal))
+            bool floatingConversion = method.StartsWith("FpConvert", StringComparison.Ordinal) || method.StartsWith("FpSynthetic", StringComparison.Ordinal);
+            bool extend = method.Contains("SingleToDouble", StringComparison.Ordinal) || method.Contains("SingleSignedToDouble", StringComparison.Ordinal);
+            bool truncate = method.Contains("DoubleToSingle", StringComparison.Ordinal) || method.Contains("DoubleSignedToSingle", StringComparison.Ordinal)
+                || method == "FpConvertDoubleSingleThenMultiply";
+            if (floatingConversion && (extend || truncate))
             {
-                Assert.DoesNotContain(".f64", instruction);
+                if (mnemonic.StartsWith("vcvt", StringComparison.Ordinal))
+                {
+                    Assert.Equal(extend ? "vcvt.f64.f32" : "vcvt.f32.f64", mnemonic);
+                }
+                else if (Regex.IsMatch(mnemonic, @"^v(?:add|sub|mul|div|neg|mla|mls)\."))
+                {
+                    Assert.DoesNotContain(extend ? ".f32" : ".f64", instruction);
+                }
             }
             else
             {
-                Assert.DoesNotContain(".f32", instruction);
+                bool doublePrecision = floatingConversion
+                    ? method.EndsWith("ToDouble", StringComparison.Ordinal) || method.EndsWith("DoubleIdentity", StringComparison.Ordinal)
+                    : method.StartsWith("Double", StringComparison.Ordinal);
+                Assert.DoesNotContain(doublePrecision ? ".f32" : ".f64", instruction);
+                Assert.DoesNotContain(".f32.f64", instruction);
+                Assert.DoesNotContain(".f64.f32", instruction);
             }
-            Assert.DoesNotContain(".f32.f64", instruction);
-            Assert.DoesNotContain(".f64.f32", instruction);
         }
 
         Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:bx\s+lr$|pop(?:\.w)?\s+.*\bpc\b|ldr(?:\.w)?\s+pc,\s*\[sp\])"));
         switch (method)
         {
+            case "FpConvertIntToSingle":
+            case "FpConvertIntToDouble":
+            case "FpConvertUIntToSingle":
+            case "FpConvertUIntToDouble":
+            case "FpConvertSingleToDouble":
+            case "FpConvertDoubleToSingle":
+            case "FpConvertSingleIdentity":
+            case "FpConvertDoubleIdentity":
+            case "FpConvertUIntSingleThenAdd":
+            case "FpConvertDoubleSingleThenMultiply":
+            case "FpSyntheticIntSignedToSingle":
+            case "FpSyntheticIntUnsignedToSingle":
+            case "FpSyntheticIntSignedToDouble":
+            case "FpSyntheticIntUnsignedToDouble":
+            case "FpSyntheticUIntSignedToSingle":
+            case "FpSyntheticUIntUnsignedToSingle":
+            case "FpSyntheticUIntSignedToDouble":
+            case "FpSyntheticUIntUnsignedToDouble":
+            case "FpSyntheticSingleSignedToSingle":
+            case "FpSyntheticSingleSignedToDouble":
+            case "FpSyntheticDoubleSignedToSingle":
+            case "FpSyntheticDoubleSignedToDouble":
+                if (!method.EndsWith("Identity", StringComparison.Ordinal)
+                    && method != "FpSyntheticSingleSignedToSingle" && method != "FpSyntheticDoubleSignedToDouble")
+                {
+                    Assert.Contains(report.Instructions, instruction => instruction.StartsWith("vcvt.", StringComparison.Ordinal));
+                }
+
+                break;
             case "IntegerConvertIntToUInt":
             case "IntegerConvertIntToLong":
             case "IntegerConvertIntToULong":

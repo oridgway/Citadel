@@ -85,8 +85,9 @@ public sealed class CilTranslator
         Stack<CilStackValue> stack = new Stack<CilStackValue>();
         bool terminated = false;
         emitter.BeginFunction(symbolName, returnSignature, parameterTypes);
-        foreach (Instruction instruction in body.Instructions)
+        for (int instructionIndex = 0; instructionIndex < body.Instructions.Count; instructionIndex++)
         {
+            Instruction instruction = body.Instructions[instructionIndex];
             if (terminated)
             {
                 return CilTranslator.Fail(method, diagnostics, "CIL009", "Instructions after ret are not supported.", instruction);
@@ -155,6 +156,19 @@ public sealed class CilTranslator
                     break;
                 case Code.Not:
                     success = this.TranslateBitwiseNot(method, instruction, stack, emitter, diagnostics);
+                    break;
+                case Code.Conv_R4:
+                case Code.Conv_R8:
+                    success = this.TranslateFloatingConversion(method, instruction, instruction.OpCode.Code, false, stack, emitter, diagnostics);
+                    break;
+                case Code.Conv_R_Un:
+                    Instruction? next = instructionIndex + 1 < body.Instructions.Count ? body.Instructions[instructionIndex + 1] : null;
+                    success = this.TranslateUnsignedFloatingConversion(method, instruction, next, stack, emitter, diagnostics);
+                    if (success)
+                    {
+                        instructionIndex++;
+                    }
+
                     break;
                 case Code.Conv_I1:
                 case Code.Conv_U1:
@@ -356,6 +370,81 @@ public sealed class CilTranslator
         }
 
         stack.Push(new CilStackValue(CilTypeMapper.GetStackType(declaredParameters[index]), value));
+        return true;
+    }
+
+    private bool TranslateUnsignedFloatingConversion(MethodDefinition method, Instruction instruction, Instruction? next, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
+        {
+            return false;
+        }
+
+        // A-26 is local to today's straight-line subset. Revisit recognition
+        // before adding branches that could independently enter either opcode.
+        if (next == null || (next.OpCode.Code != Code.Conv_R4 && next.OpCode.Code != Code.Conv_R8))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL016", "conv.r.un requires an immediately following conv.r4 or conv.r8 to specify precision (A-26).", instruction);
+        }
+
+        if (!CilTranslator.ValidateNoOperand(method, next, diagnostics))
+        {
+            return false;
+        }
+
+        return this.TranslateFloatingConversion(method, instruction, next.OpCode.Code, true, stack, emitter, diagnostics);
+    }
+
+    private bool TranslateFloatingConversion(MethodDefinition method, Instruction instruction, Code destinationCode, bool unsigned, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
+        {
+            return false;
+        }
+
+        if (stack.Count == 0)
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", "Floating-point conversion requires one evaluation value.", instruction);
+        }
+
+        CilStackValue input = stack.Peek();
+        bool integer = (input.Type == CilStackType.Int32 && input.Value.Type == LlvmType.I32)
+            || (input.Type == CilStackType.Int64 && input.Value.Type == LlvmType.I64);
+        bool floating = input.Type == CilStackType.Float && (input.Value.Type == LlvmType.Float || input.Value.Type == LlvmType.Double);
+        if (!integer && (!floating || unsigned))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", unsigned
+                ? "conv.r.un requires an Int32 or Int64 evaluation value."
+                : "Floating-point conversion requires a supported integer or floating-point value.", instruction);
+        }
+
+        LlvmType destination = destinationCode == Code.Conv_R4 ? LlvmType.Float : LlvmType.Double;
+        bool identity = floating && input.Value.Type == destination;
+        bool x64 = emitter.Target.TargetTriple == "x86_64-unknown-linux-gnu";
+        bool cortexM7 = emitter.Target.TargetTriple == "thumbv7em-none-eabihf" && emitter.Target.CpuName == "cortex-m7";
+        if (!identity && (!x64 && !cortexM7))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL015", "Floating-point conversion is not verified for this target.", instruction);
+        }
+
+        if (integer && input.Type == CilStackType.Int64 && !x64)
+        {
+            string helper = unsigned ? "__aeabi_ul2" : "__aeabi_l2";
+            helper += destination == LlvmType.Float ? "f" : "d";
+            return CilTranslator.Fail(method, diagnostics, "CIL015", $"Int64-to-{LlvmEmitter.FormatType(destination)} conversion requires unsupported runtime helper '{helper}' on Cortex-M7.", instruction);
+        }
+
+        LlvmValue result = stack.Pop().Value;
+        if (integer)
+        {
+            result = unsigned ? emitter.UnsignedIntegerToFloat(result, destination) : emitter.SignedIntegerToFloat(result, destination);
+        }
+        else if (!identity)
+        {
+            result = destination == LlvmType.Double ? emitter.FloatExtend(result) : emitter.FloatTruncate(result);
+        }
+
+        stack.Push(new CilStackValue(CilStackType.Float, result));
         return true;
     }
 

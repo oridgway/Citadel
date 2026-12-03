@@ -980,4 +980,74 @@ public static class Arithmetic
         return unchecked((long)(int)(ulong)(uint)value);
     }
 
+    public static float FpConvertIntToSingle(int value)
+    {
+        return (float)value;
+    }
+
+    public static double FpConvertIntToDouble(int value)
+    {
+        return (double)value;
+    }
+
+    public static float FpConvertUIntToSingle(uint value)
+    {
+        return (float)value;
+    }
+
+    public static double FpConvertUIntToDouble(uint value)
+    {
+        return (double)value;
+    }
+
+    public static float FpConvertLongToSingle(long value)
+    {
+        return (float)value;
+    }
+
+    public static double FpConvertLongToDouble(long value)
+    {
+        return (double)value;
+    }
+
+    public static float FpConvertULongToSingle(ulong value)
+    {
+        return (float)value;
+    }
+
+    public static double FpConvertULongToDouble(ulong value)
+    {
+        return (double)value;
+    }
+
+    public static double FpConvertSingleToDouble(float value)
+    {
+        return (double)value;
+    }
+
+    public static float FpConvertDoubleToSingle(double value)
+    {
+        return (float)value;
+    }
+
+    public static float FpConvertSingleIdentity(float value)
+    {
+        return (float)value;
+    }
+
+    public static double FpConvertDoubleIdentity(double value)
+    {
+        return (double)value;
+    }
+
+    public static float FpConvertUIntSingleThenAdd(uint value)
+    {
+        return (float)value + 0.5f;
+    }
+
+    public static float FpConvertDoubleSingleThenMultiply(double value)
+    {
+        return (float)value * 0.5f;
+    }
+
 }

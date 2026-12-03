@@ -119,9 +119,9 @@ public sealed class DoubleTests
     }
 
     [Theory]
-    [InlineData(Code.Conv_R4)]
-    [InlineData(Code.Conv_R8)]
-    [InlineData(Code.Conv_R_Un)]
+    [InlineData(Code.Conv_I)]
+    [InlineData(Code.Conv_Ovf_U8_Un)]
+    [InlineData(Code.Conv_Ovf_I8)]
     [InlineData(Code.Rem)]
     [InlineData(Code.Rem_Un)]
     public void UnsupportedConversionsAndRemainderRemainRejected(Code code)

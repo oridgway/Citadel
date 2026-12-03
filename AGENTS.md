@@ -293,6 +293,19 @@ Full C# language support is a desirable long-term ambition, not a prerequisite f
 
 A-25 is recorded for implementation in Milestone 3.5.3c; it is not implemented by Milestone 3.5.3a.
 
+### A-26 — Floating-point conversion precision
+
+- Preserve explicitly requested Single and Double destination precision.
+- Select signed or unsigned integer conversion semantics according to the CIL instructions, not declared integer signedness.
+- Avoid unnecessary intermediate floating-point precision and double rounding.
+- Initially support unsigned integer-to-floating-point conversions through explicit conv.r.un and conv.r4/conv.r8 instruction sequences.
+- Translate supported sequences directly to the requested LLVM floating-point representation.
+- Reject ambiguous or unsupported unsigned conversion sequences with contextual diagnostics.
+- Do not introduce speculative floating-point evaluation representations or custom optimization passes.
+- Verify conversion accuracy, native code generation and runtime dependencies.
+- Defer individual conversion combinations that require unsupported runtime infrastructure.
+- Preserve A-11 and A-21 floating-point evaluation policies.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Citadel.Compiler;
 using Citadel.Tests.Native;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
 using Xunit.Abstractions;
 
 namespace Citadel.Tests.CortexM7;
@@ -20,6 +22,84 @@ public sealed class CortexM7CodegenTests
     }
 
     [Theory]
+    [InlineData("UnmaskedShiftIntLeft", NativeOptimization.Debug)]
+    [InlineData("UnmaskedShiftIntLeft", NativeOptimization.Release)]
+    [InlineData("UnmaskedShiftIntLeft", NativeOptimization.ReleaseSmall)]
+    [InlineData("UnmaskedShiftIntArithmeticRight", NativeOptimization.Debug)]
+    [InlineData("UnmaskedShiftIntArithmeticRight", NativeOptimization.Release)]
+    [InlineData("UnmaskedShiftIntArithmeticRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("UnmaskedShiftIntLogicalRight", NativeOptimization.Debug)]
+    [InlineData("UnmaskedShiftIntLogicalRight", NativeOptimization.Release)]
+    [InlineData("UnmaskedShiftIntLogicalRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("UnmaskedShiftLongLeft", NativeOptimization.Debug)]
+    [InlineData("UnmaskedShiftLongLeft", NativeOptimization.Release)]
+    [InlineData("UnmaskedShiftLongLeft", NativeOptimization.ReleaseSmall)]
+    [InlineData("UnmaskedShiftLongArithmeticRight", NativeOptimization.Debug)]
+    [InlineData("UnmaskedShiftLongArithmeticRight", NativeOptimization.Release)]
+    [InlineData("UnmaskedShiftLongArithmeticRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("UnmaskedShiftLongLogicalRight", NativeOptimization.Debug)]
+    [InlineData("UnmaskedShiftLongLogicalRight", NativeOptimization.Release)]
+    [InlineData("UnmaskedShiftLongLogicalRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftIntLeft", NativeOptimization.Debug)]
+    [InlineData("ShiftIntLeft", NativeOptimization.Release)]
+    [InlineData("ShiftIntLeft", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftIntArithmeticRight", NativeOptimization.Debug)]
+    [InlineData("ShiftIntArithmeticRight", NativeOptimization.Release)]
+    [InlineData("ShiftIntArithmeticRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftIntLogicalRight", NativeOptimization.Debug)]
+    [InlineData("ShiftIntLogicalRight", NativeOptimization.Release)]
+    [InlineData("ShiftIntLogicalRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftUIntLeft", NativeOptimization.Debug)]
+    [InlineData("ShiftUIntLeft", NativeOptimization.Release)]
+    [InlineData("ShiftUIntLeft", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftUIntRight", NativeOptimization.Debug)]
+    [InlineData("ShiftUIntRight", NativeOptimization.Release)]
+    [InlineData("ShiftUIntRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftLongLeft", NativeOptimization.Debug)]
+    [InlineData("ShiftLongLeft", NativeOptimization.Release)]
+    [InlineData("ShiftLongLeft", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftLongArithmeticRight", NativeOptimization.Debug)]
+    [InlineData("ShiftLongArithmeticRight", NativeOptimization.Release)]
+    [InlineData("ShiftLongArithmeticRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftLongLogicalRight", NativeOptimization.Debug)]
+    [InlineData("ShiftLongLogicalRight", NativeOptimization.Release)]
+    [InlineData("ShiftLongLogicalRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftULongLeft", NativeOptimization.Debug)]
+    [InlineData("ShiftULongLeft", NativeOptimization.Release)]
+    [InlineData("ShiftULongLeft", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftULongRight", NativeOptimization.Debug)]
+    [InlineData("ShiftULongRight", NativeOptimization.Release)]
+    [InlineData("ShiftULongRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftIntConstant", NativeOptimization.Debug)]
+    [InlineData("ShiftIntConstant", NativeOptimization.Release)]
+    [InlineData("ShiftIntConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftUIntConstant", NativeOptimization.Debug)]
+    [InlineData("ShiftUIntConstant", NativeOptimization.Release)]
+    [InlineData("ShiftUIntConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftLongConstant", NativeOptimization.Debug)]
+    [InlineData("ShiftLongConstant", NativeOptimization.Release)]
+    [InlineData("ShiftLongConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftULongConstant", NativeOptimization.Debug)]
+    [InlineData("ShiftULongConstant", NativeOptimization.Release)]
+    [InlineData("ShiftULongConstant", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftExtractField", NativeOptimization.Debug)]
+    [InlineData("ShiftExtractField", NativeOptimization.Release)]
+    [InlineData("ShiftExtractField", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftConstructField", NativeOptimization.Debug)]
+    [InlineData("ShiftConstructField", NativeOptimization.Release)]
+    [InlineData("ShiftConstructField", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftChain", NativeOptimization.Debug)]
+    [InlineData("ShiftChain", NativeOptimization.Release)]
+    [InlineData("ShiftChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftByteLeft", NativeOptimization.Debug)]
+    [InlineData("ShiftByteLeft", NativeOptimization.Release)]
+    [InlineData("ShiftByteLeft", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftShortRight", NativeOptimization.Debug)]
+    [InlineData("ShiftShortRight", NativeOptimization.Release)]
+    [InlineData("ShiftShortRight", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShiftUShortLeft", NativeOptimization.Debug)]
+    [InlineData("ShiftUShortLeft", NativeOptimization.Release)]
+    [InlineData("ShiftUShortLeft", NativeOptimization.ReleaseSmall)]
     [InlineData("BitwiseIntAnd", NativeOptimization.Debug)]
     [InlineData("BitwiseIntAnd", NativeOptimization.Release)]
     [InlineData("BitwiseIntAnd", NativeOptimization.ReleaseSmall)]
@@ -465,7 +545,37 @@ public sealed class CortexM7CodegenTests
         try
         {
             string fixture = Path.Combine(AppContext.BaseDirectory, "NativeFixture", "Citadel.TestAssembly.dll");
-            (string symbol, string bitcode, string backend) = LlvmCompilation.Compile(fixture, "Citadel.TestAssembly.Arithmetic::" + method, new TargetConfiguration(CortexM7CodegenTests.TRIPLE, CortexM7CodegenTests.CPU), optimization, toolchain, directory);
+            string selector = "Citadel.TestAssembly.Arithmetic::" + method;
+            bool unmasked = method.StartsWith("Unmasked", StringComparison.Ordinal);
+            string referenceMethod = unmasked ? method.Substring("Unmasked".Length) : method;
+            using CompilationTestAssembly? synthetic = unmasked ? new CompilationTestAssembly() : null;
+            if (synthetic != null)
+            {
+                ModuleDefinition module = synthetic.Assembly.MainModule;
+                TypeReference type = referenceMethod.StartsWith("ShiftLong", StringComparison.Ordinal) ? module.TypeSystem.Int64 : module.TypeSystem.Int32;
+                MethodDefinition input = CompilationTestAssembly.CreateMethod(module, "Example", "Unmasked", referenceMethod, type, type, module.TypeSystem.Int32);
+                OpCode shift = referenceMethod.EndsWith("Left", StringComparison.Ordinal) ? OpCodes.Shl
+                    : referenceMethod.EndsWith("ArithmeticRight", StringComparison.Ordinal) ? OpCodes.Shr : OpCodes.Shr_Un;
+                input.Body.Instructions.Add(Instruction.Create(OpCodes.Ldarg_0));
+                input.Body.Instructions.Add(Instruction.Create(OpCodes.Ldarg_1));
+                input.Body.Instructions.Add(Instruction.Create(shift));
+                input.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+                fixture = synthetic.Save();
+                selector = "Example.Unmasked::" + referenceMethod;
+            }
+
+            (string symbol, string bitcode, string backend) = LlvmCompilation.Compile(fixture, selector, new TargetConfiguration(CortexM7CodegenTests.TRIPLE, CortexM7CodegenTests.CPU), optimization, toolchain, directory);
+            if (referenceMethod.StartsWith("Shift", StringComparison.Ordinal))
+            {
+                string ir = File.ReadAllText(Path.Combine(directory, "method.ll"));
+                bool wideShift = referenceMethod.StartsWith("ShiftLong", StringComparison.Ordinal) || referenceMethod.StartsWith("ShiftULong", StringComparison.Ordinal);
+                Assert.Contains("and i32", ir);
+                Assert.Contains(wideShift ? ", 63" : ", 31", ir);
+                if (wideShift)
+                {
+                    Assert.Contains("zext i32", ir);
+                }
+            }
             toolchain.Run("llc", directory, bitcode, "-mtriple=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mattr=" + CortexM7CodegenTests.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
             string reference = Path.Combine(AppContext.BaseDirectory, "CortexM7", "ArithmeticReference.c");
             string clangOptimization;
@@ -486,12 +596,12 @@ public sealed class CortexM7CodegenTests
 
             toolchain.Run("clang", directory, "--target=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-mabi=aapcs", clangOptimization, "-fwrapv", "-ffreestanding", "-ffp-contract=off", "-c", reference, "-o", "reference.o");
             ArmObjectReport citadel = CortexM7CodegenTests.Inspect(toolchain, directory, "method.o", symbol);
-            ArmObjectReport clang = CortexM7CodegenTests.Inspect(toolchain, directory, "reference.o", method);
+            ArmObjectReport clang = CortexM7CodegenTests.Inspect(toolchain, directory, "reference.o", referenceMethod);
             this.Report(method, optimization, citadel, clang, elapsed.Elapsed);
             CortexM7CodegenTests.VerifyArchitecture(citadel);
             CortexM7CodegenTests.VerifyArchitecture(clang);
-            CortexM7CodegenTests.VerifyInstructions(method, citadel, optimization);
-            CortexM7CodegenTests.VerifyInstructions(method, clang, optimization);
+            CortexM7CodegenTests.VerifyInstructions(referenceMethod, citadel, optimization);
+            CortexM7CodegenTests.VerifyInstructions(referenceMethod, clang, optimization);
             CortexM7CodegenTests.VerifyDependencies(citadel, optimization, true);
             CortexM7CodegenTests.VerifyDependencies(clang, optimization, false);
         }
@@ -575,6 +685,40 @@ public sealed class CortexM7CodegenTests
         Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:bx\s+lr$|pop(?:\.w)?\s+.*\bpc\b|ldr(?:\.w)?\s+pc,\s*\[sp\])"));
         switch (method)
         {
+            case "ShiftIntLeft":
+            case "ShiftIntArithmeticRight":
+            case "ShiftIntLogicalRight":
+            case "ShiftUIntLeft":
+            case "ShiftUIntRight":
+            case "ShiftLongLeft":
+            case "ShiftLongArithmeticRight":
+            case "ShiftLongLogicalRight":
+            case "ShiftULongLeft":
+            case "ShiftULongRight":
+            case "ShiftIntConstant":
+            case "ShiftUIntConstant":
+            case "ShiftLongConstant":
+            case "ShiftULongConstant":
+            case "ShiftExtractField":
+            case "ShiftConstructField":
+            case "ShiftChain":
+            case "ShiftByteLeft":
+            case "ShiftShortRight":
+            case "ShiftUShortLeft":
+                // LLVM may use shifted operands, bitfields, conditional
+                // multiword sequences or word moves for constant distances.
+                if (method != "ShiftULongConstant")
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"\b(?:lsls?|lsrs?|asrs?|ubfx|sbfx|bfi|bfc)(?:\.w)?\b"));
+                }
+
+                if (method.StartsWith("ShiftLong", StringComparison.Ordinal) || method.StartsWith("ShiftULong", StringComparison.Ordinal))
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r0(?:,|$)"));
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^\S+\s+r1(?:,|$)"));
+                }
+
+                break;
             case "BitwiseIntAnd":
             case "BitwiseIntOr":
             case "BitwiseIntXor":

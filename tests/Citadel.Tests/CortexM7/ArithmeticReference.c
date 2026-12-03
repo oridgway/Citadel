@@ -724,3 +724,107 @@ _Bool BitwiseBooleanXor(_Bool a, _Bool b)
 {
     return a ^ b;
 }
+
+// C11 signed right shift and unsigned-to-signed casts use the verified
+// Clang two's-complement target conventions. Left shifts use unsigned values;
+// every distance is masked to avoid C shift undefined behaviour.
+
+int32_t ShiftIntLeft(int32_t value, int32_t count)
+{
+    return (int32_t)((uint32_t)value << ((uint32_t)count & 31u));
+}
+
+int32_t ShiftIntArithmeticRight(int32_t value, int32_t count)
+{
+    return value >> ((uint32_t)count & 31u);
+}
+
+int32_t ShiftIntLogicalRight(int32_t value, int32_t count)
+{
+    return (int32_t)((uint32_t)value >> ((uint32_t)count & 31u));
+}
+
+uint32_t ShiftUIntLeft(uint32_t value, int32_t count)
+{
+    return value << ((uint32_t)count & 31u);
+}
+
+uint32_t ShiftUIntRight(uint32_t value, int32_t count)
+{
+    return value >> ((uint32_t)count & 31u);
+}
+
+int64_t ShiftLongLeft(int64_t value, int32_t count)
+{
+    return (int64_t)((uint64_t)value << ((uint32_t)count & 63u));
+}
+
+int64_t ShiftLongArithmeticRight(int64_t value, int32_t count)
+{
+    return value >> ((uint32_t)count & 63u);
+}
+
+int64_t ShiftLongLogicalRight(int64_t value, int32_t count)
+{
+    return (int64_t)((uint64_t)value >> ((uint32_t)count & 63u));
+}
+
+uint64_t ShiftULongLeft(uint64_t value, int32_t count)
+{
+    return value << ((uint32_t)count & 63u);
+}
+
+uint64_t ShiftULongRight(uint64_t value, int32_t count)
+{
+    return value >> ((uint32_t)count & 63u);
+}
+
+int32_t ShiftIntConstant(int32_t value)
+{
+    return (int32_t)((uint32_t)value << (5u & 31u));
+}
+
+uint32_t ShiftUIntConstant(uint32_t value)
+{
+    return (value >> (12u & 31u)) & 0xFFu;
+}
+
+int64_t ShiftLongConstant(int64_t value)
+{
+    return (int64_t)((uint64_t)value << (33u & 63u));
+}
+
+uint64_t ShiftULongConstant(uint64_t value)
+{
+    return value >> (32u & 63u);
+}
+
+uint32_t ShiftExtractField(uint32_t value, int32_t count)
+{
+    return (value >> ((uint32_t)count & 31u)) & 0xFFu;
+}
+
+uint32_t ShiftConstructField(uint32_t value, int32_t count)
+{
+    return (value & 0xFFu) << ((uint32_t)count & 31u);
+}
+
+uint32_t ShiftChain(uint32_t value, int32_t count)
+{
+    return ((value << ((uint32_t)count & 31u)) & 0x00FF00FFu) | (value >> (7u & 31u));
+}
+
+uint8_t ShiftByteLeft(uint8_t value, int32_t count)
+{
+    return (uint8_t)((uint32_t)value << ((uint32_t)count & 31u));
+}
+
+int16_t ShiftShortRight(int16_t value, int32_t count)
+{
+    return (int16_t)((int32_t)value >> ((uint32_t)count & 31u));
+}
+
+uint16_t ShiftUShortLeft(uint16_t value, int32_t count)
+{
+    return (uint16_t)((uint32_t)value << ((uint32_t)count & 31u));
+}

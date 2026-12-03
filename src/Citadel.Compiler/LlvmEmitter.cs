@@ -259,6 +259,42 @@ public sealed class LlvmEmitter
         return this.BitwiseXor(value, new LlvmValue(LlvmEmitter.GetIntegerType(value), "-1"));
     }
 
+    /// <summary>Shifts matching i32/i64 operands. The count must be in [0, bit width).</summary>
+    public LlvmValue ShiftLeft(LlvmValue value, LlvmValue count)
+    {
+        return this.EmitShift("shl", value, count);
+    }
+
+    /// <summary>Sign-filling right shift. The matching-width count must be in [0, bit width).</summary>
+    public LlvmValue ArithmeticShiftRight(LlvmValue value, LlvmValue count)
+    {
+        return this.EmitShift("ashr", value, count);
+    }
+
+    /// <summary>Zero-filling right shift. The matching-width count must be in [0, bit width).</summary>
+    public LlvmValue LogicalShiftRight(LlvmValue value, LlvmValue count)
+    {
+        return this.EmitShift("lshr", value, count);
+    }
+
+    private LlvmValue EmitShift(string opcode, LlvmValue value, LlvmValue count)
+    {
+        this.RequireInstructionState();
+        LlvmType type = LlvmEmitter.GetIntegerType(value);
+        this.ValidateOperand(value, type);
+        this.ValidateOperand(count, type);
+        // SSA range proofs belong to the caller. Reject known invalid literals
+        // rather than emitting a shift that LLVM defines as poison.
+        if (!count.Operand.StartsWith('%')
+            && (!long.TryParse(count.Operand, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long literal)
+                || literal < 0 || literal >= LlvmEmitter.IntegerWidth(type)))
+        {
+            throw new ArgumentException("The literal shift count must be within the LLVM operand width.", nameof(count));
+        }
+
+        return this.EmitBinary(opcode, type, value, count);
+    }
+
     public LlvmValue FloatAdd(LlvmValue left, LlvmValue right)
     {
         return this.EmitBinary("fadd", LlvmEmitter.GetFloatingType(left), left, right);

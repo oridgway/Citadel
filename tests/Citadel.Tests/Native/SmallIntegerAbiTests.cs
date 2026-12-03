@@ -56,7 +56,7 @@ public sealed class SmallIntegerAbiTests
                 count++;
             }
 
-            Assert.Equal(34, count);
+            Assert.Equal(37, count);
         }
         finally
         {

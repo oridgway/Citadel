@@ -143,6 +143,11 @@ public sealed class CilTranslator
                 case Code.Div:
                     success = this.TranslateBinary(method, instruction, stack, emitter, diagnostics);
                     break;
+                case Code.Shl:
+                case Code.Shr:
+                case Code.Shr_Un:
+                    success = this.TranslateShift(method, instruction, stack, emitter, diagnostics);
+                    break;
                 case Code.And:
                 case Code.Or:
                 case Code.Xor:
@@ -367,6 +372,55 @@ public sealed class CilTranslator
         LlvmValue narrow = emitter.Truncate(stack.Pop().Value, width);
         LlvmValue result = code == Code.Conv_I1 || code == Code.Conv_I2 ? emitter.SignExtend(narrow, LlvmType.I32) : emitter.ZeroExtend(narrow, LlvmType.I32);
         stack.Push(new CilStackValue(CilStackType.Int32, result));
+        return true;
+    }
+
+    private bool TranslateShift(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
+        {
+            return false;
+        }
+
+        if (stack.Count < 2)
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires an integer value followed by an Int32 shift count.", instruction);
+        }
+
+        CilStackValue count = stack.Pop();
+        CilStackValue value = stack.Pop();
+        if (count.Type != CilStackType.Int32 || count.Value.Type != LlvmType.I32
+            || !((value.Type == CilStackType.Int32 && value.Value.Type == LlvmType.I32)
+                || (value.Type == CilStackType.Int64 && value.Value.Type == LlvmType.I64)))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires an Int32 or Int64 value and an Int32 count; implicit conversions are not supported.", instruction);
+        }
+
+        // A-24 applies even if input CIL already masks the count. LLVM owns
+        // redundant-mask elimination, and its shifts require matching widths.
+        LlvmValue masked = emitter.BitwiseAnd(count.Value, new LlvmValue(LlvmType.I32, value.Type == CilStackType.Int32 ? "31" : "63"));
+        if (value.Type == CilStackType.Int64)
+        {
+            masked = emitter.ZeroExtend(masked, LlvmType.I64);
+        }
+
+        LlvmValue result;
+        switch (instruction.OpCode.Code)
+        {
+            case Code.Shl:
+                result = emitter.ShiftLeft(value.Value, masked);
+                break;
+            case Code.Shr:
+                result = emitter.ArithmeticShiftRight(value.Value, masked);
+                break;
+            case Code.Shr_Un:
+                result = emitter.LogicalShiftRight(value.Value, masked);
+                break;
+            default:
+                throw new InvalidOperationException("Unexpected shift opcode.");
+        }
+
+        stack.Push(new CilStackValue(value.Type, result));
         return true;
     }
 

@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -120,7 +120,7 @@ The new suites contribute 283,932 comparisons per runner build, bringing all dif
 
 System.UInt32 is recognized as the declared `CilType.UInt32`, shares `CilStackType.Int32` with Int32, and uses `LlvmType.I32` for storage and function signatures. Declared signedness remains available at method boundaries and in symbol identities. The compiler does not attach signedness to stack values or infer opcode semantics from declarations. Valid mixed Int32/UInt32 CIL arithmetic and returns are accepted without conversions.
 
-Existing `ldc.i4` instructions retain their signed Int32 operands and preserve every 32-bit pattern for UInt32 returns. For example, UIntMaximum emits `ret i32 -1`, UIntHighBit emits `ret i32 -2147483648`, and UIntRegisterAddress emits `ret i32 -536810240` for 0xE000ED00. No conversion instructions are needed. Add/subtract/multiply and CIL negation use wrapping signless i32 operations without overflow flags. Division, remainder and checked arithmetic remain rejected under A-17; additional numerical conversions and shift instructions remain unsupported.
+Existing `ldc.i4` instructions retain their signed Int32 operands and preserve every 32-bit pattern for UInt32 returns. For example, UIntMaximum emits `ret i32 -1`, UIntHighBit emits `ret i32 -2147483648`, and UIntRegisterAddress emits `ret i32 -536810240` for 0xE000ED00. No conversion instructions are needed. Add/subtract/multiply and CIL negation use wrapping signless i32 operations without overflow flags. Division, remainder and checked arithmetic remain rejected under A-17; additional numerical conversions remain unsupported.
 
 `UInt32DifferentialTests` uses correctly typed uint unmanaged delegates. UIntAdd, UIntSubtract, UIntMultiply and UIntChain each receive all 256 pairs of 16 boundary patterns plus 10,000 full-width random input sets; UIntHighConstant receives 16 deterministic patterns plus 10,000 random inputs. Seeds are C3420001–C3420005 in that order, reused under Debug, Release and ReleaseSmall native optimization. Seven direct constant returns have independent expected patterns, including zero, one, signed/high-bit boundaries, the maximum value, a register address and a mask. All arithmetic reference expressions are explicitly unchecked.
 
@@ -263,7 +263,68 @@ uxtb16 r0, r0
 bx lr
 ```
 
-Equivalent AND/ORR/EOR/MVN/BIC/ORN, bitfield and byte-mask forms are accepted without prescribing an instruction sequence. An upper-word-only 64-bit mask may simply zero r0 while retaining r1. Sizes, instruction counts and Clang comparisons remain informational. No new runtime dependencies are required; the existing unoptimized Citadel EHABI metadata exception remains unchanged. Physical Cortex-M7 execution is still separate verification work. Shifts, additional conversions, comparisons, branches, locals, checked arithmetic, integer division/remainder, floating-point remainder, native-sized integers and exception infrastructure remain deferred.
+Equivalent AND/ORR/EOR/MVN/BIC/ORN, bitfield and byte-mask forms are accepted without prescribing an instruction sequence. An upper-word-only 64-bit mask may simply zero r0 while retaining r1. Sizes, instruction counts and Clang comparisons remain informational. No new runtime dependencies are required; the existing unoptimized Citadel EHABI metadata exception remains unchanged. Physical Cortex-M7 execution is still separate verification work. Additional conversions, comparisons, branches, locals, checked arithmetic, integer division/remainder, floating-point remainder, native-sized integers and exception infrastructure remain deferred.
+
+## Shift operations (Milestone 3.5.2)
+
+A-24 is recorded in AGENTS.md. CIL `shl`, `shr` and `shr.un` accept an Int32/I32 or Int64/I64 shifted value and an Int32/I32 evaluation count. The translator pops the count before the value, preserves the value's category and requires the corresponding LLVM representations. It always masks the count with 31 for Int32 values or 63 for Int64 values, including already-masked Roslyn CIL. It zero-extends masked Int64 counts to I64 because LLVM requires matching operand widths. LLVM alone eliminates redundant masks/conversions.
+
+The opcode determines behavior: shl emits `shl`, shr emits `ashr` with sign propagation, and shr.un emits `lshr` with zero filling. Declared signedness does not override the opcode. Left shifts discard bits outside the operand width. Small integers retain existing Int32 widening/evaluation and return narrowing. Native-sized integers, floating-point values and Int64 evaluation counts are rejected; no conversion opcode is added.
+
+```llvm
+define i32 @Shift32(i32 %arg0, i32 %arg1) {
+entry:
+    %tmp0 = and i32 %arg1, 31
+    %tmp1 = shl i32 %arg0, %tmp0
+    ret i32 %tmp1
+}
+
+define i64 @Shift64(i64 %arg0, i32 %arg1) {
+entry:
+    %tmp0 = and i32 %arg1, 63
+    %tmp1 = zext i32 %tmp0 to i64
+    %tmp2 = shl i64 %arg0, %tmp1
+    ret i64 %tmp2
+}
+```
+
+ShiftLeft, ArithmeticShiftRight and LogicalShiftRight reuse the emitter's typed integer/SSA validation and binary emission. These APIs require matching I32/I64 operand widths and an LLVM-valid count in [0, width); masking is a translator responsibility. Known out-of-range literal counts are rejected, while SSA range proofs remain the caller's responsibility. No nsw, nuw or exact flags are emitted, and no general range-analysis infrastructure is introduced.
+
+The masking policy intentionally defines otherwise unspecified out-of-range CIL behavior. Counts -1, 32, 64 and Int32.MinValue become 31/63, 0/32, 0/0 and 0/0 respectively for 32/64-bit values. Both negative counts and the complete Int32 count range are tested. The deterministic corpus has 25 counts: Int32.MinValue; -65, -64, -63, -33, -32, -31, -2, -1; 0, 1, 2, 30, 31, 32, 33, 62, 63, 64, 65, 127, 128, 255, 256; Int32.MaxValue.
+
+Twenty optimized Roslyn fixtures cover signed/unsigned 32/64-bit shifts, C# unsigned right shifts, constant shifts, Byte/Int16/UInt16 shifts, field extraction/construction and shift/bitwise chains. Tests inspect actual CIL before compilation, including Roslyn's masks. The constant UInt32 field extraction additionally permits LLVM's UBFX lowering. All 20 parameterized methods receive 10,000 reproducible random input sets per optimization; variable counts use full-width DifferentialRandom.NextBits rather than restricted distances. Seeds C3520001–C3520014 leave all previous sequences unchanged.
+
+Seventeen distinct Int32 patterns or eighteen Int64 patterns are crossed with all 25 deterministic counts. Constant-count methods test each value once. Byte shifting exhausts all 256 values against the count corpus; signed/unsigned 16-bit methods use twelve distinct boundary patterns against that same corpus. Native delegates match the declared types and use Int32 counts.
+
+Twelve serialized Cecil fixtures contain exactly ldarg.0, ldarg.1, one unmasked shift and ret: all three opcodes for Int32, UInt32, Int64 and UInt64 declarations. They independently test shr on unsigned declarations and shr.un on signed declarations, using explicit C# masking/opcode reference expressions. They receive the full deterministic cross product and 10,000 full-width random sets per method/optimization, with seeds C3521001–C352100C. This prevents Roslyn's existing masks from concealing a missing Citadel mask.
+
+Across Debug/Release/ReleaseSmall native optimization, comparisons per runner build are:
+
+| Corpus | Deterministic | Randomized | Total |
+|---|---:|---:|---:|
+| Roslyn shifts | 38,160 | 600,000 | 638,160 |
+| Serialized unmasked shifts | 15,750 | 360,000 | 375,750 |
+| Total | 53,910 | 960,000 | 1,013,910 |
+
+Debug and Release together add 2,027,820 native comparisons, preserving all earlier regressions. Generated IR is assembled and verified before and after optimization through the existing test pipeline.
+
+Clang ABI tests compare all 20 Roslyn functions on Cortex-M7 and Linux x86-64; the existing narrow ABI suite also includes the three new small methods. Cortex-M7 adds 60 Roslyn and 18 serialized unmasked code-generation cases across the three configurations. Target tests inspect the actual masked IR, explicit I64 count extensions, ARM architecture/ABI attributes, shift/bitfield or equivalent word operations, full instruction/literal-pool decoding and dependencies. Existing floating-point precision and fused-operation checks remain intact. Representative optimized output on LLVM 21.1.8 includes:
+
+```asm
+; Unmasked Int32 left shift
+and r1, r1, #0x1f
+lsls r0, r1
+bx lr
+; Field construction
+uxtb r0, r0
+and r1, r1, #0x1f
+lsls r0, r1
+bx lr
+```
+
+LLVM lowers I64 shifts into native multiword sequences and may use predicated instructions; no manual multiword lowering or CIL control-flow support is added. C references explicitly mask every distance and use unsigned operands for wrapping left shifts. Signed right shifts and unsigned-to-signed casts use the verified Clang two's-complement target conventions. Performance metrics remain informational; instruction sequences are not prescribed.
+
+No new arithmetic helper dependencies are required in the tested shift methods. The existing Debug Citadel EHABI metadata dependency remains checked by exact symbol and relocation, while optimized Citadel and all Clang objects have no undefined dependencies. Physical Cortex-M7 numerical execution remains unverified. Native-sized shifts, new numerical conversions, rotation intrinsics, comparisons, locals, branches and exception infrastructure remain deferred.
 
 ## Cortex-M7 code generation verification
 

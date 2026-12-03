@@ -770,4 +770,104 @@ public static class Arithmetic
         return a ^ b;
     }
 
+    public static int ShiftIntLeft(int value, int count)
+    {
+        return value << count;
+    }
+
+    public static int ShiftIntArithmeticRight(int value, int count)
+    {
+        return value >> count;
+    }
+
+    public static int ShiftIntLogicalRight(int value, int count)
+    {
+        return value >>> count;
+    }
+
+    public static uint ShiftUIntLeft(uint value, int count)
+    {
+        return value << count;
+    }
+
+    public static uint ShiftUIntRight(uint value, int count)
+    {
+        return value >> count;
+    }
+
+    public static long ShiftLongLeft(long value, int count)
+    {
+        return value << count;
+    }
+
+    public static long ShiftLongArithmeticRight(long value, int count)
+    {
+        return value >> count;
+    }
+
+    public static long ShiftLongLogicalRight(long value, int count)
+    {
+        return value >>> count;
+    }
+
+    public static ulong ShiftULongLeft(ulong value, int count)
+    {
+        return value << count;
+    }
+
+    public static ulong ShiftULongRight(ulong value, int count)
+    {
+        return value >> count;
+    }
+
+    public static int ShiftIntConstant(int value)
+    {
+        return value << 5;
+    }
+
+    public static uint ShiftUIntConstant(uint value)
+    {
+        return (value >> 12) & 0xFFu;
+    }
+
+    public static long ShiftLongConstant(long value)
+    {
+        return value << 33;
+    }
+
+    public static ulong ShiftULongConstant(ulong value)
+    {
+        return value >> 32;
+    }
+
+    public static uint ShiftExtractField(uint value, int count)
+    {
+        return (value >> count) & 0xFFu;
+    }
+
+    public static uint ShiftConstructField(uint value, int count)
+    {
+        return (value & 0xFFu) << count;
+    }
+
+    public static uint ShiftChain(uint value, int count)
+    {
+        return ((value << count) & 0x00FF00FFu) | (value >> 7);
+    }
+
+    public static byte ShiftByteLeft(byte value, int count)
+    {
+        return unchecked((byte)(value << count));
+    }
+
+    public static short ShiftShortRight(short value, int count)
+    {
+        return unchecked((short)(value >> count));
+    }
+
+    public static ushort ShiftUShortLeft(ushort value, int count)
+    {
+        return unchecked((ushort)(value << count));
+    }
+
 }

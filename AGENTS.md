@@ -268,6 +268,17 @@ Once Citadel provides sufficient functionality for meaningful Raenix development
 
 Full C# language support is a desirable long-term ambition, not a prerequisite for project success.
 
+### A-24 — Shift-count semantics
+
+- Preserve C# shift-count semantics for supported integer types.
+- Mask Int32 shift counts using 31 and Int64 shift counts using 63.
+- Define otherwise unspecified out-of-range CIL shift behaviour using the same deterministic masking policy.
+- Do not introduce LLVM poison values through unrestricted shift counts.
+- Determine arithmetic or logical right-shift behaviour from the CIL opcode, not declared integer signedness.
+- Perform the necessary LLVM operand-width conversions explicitly.
+- Allow LLVM to eliminate redundant masking and conversion operations.
+- Defer native-sized integer shifts until native integer support is introduced.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

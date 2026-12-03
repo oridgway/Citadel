@@ -191,6 +191,90 @@ public sealed class CortexM7CodegenTests
     [InlineData("ULongWordBoundary", NativeOptimization.Debug)]
     [InlineData("ULongWordBoundary", NativeOptimization.Release)]
     [InlineData("ULongWordBoundary", NativeOptimization.ReleaseSmall)]
+    [InlineData("SByteIdentity", NativeOptimization.Debug)]
+    [InlineData("SByteIdentity", NativeOptimization.Release)]
+    [InlineData("SByteIdentity", NativeOptimization.ReleaseSmall)]
+    [InlineData("SByteWiden", NativeOptimization.Debug)]
+    [InlineData("SByteWiden", NativeOptimization.Release)]
+    [InlineData("SByteWiden", NativeOptimization.ReleaseSmall)]
+    [InlineData("ByteIdentity", NativeOptimization.Debug)]
+    [InlineData("ByteIdentity", NativeOptimization.Release)]
+    [InlineData("ByteIdentity", NativeOptimization.ReleaseSmall)]
+    [InlineData("ByteWiden", NativeOptimization.Debug)]
+    [InlineData("ByteWiden", NativeOptimization.Release)]
+    [InlineData("ByteWiden", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShortIdentity", NativeOptimization.Debug)]
+    [InlineData("ShortIdentity", NativeOptimization.Release)]
+    [InlineData("ShortIdentity", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShortWiden", NativeOptimization.Debug)]
+    [InlineData("ShortWiden", NativeOptimization.Release)]
+    [InlineData("ShortWiden", NativeOptimization.ReleaseSmall)]
+    [InlineData("UShortIdentity", NativeOptimization.Debug)]
+    [InlineData("UShortIdentity", NativeOptimization.Release)]
+    [InlineData("UShortIdentity", NativeOptimization.ReleaseSmall)]
+    [InlineData("UShortWiden", NativeOptimization.Debug)]
+    [InlineData("UShortWiden", NativeOptimization.Release)]
+    [InlineData("UShortWiden", NativeOptimization.ReleaseSmall)]
+    [InlineData("CharIdentity", NativeOptimization.Debug)]
+    [InlineData("CharIdentity", NativeOptimization.Release)]
+    [InlineData("CharIdentity", NativeOptimization.ReleaseSmall)]
+    [InlineData("CharWiden", NativeOptimization.Debug)]
+    [InlineData("CharWiden", NativeOptimization.Release)]
+    [InlineData("CharWiden", NativeOptimization.ReleaseSmall)]
+    [InlineData("SByteAdd", NativeOptimization.Debug)]
+    [InlineData("SByteAdd", NativeOptimization.Release)]
+    [InlineData("SByteAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("ByteSubtract", NativeOptimization.Debug)]
+    [InlineData("ByteSubtract", NativeOptimization.Release)]
+    [InlineData("ByteSubtract", NativeOptimization.ReleaseSmall)]
+    [InlineData("ShortAdd", NativeOptimization.Debug)]
+    [InlineData("ShortAdd", NativeOptimization.Release)]
+    [InlineData("ShortAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("UShortSubtract", NativeOptimization.Debug)]
+    [InlineData("UShortSubtract", NativeOptimization.Release)]
+    [InlineData("UShortSubtract", NativeOptimization.ReleaseSmall)]
+    [InlineData("CharSubtract", NativeOptimization.Debug)]
+    [InlineData("CharSubtract", NativeOptimization.Release)]
+    [InlineData("CharSubtract", NativeOptimization.ReleaseSmall)]
+    [InlineData("MixedSmallAdd", NativeOptimization.Debug)]
+    [InlineData("MixedSmallAdd", NativeOptimization.Release)]
+    [InlineData("MixedSmallAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertI1From32", NativeOptimization.Debug)]
+    [InlineData("ConvertI1From32", NativeOptimization.Release)]
+    [InlineData("ConvertI1From32", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertI1From64", NativeOptimization.Debug)]
+    [InlineData("ConvertI1From64", NativeOptimization.Release)]
+    [InlineData("ConvertI1From64", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertI1ThenAdd", NativeOptimization.Debug)]
+    [InlineData("ConvertI1ThenAdd", NativeOptimization.Release)]
+    [InlineData("ConvertI1ThenAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertU1From32", NativeOptimization.Debug)]
+    [InlineData("ConvertU1From32", NativeOptimization.Release)]
+    [InlineData("ConvertU1From32", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertU1From64", NativeOptimization.Debug)]
+    [InlineData("ConvertU1From64", NativeOptimization.Release)]
+    [InlineData("ConvertU1From64", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertU1ThenAdd", NativeOptimization.Debug)]
+    [InlineData("ConvertU1ThenAdd", NativeOptimization.Release)]
+    [InlineData("ConvertU1ThenAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertI2From32", NativeOptimization.Debug)]
+    [InlineData("ConvertI2From32", NativeOptimization.Release)]
+    [InlineData("ConvertI2From32", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertI2From64", NativeOptimization.Debug)]
+    [InlineData("ConvertI2From64", NativeOptimization.Release)]
+    [InlineData("ConvertI2From64", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertI2ThenAdd", NativeOptimization.Debug)]
+    [InlineData("ConvertI2ThenAdd", NativeOptimization.Release)]
+    [InlineData("ConvertI2ThenAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertU2From32", NativeOptimization.Debug)]
+    [InlineData("ConvertU2From32", NativeOptimization.Release)]
+    [InlineData("ConvertU2From32", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertU2From64", NativeOptimization.Debug)]
+    [InlineData("ConvertU2From64", NativeOptimization.Release)]
+    [InlineData("ConvertU2From64", NativeOptimization.ReleaseSmall)]
+    [InlineData("ConvertU2ThenAdd", NativeOptimization.Debug)]
+    [InlineData("ConvertU2ThenAdd", NativeOptimization.Release)]
+    [InlineData("ConvertU2ThenAdd", NativeOptimization.ReleaseSmall)]
     public void VerifiesArmCodeAndComparesClang(string method, NativeOptimization optimization)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
@@ -409,6 +493,47 @@ public sealed class CortexM7CodegenTests
                 if (method == "LongMultiply" || method == "ULongMultiply")
                 {
                     Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:umull|smull)(?:\.w)? "));
+                }
+
+                break;
+            case "SByteIdentity":
+            case "SByteWiden":
+            case "ByteIdentity":
+            case "ByteWiden":
+            case "ShortIdentity":
+            case "ShortWiden":
+            case "UShortIdentity":
+            case "UShortWiden":
+            case "CharIdentity":
+            case "CharWiden":
+            case "SByteAdd":
+            case "ByteSubtract":
+            case "ShortAdd":
+            case "UShortSubtract":
+            case "CharSubtract":
+            case "MixedSmallAdd":
+            case "ConvertI1From32":
+            case "ConvertI1From64":
+            case "ConvertI1ThenAdd":
+            case "ConvertU1From32":
+            case "ConvertU1From64":
+            case "ConvertU1ThenAdd":
+            case "ConvertI2From32":
+            case "ConvertI2From64":
+            case "ConvertI2ThenAdd":
+            case "ConvertU2From32":
+            case "ConvertU2From64":
+            case "ConvertU2ThenAdd":
+                // Extension/narrowing may be supplied by ABI guarantees or
+                // optimized away. Decoding, ABI IR and dependencies are checked separately.
+                if (method == "SByteAdd" || method == "ShortAdd" || method == "MixedSmallAdd")
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^adds?(?:\.w)? "));
+                }
+
+                if (method == "ByteSubtract" || method == "UShortSubtract" || method == "CharSubtract")
+                {
+                    Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:subs?|rsbs?)(?:\.w)? "));
                 }
 
                 break;

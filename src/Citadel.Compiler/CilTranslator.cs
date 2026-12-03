@@ -45,22 +45,30 @@ public sealed class CilTranslator
         }
 
         CilType[] declaredParameters = new CilType[method.Parameters.Count];
-        LlvmType[] parameterTypes = new LlvmType[declaredParameters.Length];
+        LlvmSignatureType[] parameterTypes = new LlvmSignatureType[declaredParameters.Length];
         for (int index = 0; index < parameterTypes.Length; index++)
         {
             if (!CilTypeMapper.TryGetDeclaredType(method.Parameters[index].ParameterType, out CilType parameterType)
                 || parameterType == CilType.Void)
             {
-                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64 and System.Single are supported.");
+                return CilTranslator.Fail(method, diagnostics, "CIL002", $"Parameter {index} has unsupported type '{method.Parameters[index].ParameterType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char and System.Single are supported.");
             }
 
             declaredParameters[index] = parameterType;
-            parameterTypes[index] = CilTypeMapper.GetSignatureType(parameterType);
+            if (!CilAbiMapper.TryGetSignature(parameterType, emitter.Target, out parameterTypes[index]))
+            {
+                return CilTranslator.Fail(method, diagnostics, "CIL014", "Small integer ABI mapping is not verified for this target.");
+            }
         }
 
         if (!CilTypeMapper.TryGetDeclaredType(method.ReturnType, out CilType returnType))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.Single and System.Void are supported.");
+            return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char, System.Single and System.Void are supported.");
+        }
+
+        if (!CilAbiMapper.TryGetSignature(returnType, emitter.Target, out LlvmSignatureType returnSignature))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL014", "Small integer ABI mapping is not verified for this target.");
         }
 
         MethodBody body = method.Body;
@@ -76,7 +84,7 @@ public sealed class CilTranslator
 
         Stack<CilStackValue> stack = new Stack<CilStackValue>();
         bool terminated = false;
-        emitter.BeginFunction(symbolName, CilTypeMapper.GetSignatureType(returnType), parameterTypes);
+        emitter.BeginFunction(symbolName, returnSignature, parameterTypes);
         foreach (Instruction instruction in body.Instructions)
         {
             if (terminated)
@@ -132,6 +140,12 @@ public sealed class CilTranslator
                 case Code.Div:
                     success = this.TranslateBinary(method, instruction, stack, emitter, diagnostics);
                     break;
+                case Code.Conv_I1:
+                case Code.Conv_U1:
+                case Code.Conv_I2:
+                case Code.Conv_U2:
+                    success = this.TranslateSmallConversion(method, instruction, stack, emitter, diagnostics);
+                    break;
                 case Code.Neg:
                     success = this.TranslateNegate(method, instruction, stack, emitter, diagnostics);
                     break;
@@ -151,6 +165,11 @@ public sealed class CilTranslator
                     terminated = success;
                     break;
                 default:
+                    if (instruction.OpCode.Name.StartsWith("conv.ovf.", StringComparison.Ordinal))
+                    {
+                        return CilTranslator.Fail(method, diagnostics, "CIL004", "Checked conversions require unsupported exception semantics (A-17).", instruction);
+                    }
+
                     return CilTranslator.Fail(method, diagnostics, "CIL004", $"Unsupported CIL instruction '{instruction.OpCode.Name}'.", instruction);
             }
 
@@ -298,7 +317,34 @@ public sealed class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL005", $"Argument index {index} is outside the method signature.", instruction);
         }
 
-        stack.Push(new CilStackValue(CilTypeMapper.GetStackType(declaredParameters[index]), emitter.GetParameter(index)));
+        LlvmValue value = emitter.GetParameter(index);
+        if (value.Type == LlvmType.I8 || value.Type == LlvmType.I16)
+        {
+            value = declaredParameters[index] == CilType.Int8 || declaredParameters[index] == CilType.Int16
+                ? emitter.SignExtend(value, LlvmType.I32) : emitter.ZeroExtend(value, LlvmType.I32);
+        }
+
+        stack.Push(new CilStackValue(CilTypeMapper.GetStackType(declaredParameters[index]), value));
+        return true;
+    }
+
+    private bool TranslateSmallConversion(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
+        {
+            return false;
+        }
+
+        if (stack.Count == 0 || (stack.Peek().Type != CilStackType.Int32 && stack.Peek().Type != CilStackType.Int64))
+        {
+            return CilTranslator.Fail(method, diagnostics, "CIL006", "Small integer conversion requires an Int32 or Int64 evaluation value.", instruction);
+        }
+
+        Code code = instruction.OpCode.Code;
+        LlvmType width = code == Code.Conv_I1 || code == Code.Conv_U1 ? LlvmType.I8 : LlvmType.I16;
+        LlvmValue narrow = emitter.Truncate(stack.Pop().Value, width);
+        LlvmValue result = code == Code.Conv_I1 || code == Code.Conv_I2 ? emitter.SignExtend(narrow, LlvmType.I32) : emitter.ZeroExtend(narrow, LlvmType.I32);
+        stack.Push(new CilStackValue(CilStackType.Int32, result));
         return true;
     }
 
@@ -397,12 +443,19 @@ public sealed class CilTranslator
         }
 
         if (stack.Count != 1 || stack.Peek().Type != CilTypeMapper.GetStackType(returnType)
-            || stack.Peek().Value.Type != CilTypeMapper.GetSignatureType(returnType))
+            || stack.Peek().Value.Type != (CilTypeMapper.GetStackType(returnType) == CilStackType.Int32 ? LlvmType.I32 : CilTypeMapper.GetSignatureType(returnType)))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", "A value return requires exactly one evaluation stack value matching the declared return type.", instruction);
         }
 
-        emitter.Return(stack.Pop().Value);
+        LlvmValue value = stack.Pop().Value;
+        LlvmType representation = CilTypeMapper.GetSignatureType(returnType);
+        if (representation == LlvmType.I8 || representation == LlvmType.I16)
+        {
+            value = emitter.Truncate(value, representation);
+        }
+
+        emitter.Return(value);
         return true;
     }
 

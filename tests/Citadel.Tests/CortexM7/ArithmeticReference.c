@@ -284,3 +284,143 @@ uint64_t ULongWordBoundary(void)
 {
     return UINT64_C(0x100000000);
 }
+
+int8_t SByteIdentity(int8_t value)
+{
+    return value;
+}
+
+int32_t SByteWiden(int8_t value)
+{
+    return value;
+}
+
+uint8_t ByteIdentity(uint8_t value)
+{
+    return value;
+}
+
+int32_t ByteWiden(uint8_t value)
+{
+    return value;
+}
+
+int16_t ShortIdentity(int16_t value)
+{
+    return value;
+}
+
+int32_t ShortWiden(int16_t value)
+{
+    return value;
+}
+
+uint16_t UShortIdentity(uint16_t value)
+{
+    return value;
+}
+
+int32_t UShortWiden(uint16_t value)
+{
+    return value;
+}
+
+uint16_t CharIdentity(uint16_t value)
+{
+    return value;
+}
+
+int32_t CharWiden(uint16_t value)
+{
+    return value;
+}
+
+int8_t SByteAdd(int8_t a, int8_t b)
+{
+    return (int8_t)(a + b);
+}
+
+uint8_t ByteSubtract(uint8_t a, uint8_t b)
+{
+    return (uint8_t)(a - b);
+}
+
+int16_t ShortAdd(int16_t a, int16_t b)
+{
+    return (int16_t)(a + b);
+}
+
+uint16_t UShortSubtract(uint16_t a, uint16_t b)
+{
+    return (uint16_t)(a - b);
+}
+
+uint16_t CharSubtract(uint16_t a, uint16_t b)
+{
+    return (uint16_t)(a - b);
+}
+
+int32_t MixedSmallAdd(int8_t a, uint8_t b)
+{
+    return a + b;
+}
+
+int8_t ConvertI1From32(int32_t value)
+{
+    return (int8_t)value;
+}
+
+int8_t ConvertI1From64(int64_t value)
+{
+    return (int8_t)value;
+}
+
+int32_t ConvertI1ThenAdd(int32_t value)
+{
+    return (int8_t)value + 7;
+}
+
+uint8_t ConvertU1From32(int32_t value)
+{
+    return (uint8_t)value;
+}
+
+uint8_t ConvertU1From64(int64_t value)
+{
+    return (uint8_t)value;
+}
+
+int32_t ConvertU1ThenAdd(int32_t value)
+{
+    return (uint8_t)value + 7;
+}
+
+int16_t ConvertI2From32(int32_t value)
+{
+    return (int16_t)value;
+}
+
+int16_t ConvertI2From64(int64_t value)
+{
+    return (int16_t)value;
+}
+
+int32_t ConvertI2ThenAdd(int32_t value)
+{
+    return (int16_t)value + 7;
+}
+
+uint16_t ConvertU2From32(int32_t value)
+{
+    return (uint16_t)value;
+}
+
+uint16_t ConvertU2From64(int64_t value)
+{
+    return (uint16_t)value;
+}
+
+int32_t ConvertU2ThenAdd(int32_t value)
+{
+    return (uint16_t)value + 7;
+}

@@ -19,9 +19,12 @@ public sealed class LlvmEmitter
     public LlvmEmitter(TargetConfiguration target)
     {
         ArgumentNullException.ThrowIfNull(target);
+        this.Target = target;
         this.output = new StringBuilder();
         this.output.Append("target triple = \"").Append(target.TargetTriple).Append("\"\n");
     }
+
+    public TargetConfiguration Target { get; }
 
     public static string FormatType(LlvmType type)
     {
@@ -29,6 +32,10 @@ public sealed class LlvmEmitter
         {
             case LlvmType.Void:
                 return "void";
+            case LlvmType.I8:
+                return "i8";
+            case LlvmType.I16:
+                return "i16";
             case LlvmType.I32:
                 return "i32";
             case LlvmType.I64:
@@ -111,6 +118,19 @@ public sealed class LlvmEmitter
     /// <summary>Parameter names are generated as %arg0, %arg1, etc.</summary>
     public void BeginFunction(string name, LlvmType resultType, params LlvmType[] parameterTypes)
     {
+        ArgumentNullException.ThrowIfNull(parameterTypes);
+        LlvmSignatureType[] signatures = new LlvmSignatureType[parameterTypes.Length];
+        for (int index = 0; index < signatures.Length; index++)
+        {
+            signatures[index] = new LlvmSignatureType(parameterTypes[index]);
+        }
+
+        this.BeginFunction(name, new LlvmSignatureType(resultType), signatures);
+    }
+
+    public void BeginFunction(string name, LlvmSignatureType result, params LlvmSignatureType[] parameterTypes)
+    {
+        LlvmType resultType = result.Type;
         if (this.functionOpen)
         {
             throw new InvalidOperationException("Complete the current function before starting another.");
@@ -118,14 +138,15 @@ public sealed class LlvmEmitter
 
         LlvmEmitter.ValidateFunctionName(name);
         ArgumentNullException.ThrowIfNull(parameterTypes);
-        if (resultType != LlvmType.Void && resultType != LlvmType.I32 && resultType != LlvmType.I64 && resultType != LlvmType.Float)
+        if (resultType != LlvmType.Void && resultType != LlvmType.I8 && resultType != LlvmType.I16 && resultType != LlvmType.I32 && resultType != LlvmType.I64 && resultType != LlvmType.Float)
         {
-            throw new ArgumentOutOfRangeException(nameof(resultType), "Only i32, i64, float and void function returns are supported.");
+            throw new ArgumentOutOfRangeException(nameof(resultType), "Only supported integer, float and void function returns are supported.");
         }
 
-        foreach (LlvmType parameterType in parameterTypes)
+        foreach (LlvmSignatureType parameter in parameterTypes)
         {
-            if (parameterType != LlvmType.I32 && parameterType != LlvmType.I64 && parameterType != LlvmType.Float)
+            LlvmType parameterType = parameter.Type;
+            if (parameterType != LlvmType.I8 && parameterType != LlvmType.I16 && parameterType != LlvmType.I32 && parameterType != LlvmType.I64 && parameterType != LlvmType.Float)
             {
                 throw new ArgumentOutOfRangeException(nameof(parameterTypes), "Parameters must have a supported non-void type.");
             }
@@ -142,7 +163,7 @@ public sealed class LlvmEmitter
         this.returnType = resultType;
         this.terminated = false;
         this.functionOpen = true;
-        this.output.Append("\ndefine ").Append(LlvmEmitter.FormatType(resultType)).Append(" @").Append(name).Append('(');
+        this.output.Append("\ndefine ").Append(LlvmEmitter.FormatExtension(result.Extension)).Append(LlvmEmitter.FormatType(resultType)).Append(" @").Append(name).Append('(');
         for (int index = 0; index < parameterTypes.Length; index++)
         {
             if (index != 0)
@@ -151,10 +172,10 @@ public sealed class LlvmEmitter
             }
 
             string operand = "%arg" + index.ToString(CultureInfo.InvariantCulture);
-            LlvmValue parameter = new LlvmValue(parameterTypes[index], operand);
+            LlvmValue parameter = new LlvmValue(parameterTypes[index].Type, operand);
             this.parameters.Add(parameter);
             this.localTypes.Add(operand, parameter.Type);
-            this.output.Append(LlvmEmitter.FormatType(parameter.Type)).Append(' ').Append(operand);
+            this.output.Append(LlvmEmitter.FormatType(parameter.Type)).Append(' ').Append(LlvmEmitter.FormatExtension(parameterTypes[index].Extension)).Append(operand);
         }
 
         this.output.Append(") {\nentry:\n");
@@ -219,6 +240,71 @@ public sealed class LlvmEmitter
         this.localTypes.Add(operand, LlvmType.Float);
         this.output.Append("    ").Append(operand).Append(" = fneg float ").Append(value.Operand).Append('\n');
         return new LlvmValue(LlvmType.Float, operand);
+    }
+
+    private static string FormatExtension(LlvmExtension extension)
+    {
+        switch (extension)
+        {
+            case LlvmExtension.None:
+                return "";
+            case LlvmExtension.SignExtend:
+                return "signext ";
+            case LlvmExtension.ZeroExtend:
+                return "zeroext ";
+            default:
+                throw new ArgumentOutOfRangeException(nameof(extension));
+        }
+    }
+
+    private static int IntegerWidth(LlvmType type)
+    {
+        switch (type)
+        {
+            case LlvmType.I8:
+                return 8;
+            case LlvmType.I16:
+                return 16;
+            case LlvmType.I32:
+                return 32;
+            case LlvmType.I64:
+                return 64;
+            default:
+                throw new ArgumentException("An integer type is required.", nameof(type));
+        }
+    }
+
+    public LlvmValue SignExtend(LlvmValue value, LlvmType destination)
+    {
+        return this.EmitConversion("sext", value, destination, true);
+    }
+
+    public LlvmValue ZeroExtend(LlvmValue value, LlvmType destination)
+    {
+        return this.EmitConversion("zext", value, destination, true);
+    }
+
+    public LlvmValue Truncate(LlvmValue value, LlvmType destination)
+    {
+        return this.EmitConversion("trunc", value, destination, false);
+    }
+
+    private LlvmValue EmitConversion(string opcode, LlvmValue value, LlvmType destination, bool widening)
+    {
+        this.RequireInstructionState();
+        int sourceWidth = LlvmEmitter.IntegerWidth(value.Type);
+        int destinationWidth = LlvmEmitter.IntegerWidth(destination);
+        if (widening ? sourceWidth >= destinationWidth : sourceWidth <= destinationWidth)
+        {
+            throw new ArgumentException("Invalid integer conversion direction.", nameof(destination));
+        }
+
+        this.ValidateOperand(value, value.Type);
+        string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
+        this.nextTemporary = checked(this.nextTemporary + 1);
+        this.localTypes.Add(operand, destination);
+        this.output.Append("    ").Append(operand).Append(" = ").Append(opcode).Append(' ').Append(LlvmEmitter.FormatType(value.Type)).Append(' ').Append(value.Operand).Append(" to ").Append(LlvmEmitter.FormatType(destination)).Append('\n');
+        return new LlvmValue(destination, operand);
     }
 
     private static LlvmType GetIntegerType(LlvmValue value)
@@ -334,7 +420,8 @@ public sealed class LlvmEmitter
         else
         {
             valid = long.TryParse(value.Operand, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long literal)
-                && literal >= int.MinValue && literal <= uint.MaxValue;
+                && literal >= (expectedType == LlvmType.I8 ? sbyte.MinValue : expectedType == LlvmType.I16 ? short.MinValue : int.MinValue)
+                && literal <= (expectedType == LlvmType.I8 ? byte.MaxValue : expectedType == LlvmType.I16 ? ushort.MaxValue : uint.MaxValue);
         }
 
         if (!valid)
@@ -345,7 +432,7 @@ public sealed class LlvmEmitter
 
     private void ValidateOperand(LlvmValue value, LlvmType expectedType)
     {
-        if (expectedType == LlvmType.I32 || expectedType == LlvmType.I64)
+        if (expectedType == LlvmType.I8 || expectedType == LlvmType.I16 || expectedType == LlvmType.I32 || expectedType == LlvmType.I64)
         {
             this.ValidateIntegerOperand(value, expectedType);
             return;

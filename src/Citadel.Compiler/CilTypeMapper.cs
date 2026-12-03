@@ -15,6 +15,21 @@ public static class CilTypeMapper
 
         switch (type.MetadataType)
         {
+            case MetadataType.SByte:
+                declaredType = CilType.Int8;
+                return true;
+            case MetadataType.Byte:
+                declaredType = CilType.UInt8;
+                return true;
+            case MetadataType.Int16:
+                declaredType = CilType.Int16;
+                return true;
+            case MetadataType.UInt16:
+                declaredType = CilType.UInt16;
+                return true;
+            case MetadataType.Char:
+                declaredType = CilType.Char;
+                return true;
             case MetadataType.Void:
                 declaredType = CilType.Void;
                 return true;
@@ -42,6 +57,11 @@ public static class CilTypeMapper
     {
         switch (type)
         {
+            case CilType.Int8:
+            case CilType.UInt8:
+            case CilType.Int16:
+            case CilType.UInt16:
+            case CilType.Char:
             case CilType.Int32:
             case CilType.UInt32:
                 return CilStackType.Int32;
@@ -59,6 +79,13 @@ public static class CilTypeMapper
     {
         switch (type)
         {
+            case CilType.Int8:
+            case CilType.UInt8:
+                return LlvmType.I8;
+            case CilType.Int16:
+            case CilType.UInt16:
+            case CilType.Char:
+                return LlvmType.I16;
             case CilType.Int32:
             case CilType.UInt32:
                 return LlvmType.I32;
@@ -79,6 +106,13 @@ public static class CilTypeMapper
         {
             case CilType.Void:
                 return LlvmType.Void;
+            case CilType.Int8:
+            case CilType.UInt8:
+                return LlvmType.I8;
+            case CilType.Int16:
+            case CilType.UInt16:
+            case CilType.Char:
+                return LlvmType.I16;
             case CilType.Int32:
             case CilType.UInt32:
                 return LlvmType.I32;

@@ -330,4 +330,144 @@ public static class Arithmetic
     {
         return 0x100000000UL;
     }
+
+    public static sbyte SByteIdentity(sbyte value)
+    {
+        return value;
+    }
+
+    public static int SByteWiden(sbyte value)
+    {
+        return value;
+    }
+
+    public static byte ByteIdentity(byte value)
+    {
+        return value;
+    }
+
+    public static int ByteWiden(byte value)
+    {
+        return value;
+    }
+
+    public static short ShortIdentity(short value)
+    {
+        return value;
+    }
+
+    public static int ShortWiden(short value)
+    {
+        return value;
+    }
+
+    public static ushort UShortIdentity(ushort value)
+    {
+        return value;
+    }
+
+    public static int UShortWiden(ushort value)
+    {
+        return value;
+    }
+
+    public static char CharIdentity(char value)
+    {
+        return value;
+    }
+
+    public static int CharWiden(char value)
+    {
+        return value;
+    }
+
+    public static sbyte SByteAdd(sbyte a, sbyte b)
+    {
+        return unchecked((sbyte)(a + b));
+    }
+
+    public static byte ByteSubtract(byte a, byte b)
+    {
+        return unchecked((byte)(a - b));
+    }
+
+    public static short ShortAdd(short a, short b)
+    {
+        return unchecked((short)(a + b));
+    }
+
+    public static ushort UShortSubtract(ushort a, ushort b)
+    {
+        return unchecked((ushort)(a - b));
+    }
+
+    public static char CharSubtract(char a, char b)
+    {
+        return unchecked((char)(a - b));
+    }
+
+    public static int MixedSmallAdd(sbyte a, byte b)
+    {
+        return a + b;
+    }
+
+    public static sbyte ConvertI1From32(int value)
+    {
+        return unchecked((sbyte)value);
+    }
+
+    public static sbyte ConvertI1From64(long value)
+    {
+        return unchecked((sbyte)value);
+    }
+
+    public static int ConvertI1ThenAdd(int value)
+    {
+        return unchecked((sbyte)value + 7);
+    }
+
+    public static byte ConvertU1From32(int value)
+    {
+        return unchecked((byte)value);
+    }
+
+    public static byte ConvertU1From64(long value)
+    {
+        return unchecked((byte)value);
+    }
+
+    public static int ConvertU1ThenAdd(int value)
+    {
+        return unchecked((byte)value + 7);
+    }
+
+    public static short ConvertI2From32(int value)
+    {
+        return unchecked((short)value);
+    }
+
+    public static short ConvertI2From64(long value)
+    {
+        return unchecked((short)value);
+    }
+
+    public static int ConvertI2ThenAdd(int value)
+    {
+        return unchecked((short)value + 7);
+    }
+
+    public static ushort ConvertU2From32(int value)
+    {
+        return unchecked((ushort)value);
+    }
+
+    public static ushort ConvertU2From64(long value)
+    {
+        return unchecked((ushort)value);
+    }
+
+    public static int ConvertU2ThenAdd(int value)
+    {
+        return unchecked((ushort)value + 7);
+    }
 }

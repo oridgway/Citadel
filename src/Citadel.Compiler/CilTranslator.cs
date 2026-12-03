@@ -160,7 +160,11 @@ public sealed class CilTranslator
                 case Code.Conv_U1:
                 case Code.Conv_I2:
                 case Code.Conv_U2:
-                    success = this.TranslateSmallConversion(method, instruction, stack, emitter, diagnostics);
+                case Code.Conv_I4:
+                case Code.Conv_U4:
+                case Code.Conv_I8:
+                case Code.Conv_U8:
+                    success = this.TranslateIntegerConversion(method, instruction, stack, emitter, diagnostics);
                     break;
                 case Code.Neg:
                     success = this.TranslateNegate(method, instruction, stack, emitter, diagnostics);
@@ -355,23 +359,59 @@ public sealed class CilTranslator
         return true;
     }
 
-    private bool TranslateSmallConversion(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateIntegerConversion(MethodDefinition method, Instruction instruction, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (!CilTranslator.ValidateNoOperand(method, instruction, diagnostics))
         {
             return false;
         }
 
-        if (stack.Count == 0 || (stack.Peek().Type != CilStackType.Int32 && stack.Peek().Type != CilStackType.Int64))
+        if (stack.Count == 0
+            || !((stack.Peek().Type == CilStackType.Int32 && stack.Peek().Value.Type == LlvmType.I32)
+                || (stack.Peek().Type == CilStackType.Int64 && stack.Peek().Value.Type == LlvmType.I64)))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL006", "Small integer conversion requires an Int32 or Int64 evaluation value.", instruction);
+            return CilTranslator.Fail(method, diagnostics, "CIL006", "Integer conversion requires an Int32 or Int64 evaluation value with its matching LLVM representation.", instruction);
         }
 
-        Code code = instruction.OpCode.Code;
-        LlvmType width = code == Code.Conv_I1 || code == Code.Conv_U1 ? LlvmType.I8 : LlvmType.I16;
-        LlvmValue narrow = emitter.Truncate(stack.Pop().Value, width);
-        LlvmValue result = code == Code.Conv_I1 || code == Code.Conv_I2 ? emitter.SignExtend(narrow, LlvmType.I32) : emitter.ZeroExtend(narrow, LlvmType.I32);
-        stack.Push(new CilStackValue(CilStackType.Int32, result));
+        CilStackValue input = stack.Pop();
+        LlvmValue result = input.Value;
+        CilStackType category;
+        switch (instruction.OpCode.Code)
+        {
+            case Code.Conv_I4:
+            case Code.Conv_U4:
+                category = CilStackType.Int32;
+                if (input.Type == CilStackType.Int64)
+                {
+                    result = emitter.Truncate(result, LlvmType.I32);
+                }
+
+                break;
+            case Code.Conv_I8:
+            case Code.Conv_U8:
+                category = CilStackType.Int64;
+                if (input.Type == CilStackType.Int32)
+                {
+                    result = instruction.OpCode.Code == Code.Conv_I8
+                        ? emitter.SignExtend(result, LlvmType.I64) : emitter.ZeroExtend(result, LlvmType.I64);
+                }
+
+                break;
+            case Code.Conv_I1:
+            case Code.Conv_U1:
+            case Code.Conv_I2:
+            case Code.Conv_U2:
+                Code code = instruction.OpCode.Code;
+                LlvmType width = code == Code.Conv_I1 || code == Code.Conv_U1 ? LlvmType.I8 : LlvmType.I16;
+                LlvmValue narrow = emitter.Truncate(result, width);
+                result = code == Code.Conv_I1 || code == Code.Conv_I2 ? emitter.SignExtend(narrow, LlvmType.I32) : emitter.ZeroExtend(narrow, LlvmType.I32);
+                category = CilStackType.Int32;
+                break;
+            default:
+                throw new InvalidOperationException("Unexpected integer conversion opcode.");
+        }
+
+        stack.Push(new CilStackValue(category, result));
         return true;
     }
 

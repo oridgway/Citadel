@@ -828,3 +828,197 @@ uint16_t ShiftUShortLeft(uint16_t value, int32_t count)
 {
     return (uint16_t)((uint32_t)value << ((uint32_t)count & 31u));
 }
+
+// Unchecked integer casts use the verified Clang two's-complement target
+// convention for out-of-range signed results. Arithmetic wraps via unsigned
+// operands; no signed overflow or undefined C shift is required.
+
+uint32_t IntegerConvertIntToUInt(int32_t value)
+{
+    return (uint32_t)value;
+}
+
+int64_t IntegerConvertIntToLong(int32_t value)
+{
+    return (int64_t)value;
+}
+
+uint64_t IntegerConvertIntToULong(int32_t value)
+{
+    return (uint64_t)value;
+}
+
+int32_t IntegerConvertUIntToInt(uint32_t value)
+{
+    return (int32_t)value;
+}
+
+int64_t IntegerConvertUIntToLong(uint32_t value)
+{
+    return (int64_t)value;
+}
+
+uint64_t IntegerConvertUIntToULong(uint32_t value)
+{
+    return (uint64_t)value;
+}
+
+int32_t IntegerConvertLongToInt(int64_t value)
+{
+    return (int32_t)value;
+}
+
+uint32_t IntegerConvertLongToUInt(int64_t value)
+{
+    return (uint32_t)value;
+}
+
+uint64_t IntegerConvertLongToULong(int64_t value)
+{
+    return (uint64_t)value;
+}
+
+int32_t IntegerConvertULongToInt(uint64_t value)
+{
+    return (int32_t)value;
+}
+
+uint32_t IntegerConvertULongToUInt(uint64_t value)
+{
+    return (uint32_t)value;
+}
+
+int64_t IntegerConvertULongToLong(uint64_t value)
+{
+    return (int64_t)value;
+}
+
+int64_t IntegerConvertSByteToLong(int8_t value)
+{
+    return (int64_t)value;
+}
+
+uint64_t IntegerConvertByteToULong(uint8_t value)
+{
+    return (uint64_t)value;
+}
+
+int64_t IntegerConvertShortToLong(int16_t value)
+{
+    return (int64_t)value;
+}
+
+uint64_t IntegerConvertUShortToULong(uint16_t value)
+{
+    return (uint64_t)value;
+}
+
+uint8_t IntegerConvertLongToByte(int64_t value)
+{
+    return (uint8_t)value;
+}
+
+int16_t IntegerConvertULongToShort(uint64_t value)
+{
+    return (int16_t)value;
+}
+
+int64_t IntegerConvertThenAdd(int32_t value)
+{
+    return (int64_t)((uint64_t)(int64_t)value + UINT64_C(0x100000000));
+}
+
+uint64_t IntegerConvertThenMask(int32_t value)
+{
+    return (uint64_t)value & UINT64_C(0x00FF00FF00FF00FF);
+}
+
+int32_t IntegerConvertThenShift(uint64_t value)
+{
+    return (int32_t)((uint32_t)value >> 5);
+}
+
+int64_t IntegerConvertChain(int32_t value)
+{
+    return (int64_t)(int32_t)(uint64_t)(uint32_t)value;
+}
+
+int32_t IntegerSyntheticI4FromInt(int32_t value)
+{
+    return (int32_t)value;
+}
+
+int32_t IntegerSyntheticI4FromUInt(uint32_t value)
+{
+    return (int32_t)value;
+}
+
+int32_t IntegerSyntheticI4FromLong(int64_t value)
+{
+    return (int32_t)value;
+}
+
+int32_t IntegerSyntheticI4FromULong(uint64_t value)
+{
+    return (int32_t)value;
+}
+
+uint32_t IntegerSyntheticU4FromInt(int32_t value)
+{
+    return (uint32_t)value;
+}
+
+uint32_t IntegerSyntheticU4FromUInt(uint32_t value)
+{
+    return (uint32_t)value;
+}
+
+uint32_t IntegerSyntheticU4FromLong(int64_t value)
+{
+    return (uint32_t)value;
+}
+
+uint32_t IntegerSyntheticU4FromULong(uint64_t value)
+{
+    return (uint32_t)value;
+}
+
+int64_t IntegerSyntheticI8FromInt(int32_t value)
+{
+    return (int64_t)value;
+}
+
+int64_t IntegerSyntheticI8FromUInt(uint32_t value)
+{
+    return (int64_t)(int32_t)value;
+}
+
+int64_t IntegerSyntheticI8FromLong(int64_t value)
+{
+    return (int64_t)value;
+}
+
+int64_t IntegerSyntheticI8FromULong(uint64_t value)
+{
+    return (int64_t)value;
+}
+
+uint64_t IntegerSyntheticU8FromInt(int32_t value)
+{
+    return (uint64_t)(uint32_t)value;
+}
+
+uint64_t IntegerSyntheticU8FromUInt(uint32_t value)
+{
+    return (uint64_t)value;
+}
+
+uint64_t IntegerSyntheticU8FromLong(int64_t value)
+{
+    return (uint64_t)value;
+}
+
+uint64_t IntegerSyntheticU8FromULong(uint64_t value)
+{
+    return (uint64_t)value;
+}

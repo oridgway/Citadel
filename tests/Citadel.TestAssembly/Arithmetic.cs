@@ -870,4 +870,114 @@ public static class Arithmetic
         return unchecked((ushort)(value << count));
     }
 
+    public static uint IntegerConvertIntToUInt(int value)
+    {
+        return unchecked((uint)value);
+    }
+
+    public static long IntegerConvertIntToLong(int value)
+    {
+        return unchecked((long)value);
+    }
+
+    public static ulong IntegerConvertIntToULong(int value)
+    {
+        return unchecked((ulong)value);
+    }
+
+    public static int IntegerConvertUIntToInt(uint value)
+    {
+        return unchecked((int)value);
+    }
+
+    public static long IntegerConvertUIntToLong(uint value)
+    {
+        return unchecked((long)value);
+    }
+
+    public static ulong IntegerConvertUIntToULong(uint value)
+    {
+        return unchecked((ulong)value);
+    }
+
+    public static int IntegerConvertLongToInt(long value)
+    {
+        return unchecked((int)value);
+    }
+
+    public static uint IntegerConvertLongToUInt(long value)
+    {
+        return unchecked((uint)value);
+    }
+
+    public static ulong IntegerConvertLongToULong(long value)
+    {
+        return unchecked((ulong)value);
+    }
+
+    public static int IntegerConvertULongToInt(ulong value)
+    {
+        return unchecked((int)value);
+    }
+
+    public static uint IntegerConvertULongToUInt(ulong value)
+    {
+        return unchecked((uint)value);
+    }
+
+    public static long IntegerConvertULongToLong(ulong value)
+    {
+        return unchecked((long)value);
+    }
+
+    public static long IntegerConvertSByteToLong(sbyte value)
+    {
+        return (long)value;
+    }
+
+    public static ulong IntegerConvertByteToULong(byte value)
+    {
+        return (ulong)value;
+    }
+
+    public static long IntegerConvertShortToLong(short value)
+    {
+        return (long)value;
+    }
+
+    public static ulong IntegerConvertUShortToULong(ushort value)
+    {
+        return (ulong)value;
+    }
+
+    public static byte IntegerConvertLongToByte(long value)
+    {
+        return unchecked((byte)value);
+    }
+
+    public static short IntegerConvertULongToShort(ulong value)
+    {
+        return unchecked((short)value);
+    }
+
+    public static long IntegerConvertThenAdd(int value)
+    {
+        return unchecked((long)value + 0x100000000L);
+    }
+
+    public static ulong IntegerConvertThenMask(int value)
+    {
+        return unchecked((ulong)value) & 0x00FF00FF00FF00FFUL;
+    }
+
+    public static int IntegerConvertThenShift(ulong value)
+    {
+        return unchecked((int)value) >>> 5;
+    }
+
+    public static long IntegerConvertChain(int value)
+    {
+        return unchecked((long)(int)(ulong)(uint)value);
+    }
+
 }

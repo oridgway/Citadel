@@ -145,8 +145,8 @@ public sealed class Integer64Tests
     [InlineData(Code.Sub_Ovf_Un)]
     [InlineData(Code.Mul_Ovf)]
     [InlineData(Code.Mul_Ovf_Un)]
-    [InlineData(Code.Conv_I8)]
-    [InlineData(Code.Conv_U8)]
+    [InlineData(Code.Conv_Ovf_I8)]
+    [InlineData(Code.Conv_Ovf_U8)]
     public void DeferredOperationsRemainRejectedForBothSignednesses(Code code)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
@@ -158,10 +158,7 @@ public sealed class Integer64Tests
             method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldarg_1));
             method.Body.Instructions.Add(Instruction.Create(Integer64Tests.Opcode(code)));
             Diagnostic error = Integer64Tests.Failure(method, "CIL004");
-            if (code != Code.Conv_I8 && code != Code.Conv_U8)
-            {
-                Assert.Contains("A-17", error.Message);
-            }
+            Assert.Contains("A-17", error.Message);
         }
     }
 

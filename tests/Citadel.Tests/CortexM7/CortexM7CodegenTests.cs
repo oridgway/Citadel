@@ -22,6 +22,120 @@ public sealed class CortexM7CodegenTests
     }
 
     [Theory]
+    [InlineData("IntegerConvertIntToUInt", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertIntToUInt", NativeOptimization.Release)]
+    [InlineData("IntegerConvertIntToUInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertIntToLong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertIntToLong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertIntToLong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertIntToULong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertIntToULong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertIntToULong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertUIntToInt", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertUIntToInt", NativeOptimization.Release)]
+    [InlineData("IntegerConvertUIntToInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertUIntToLong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertUIntToLong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertUIntToLong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertUIntToULong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertUIntToULong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertUIntToULong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertLongToInt", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertLongToInt", NativeOptimization.Release)]
+    [InlineData("IntegerConvertLongToInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertLongToUInt", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertLongToUInt", NativeOptimization.Release)]
+    [InlineData("IntegerConvertLongToUInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertLongToULong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertLongToULong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertLongToULong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertULongToInt", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertULongToInt", NativeOptimization.Release)]
+    [InlineData("IntegerConvertULongToInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertULongToUInt", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertULongToUInt", NativeOptimization.Release)]
+    [InlineData("IntegerConvertULongToUInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertULongToLong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertULongToLong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertULongToLong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertSByteToLong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertSByteToLong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertSByteToLong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertByteToULong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertByteToULong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertByteToULong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertShortToLong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertShortToLong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertShortToLong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertUShortToULong", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertUShortToULong", NativeOptimization.Release)]
+    [InlineData("IntegerConvertUShortToULong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertLongToByte", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertLongToByte", NativeOptimization.Release)]
+    [InlineData("IntegerConvertLongToByte", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertULongToShort", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertULongToShort", NativeOptimization.Release)]
+    [InlineData("IntegerConvertULongToShort", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertThenAdd", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertThenAdd", NativeOptimization.Release)]
+    [InlineData("IntegerConvertThenAdd", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertThenMask", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertThenMask", NativeOptimization.Release)]
+    [InlineData("IntegerConvertThenMask", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertThenShift", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertThenShift", NativeOptimization.Release)]
+    [InlineData("IntegerConvertThenShift", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerConvertChain", NativeOptimization.Debug)]
+    [InlineData("IntegerConvertChain", NativeOptimization.Release)]
+    [InlineData("IntegerConvertChain", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticI4FromInt", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticI4FromInt", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticI4FromInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticI4FromUInt", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticI4FromUInt", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticI4FromUInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticI4FromLong", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticI4FromLong", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticI4FromLong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticI4FromULong", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticI4FromULong", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticI4FromULong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticU4FromInt", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticU4FromInt", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticU4FromInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticU4FromUInt", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticU4FromUInt", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticU4FromUInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticU4FromLong", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticU4FromLong", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticU4FromLong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticU4FromULong", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticU4FromULong", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticU4FromULong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticI8FromInt", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticI8FromInt", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticI8FromInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticI8FromUInt", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticI8FromUInt", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticI8FromUInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticI8FromLong", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticI8FromLong", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticI8FromLong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticI8FromULong", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticI8FromULong", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticI8FromULong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticU8FromInt", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticU8FromInt", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticU8FromInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticU8FromUInt", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticU8FromUInt", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticU8FromUInt", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticU8FromLong", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticU8FromLong", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticU8FromLong", NativeOptimization.ReleaseSmall)]
+    [InlineData("IntegerSyntheticU8FromULong", NativeOptimization.Debug)]
+    [InlineData("IntegerSyntheticU8FromULong", NativeOptimization.Release)]
+    [InlineData("IntegerSyntheticU8FromULong", NativeOptimization.ReleaseSmall)]
     [InlineData("UnmaskedShiftIntLeft", NativeOptimization.Debug)]
     [InlineData("UnmaskedShiftIntLeft", NativeOptimization.Release)]
     [InlineData("UnmaskedShiftIntLeft", NativeOptimization.ReleaseSmall)]
@@ -548,8 +662,15 @@ public sealed class CortexM7CodegenTests
             string selector = "Citadel.TestAssembly.Arithmetic::" + method;
             bool unmasked = method.StartsWith("Unmasked", StringComparison.Ordinal);
             string referenceMethod = unmasked ? method.Substring("Unmasked".Length) : method;
-            using CompilationTestAssembly? synthetic = unmasked ? new CompilationTestAssembly() : null;
-            if (synthetic != null)
+            bool integerSynthetic = method.StartsWith("IntegerSynthetic", StringComparison.Ordinal);
+            using CompilationTestAssembly? synthetic = unmasked || integerSynthetic ? new CompilationTestAssembly() : null;
+            if (integerSynthetic)
+            {
+                IntegerConversionCases.AddSyntheticMethods(synthetic!.Assembly.MainModule);
+                fixture = synthetic.Save();
+                selector = "Example.IntegerConversions::" + method;
+            }
+            else if (synthetic != null)
             {
                 ModuleDefinition module = synthetic.Assembly.MainModule;
                 TypeReference type = referenceMethod.StartsWith("ShiftLong", StringComparison.Ordinal) ? module.TypeSystem.Int64 : module.TypeSystem.Int32;
@@ -685,6 +806,49 @@ public sealed class CortexM7CodegenTests
         Assert.Contains(report.Instructions, instruction => Regex.IsMatch(instruction, @"^(?:bx\s+lr$|pop(?:\.w)?\s+.*\bpc\b|ldr(?:\.w)?\s+pc,\s*\[sp\])"));
         switch (method)
         {
+            case "IntegerConvertIntToUInt":
+            case "IntegerConvertIntToLong":
+            case "IntegerConvertIntToULong":
+            case "IntegerConvertUIntToInt":
+            case "IntegerConvertUIntToLong":
+            case "IntegerConvertUIntToULong":
+            case "IntegerConvertLongToInt":
+            case "IntegerConvertLongToUInt":
+            case "IntegerConvertLongToULong":
+            case "IntegerConvertULongToInt":
+            case "IntegerConvertULongToUInt":
+            case "IntegerConvertULongToLong":
+            case "IntegerConvertSByteToLong":
+            case "IntegerConvertByteToULong":
+            case "IntegerConvertShortToLong":
+            case "IntegerConvertUShortToULong":
+            case "IntegerConvertLongToByte":
+            case "IntegerConvertULongToShort":
+            case "IntegerConvertThenAdd":
+            case "IntegerConvertThenMask":
+            case "IntegerConvertThenShift":
+            case "IntegerConvertChain":
+            case "IntegerSyntheticI4FromInt":
+            case "IntegerSyntheticI4FromUInt":
+            case "IntegerSyntheticI4FromLong":
+            case "IntegerSyntheticI4FromULong":
+            case "IntegerSyntheticU4FromInt":
+            case "IntegerSyntheticU4FromUInt":
+            case "IntegerSyntheticU4FromLong":
+            case "IntegerSyntheticU4FromULong":
+            case "IntegerSyntheticI8FromInt":
+            case "IntegerSyntheticI8FromUInt":
+            case "IntegerSyntheticI8FromLong":
+            case "IntegerSyntheticI8FromULong":
+            case "IntegerSyntheticU8FromInt":
+            case "IntegerSyntheticU8FromUInt":
+            case "IntegerSyntheticU8FromLong":
+            case "IntegerSyntheticU8FromULong":
+                // ABI guarantees may eliminate narrow extensions; identity
+                // conversion and truncation can require no instructions at all.
+                // Typed IR/native differential and Clang ABI checks validate
+                // semantics without prescribing register allocation or sequences.
+                break;
             case "ShiftIntLeft":
             case "ShiftIntArithmeticRight":
             case "ShiftIntLogicalRight":

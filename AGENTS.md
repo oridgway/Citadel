@@ -279,6 +279,20 @@ Full C# language support is a desirable long-term ambition, not a prerequisite f
 - Allow LLVM to eliminate redundant masking and conversion operations.
 - Defer native-sized integer shifts until native integer support is introduced.
 
+### A-25 — Unchecked floating-point-to-integer conversions
+
+- Preserve truncation towards zero for representable floating-point-to-integer conversions.
+- Define otherwise unspecified unchecked conversion results through deterministic saturation to the destination integer range.
+- Convert NaN to zero.
+- Saturate positive and negative infinity to the appropriate destination limits.
+- Do not introduce LLVM poison through unrestricted floating-point-to-integer conversions.
+- Prefer LLVM's saturating conversion intrinsics over custom conversion algorithms.
+- Do not claim equivalence with every .NET runtime for otherwise unspecified conversion results.
+- Verify native code generation and runtime dependencies before accepting individual conversion implementations.
+- Defer checked conversions and their exception semantics under A-17.
+
+A-25 is recorded for implementation in Milestone 3.5.3c; it is not implemented by Milestone 3.5.3a.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

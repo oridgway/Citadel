@@ -1,6 +1,6 @@
 # Citadel — Roadmap
 
-Milestone 5.7 is complete. Milestone 5 remains in progress. Subsequent work is subject to architectural review and concrete application requirements; this roadmap does not commit dates or release schedules. See [supported features](SUPPORTED.md) for implemented capabilities and [deferred work](DEFERRED.md) for outstanding items.
+Milestone 5, including stage 5.8, is complete. Milestone 6 (static method calls and reachability) is the next planned stage; implementation has not begun. Subsequent work is subject to architectural review and concrete application requirements; this roadmap does not commit dates or release schedules. See [supported features](SUPPORTED.md) for implemented capabilities and [deferred work](DEFERRED.md) for outstanding items.
 
 | Milestone | Scope | Status |
 |---|---|---|
@@ -8,7 +8,7 @@ Milestone 5.7 is complete. Milestone 5 remains in progress. Subsequent work is s
 | 2 | Native compilation and verification | Complete |
 | 3 | Primitive operations | Complete |
 | 4 | Local storage and evaluation stack | Complete |
-| 5 | Control flow | In progress |
+| 5 | Control flow | Complete |
 | 6 | Static method calls and reachability | Planned |
 | 7 | Pointers and native memory | Planned |
 | 8 | Structures and value types | Planned |
@@ -29,7 +29,7 @@ Milestone 5.7 is complete. Milestone 5 remains in progress. Subsequent work is s
 | 5.5 | Unconditional and conditional branches | Complete |
 | 5.6 | Cross-block evaluation value transport | Complete |
 | 5.7 | Loops and switch statements | Complete |
-| 5.8 | Integrated control-flow verification | Pending |
+| 5.8 | Integrated control-flow verification | Complete |
 
 Existing cyclic control flow and loop-carried evaluation values are supported within the current instruction subset. Stage 5.7 implements switch lowering and broader loop verification using the existing graph and transport architecture.
 

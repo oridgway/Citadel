@@ -1,6 +1,6 @@
 # Citadel — Supported features
 
-This is the authoritative production capability description through Milestone 5.7. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
+This is the authoritative production capability description through Milestone 5.8. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
 
 ## Method forms and types
 
@@ -63,7 +63,7 @@ Locals and mutable arguments use typed entry allocations and loads/stores. Narro
 
 Comparisons take compatible matching operands. Integer signedness follows the opcode. Floating comparisons preserve ordered/unordered NaN behavior, infinities and signed zero. Value comparisons push I32 zero/one via an I1 result; comparison branches consume operands and branch directly on I1. Truth branches consume an I32/I64 integer and test full-width nonzero; floating truth conditions are unsupported (A-29, A-44).
 
-Forward/backward branches, explicit/implicit fall-through, multiple returns, merges, self-loops and compatible cyclic control flow are lowered. Loop support follows CIL graphs rather than recognition of C# for/while syntax. Valid nonterminating graphs can compile, but are never executed by deliberate infinite-loop tests. Milestone 5.7 verifies representative for/while/do-while loops, nesting, break/continue, early exits, signed/unsigned conditions, mutable counters, switch-controlled cycles and loops inside switch cases. Integrated control-flow verification remains pending in 5.8.
+Forward/backward branches, explicit/implicit fall-through, multiple returns, merges, self-loops and compatible cyclic control flow are lowered. Loop support follows CIL graphs rather than recognition of C# for/while syntax. Valid nonterminating graphs can compile, but are never executed by deliberate infinite-loop tests. Milestone 5.7 verifies representative for/while/do-while loops, nesting, break/continue, early exits, signed/unsigned conditions, mutable counters, switch-controlled cycles and loops inside switch cases. Integrated control-flow verification is complete in 5.8.
 
 Nonempty stacks cross reachable edges through destination-specific typed slots, preserving I32/I64/binary32/binary64, stack order and exact snapshots. Conditional branches transport only values beneath consumed operands. InitLocals does not initialize these compiler-generated slots; every reachable predecessor establishes them. Entry's initial stack remains empty even with backedges. Incompatible merges receive CIL021; the former CIL022 restriction no longer applies. LLVM constructs optimized SSA/PHIs; Citadel does not.
 
@@ -106,7 +106,9 @@ Ordinary unit tests run without hardware. Native differential execution requires
 
 Milestone 5.6 recorded 4,507 passing tests in each Debug/Release runner and 445,908 new exact transport result checks across both. These are historical recorded results. [Detailed evidence](milestones/05-control-flow.md#milestone-56--cross-block-evaluation-value-transport) includes the ReleaseSmall swap-loop size limitation. Agreement does not establish exhaustive ECMA-335 compliance.
 
-Milestone 5.7 recorded 4,838 passing tests per Debug/Release runner, including 331 added cases and 451,128 new native result checks across both. The [5.7 report](milestones/05-control-flow.md#milestone-57--loops-and-switch-statements) includes TBB/TBH and lookup-table observations, and a retained switch-controlled accumulator optimization difference. Integrated control-flow verification remains pending in 5.8.
+Milestone 5.7 recorded 4,838 passing tests per Debug/Release runner, including 331 added cases and 451,128 new native result checks across both. The [5.7 report](milestones/05-control-flow.md#milestone-57--loops-and-switch-statements) includes TBB/TBH and lookup-table observations, and a retained switch-controlled accumulator optimization difference. Integrated control-flow verification is complete in 5.8.
+
+Milestone 5.8 adds verification without new instruction/type support: both full runners passed **5,045** tests, including 207 new cases and 377,088 new native result checks across both. [The final Milestone 5 report](milestones/05-control-flow.md#milestone-58--integrated-control-flow-verification-and-milestone-5-completion) records bounded seeded programs, integrated primitive/storage/control-flow fixtures, malformed-input and determinism checks, and 42 additional Cortex-M7 cases. Hardware execution, runtime/ABI expansion and the existing production optimization policy remain deferred.
 
 Useful test selections:
 

@@ -1263,3 +1263,517 @@ Build and test are separate commands; --no-build uses the already built correspo
 Reports are `milestone57-final-debug.trx`, `milestone57-final-release.trx`, `milestone57-final-focused.trx`, `milestone57-parser-debug.trx` and `milestone57-parser-release.trx` in the ignored test TestResults directory. An initial default parallel `dotnet build --no-restore` attempt reported failure without a compiler diagnostic; subsequent documented single-process builds succeeded. All required LLVM/Clang tooling was available. AGENTS.md remains byte-identical, the pre-5.7 report prefix is unchanged, all 104 deferred identifiers remain uniquely defined, and local documentation links/code fences were validated.
 
 Remaining limitations: only I32 LLVM switch selectors/cases and CIL Int32 selectors are supported. Advanced C# pattern/string/object switches remain outside the supported subset. Comprehensive representative coverage is not exhaustive C#/ECMA-335 compliance. Integrated control-flow verification is pending in 5.8. Existing Debug transport costs, the measured LLVM optimization differences, FPU environment/hardware execution, exact worst-case stack analysis, production optimization configuration, linking/runtime helper policies and future type/call functionality remain deferred. No static method calls or Milestone 5.8 work began.
+
+## Milestone 5.8 — Integrated control-flow verification and Milestone 5 completion
+
+This stage verifies composition of the existing supported subset. No production compiler code, architectural decisions, language features, package dependencies, build configuration or production optimization settings changed. Review and testing did not demonstrate a compiler correctness defect. Milestone 6 implementation and release tagging are outside this stage.
+
+### Production and verification infrastructure review
+
+The current pipeline was reviewed against the new integrated fixtures, seeded serialized programs and the retained regression suite:
+
+| Stage | Reviewed implementation / evidence | Outcome |
+|---|---|---|
+| Assembly loading | AssemblyLoader and Compiler metadata boundaries | Expected input failures remain diagnostics; assembly ownership is disposed by orchestration |
+| Method selection | MethodSelector exact identity/ambiguity rules | New tests compile actual ordinary and optimized fixtures, fail an independent selector, then successfully repeat compilation |
+| Symbol mangling | Canonical identity, invariant readable names, per-instance collision tracking | Identical inputs produce identical symbols/IR, including under ar-EG culture; cross-module collision tracking remains D-022 |
+| Graph construction | CilControlFlowGraphBuilder, reference-identity targets, ordered switch table and unique adjacency | Mutated foreign branch/switch identities and malformed unreachable switches receive CFG004 |
+| Semantic analysis | Whole-body encoding checks and iterative stack/initialization propagation | Supported opcode cases agree with translation; merges, MaxStack, returns and local guarantees remain enforced |
+| Target eligibility | Completed ConversionInputs snapshots and A-26 validation | Integrated I64-to-Single remains CIL015 on Cortex-M7; a conversion pair split by a branch remains CIL016 |
+| Native ABI mapping | CilTypeMapper / CilAbiMapper, existing ABI regressions and mixed ARM signatures | Declared, evaluation, storage and ABI representations remain separate |
+| Function initialization | Entry allocations and initialization stores | Allocation remains entry-only; no transport initialization or branches back to initialization |
+| Reachable block reservation | Graph reachability and function-owned LlvmBlock mappings | Only reachable blocks are reserved/emitted; malformed unreachable operands still fail validation |
+| Transport allocation | Completed incoming states, exact destination slots | Tests check all allocated slots, exact incoming loads and stores on every unique reachable edge |
+| Concrete translation | Shared handlers, snapshots, post-block consistency checks | Integer/FP/storage/branch/switch/loop compositions match independent/managed references without internal consistency exceptions |
+| Serialization | Typed emitter, ownership and lifecycle checks | Pre-optimization same-block SSA, targets, one terminator, no PHIs/undef/poison; LLVM verifies before/after optimization |
+| Successful IR publication | Compiler.TryCompile and Program output boundary | Invalid integrated input returns null IR, empty stdout, contextual diagnostics and preserves an existing output file |
+
+The actual initialization sequence allocates declared locals, mutable arguments and transport first, emits required initialization, then reserves reachable executable LLVM blocks before the entry transfer. This differs from treating the numbered review checklist as a mandatory allocation/reservation ordering, but has no dependency inconsistency: transport handles do not require executable block handles. Backedges always target executable CIL blocks.
+
+Read-only comparison of dispatch sets found no analyzer-only supported opcode. Translator-only cases are explicit rejections of checked arithmetic, integer unsigned division and remainder, consistent with earlier validation. Redundant defensive checks remain known D-086 debt; no speculative consolidation was undertaken. No new suspected correctness defect requiring an architectural decision was identified.
+
+Infrastructure review covered fixture path selection, independent optimized Roslyn output, default<O2>/default<Os> versus backend O0/O2, typed unmanaged signatures, deterministic SplitMix64 inputs, independent saturation results, result counting, object decoding, tool failures/timeouts and exact dependency rejection. Existing tool failures/timeouts still report command/exit/stdout/stderr and bounded process termination. Native execution remains in-process without a fault/time isolation boundary (D-104); new executable loops are bounded by construction. The only infrastructure addition reports section sizes through llvm-size for integrated ARM cases. Existing assertions were retained.
+
+### Integrated fixture families and instruction combinations
+
+Ten Roslyn methods in IntegratedFlow are inspected independently in the ordinary runner assembly and the Optimize=true NativeFixture assembly:
+
+| Fixture | Composition |
+|---|---|
+| IntegerState | Bounded nested loops, uint state, switch, masking, variable shifts, wrapping multiply/add, continue and early return |
+| NarrowState | Byte/UInt16 storage, widened evaluation, Boolean local updates, ternary arithmetic, shifts and break |
+| SignedWide | I64 accumulator, arithmetic right/left shifts, conditional I32-to-I64 conversion, local snapshot and mutable count argument |
+| UnsignedWide | UInt64 arithmetic/shifts, unsigned loop condition and comparison-controlled state update |
+| ProcessSingle / ProcessDouble | Mode switch, bounded repeated gain/offset/subtract/negate/divide, ordered clamps and NaN behavior at original precision |
+| MixedPrecision | Single/Double signature, explicit demotion/promotion, captured Single snapshot, mutable argument, conditional expressions and early return |
+| Saturating | Switch-selected signed I32, Byte, Int16 or unsigned I32 saturation, followed by bounded wrapping bitwise/arithmetic accumulation |
+| SelectBitsSingle / SelectBitsDouble | Mode-dependent selection, local snapshot and mutable argument exchange in a loop; exact pure transport bits |
+
+All use existing instruction families: primitive constants/arguments, local and argument stores, integer/FP arithmetic, comparisons, integer shifts/bitwise operations, explicit supported conversions, conditional/unconditional branches, switch and returns. Actual CIL is logged; source syntax does not substitute for inspection. For example, optimized SelectBitsSingle uses local-backed selection followed by starg and a loop backedge, while serialized templates force nonempty evaluation stack boundaries directly.
+
+Deterministic native cases use twelve modes (Int32.MinValue, -65, -1, 0, 1, 2, 3, 4, 31, 32, 63, Int32.MaxValue), all bounded count values 0–7, and primitive boundary patterns. The IntegerState input 0x64AA7CE0 in mode zero is independently asserted to make the first inner multiply/add zero and exercise its early-return path. NarrowState's zero-input mode-zero case reaches its break, and zero/one/multiple iterations exercise its Boolean transitions. Unsigned high-bit patterns and large/negative shift counts are explicit rather than left to chance. Saturation adds boundaries around 255, signed 16-bit limits, signed/unsigned I32 limits, and a negative fraction.
+
+Float boundaries include signed zeros, subnormals, infinities, multiple signed quiet/signaling NaNs and ordinary extrema. Pure selection compares every returned bit, including NaN payloads/signs. Actual arithmetic uses exact bits except that two NaN results are equivalent under A-13; no numerical tolerance is used. Saturating does not use unspecified managed unchecked casts as its oracle: the existing independent A25Reference decomposes IEEE representations with BigInteger, clamps to the selected width, then the test applies the wrapping loop separately.
+
+### Constrained randomized program verification
+
+CompositionProgram is one explicit I32 program template, not a general interpreter, expression compiler or fuzzing framework. Sixteen seeds `0xC58B0000` through `0xC58B000F` choose five constants through the existing reproducible SplitMix64 implementation: addend, XOR mask, odd multiplication factor, shift in -64..63, and signed comparison threshold. The fixture has two declared I32 locals, three I32 arguments, InitLocals=false and exact serialized MaxStack=3.
+
+Its bounded loop carries an I32 evaluation value through the test, body, switch arms and joins. Each iteration snapshots the current value into a local, mutates the original value argument, switches on `(mode + index) & 7`, applies add/XOR/multiply/shift, combines with the mutable argument, then uses the captured value for a threshold-controlled second join. Cases 0–3 are explicit; selectors 4–7 use the default, sharing the shift arm. All outgoing values use the existing transport machinery. The counter argument is masked to 0–7 before the loop and decremented independently of randomized payload arithmetic. The graph and instruction template are fixed and small; constants vary, not graph size or execution bounds.
+
+The numerical oracle is a separate ordinary C# calculation over the seed-selected constants and original inputs. It does not inspect analyzer states, emitted LLVM, or execute a CIL interpreter. Arithmetic is explicitly unchecked and shift counts follow C# masking. Every seed uses seven deterministic payloads (signed extrema, -1/0/1, threshold and threshold-1), eight selector modes and eight count values, plus 256 full-width random triples. This is 704 execution checks per seed/configuration. Input randomization uses `seed ^ 0x12345678`; failure messages include seed, optimization, case index, serialized CIL, inputs and exact expected/actual values.
+
+Two separately serialized assemblies generated from each seed must have identical decoded CIL and generated LLVM IR. Their randomized metadata identities are not used as a numerical oracle. Four representative seeds also receive ARM generation and independent C comparisons in all three configurations. This bounded design avoids introducing a second general compiler architecture and keeps the execution budget practical.
+
+### Structural robustness, determinism and state isolation
+
+New mutation cases start from valid serialized compositions and alter one property: MaxStack, return depth, local initialization, branch/switch target identity, switch operand presence, unreachable unsupported/malformed instructions, incoming integer width, incoming integer/FP representation, or an entry backedge stack. Expected CFG004/CIL004/CIL006/CIL013/CIL019/CIL021 diagnostics retain assembly/method/IL context and precede function emission. An additional floating selection mutation rejects binary32/binary64 merges. An added local in a stack-carrying switch join must be initialized by every arm; omitting one store fails CIL019, while the complete version compiles and passes transport checks.
+
+Retained earlier tests explicitly cover provisional initialization guarantees removed by late predecessors, guaranteed do/while initialization, zero-iteration loops, unreachable predecessor exclusion, malformed whole-body encoding, ABI restrictions, saturating helper rejection and stale graph/value/block handles. No older test was removed because a composition fixture overlaps it. Invalid A-26 and Cortex-M7 conversion mutations remain explicit rejection tests.
+
+Twenty ordinary/optimized Roslyn cases and sixteen seeded fixtures check deterministic IR, exact slot counts, entry-only allocation, absence of transport initialization, bottom-to-top incoming loads, exact stores to each unique successor, valid targets, same-block SSA and no artificial values. Recompilation after a failed independent selection remains byte-identical under ar-EG culture. Three module-lifecycle tests translate independent Saturating, ProcessDouble and seeded methods through one emitter/translator/mangler, with an unsupported method attempted between successful functions. The failed attempt does not change IR. Fresh repetitions produce identical modules and exactly four sorted, deduplicated intrinsic declarations. LLVM verifies these modules in all three configurations. This tests the existing emitter/module lifecycle, not production whole-program compilation or method calls.
+
+During test development, expected structural IDs were initially mislabeled as CIL020 instead of CFG004, and two unreachable mutation fragments initially lacked a terminating instruction, causing CFG005 before the intended semantic checks. The tests were corrected to assert the actual architectural boundary and to reach their intended malformed-opcode checks. No production error handling was changed or weakened. No confirmed production or existing infrastructure correctness defect was found.
+
+### Representative decoded CIL and LLVM
+
+Actual optimized Roslyn SelectBitsSingle CIL follows. Both fixture forms are inspected, but only this representative trace is reproduced here:
+
+```text
+IL_0000: ldc.i4.0
+IL_0001: stloc.0
+IL_0002: br.s IL_0032
+IL_0004: ldarg.0
+IL_0005: stloc.1
+IL_0006: ldarg.2
+IL_0007: switch IL_001a,IL_001e,IL_0022
+IL_0018: br.s IL_0026
+IL_001a: ldarg.1
+IL_001b: stloc.2
+IL_001c: br.s IL_0028
+IL_001e: ldarg.0
+IL_001f: stloc.2
+IL_0020: br.s IL_0028
+IL_0022: ldarg.1
+IL_0023: stloc.2
+IL_0024: br.s IL_0028
+IL_0026: ldarg.0
+IL_0027: stloc.2
+IL_0028: ldloc.2
+IL_0029: starg.s left
+IL_002b: ldloc.1
+IL_002c: starg.s right
+IL_002e: ldloc.0
+IL_002f: ldc.i4.1
+IL_0030: add
+IL_0031: stloc.0
+IL_0032: ldloc.0
+IL_0033: ldarg.3
+IL_0034: ldc.i4.7
+IL_0035: and
+IL_0036: blt.s IL_0004
+IL_0038: ldarg.0
+IL_0039: ret
+```
+
+Its pre-optimization LLVM module is:
+
+```llvm
+target triple = "thumbv7em-none-eabihf"
+
+define float @IntegratedFlow_SelectBitsSingle__Single_Single_Int32_Int32_B4CDD17E84E239EF(float %arg0, float %arg1, i32 %arg2, i32 %arg3) {
+entry:
+    %local0 = alloca i32
+    %local1 = alloca float
+    %local2 = alloca float
+    %local3 = alloca float
+    %local4 = alloca float
+    store i32 0, ptr %local0
+    store float 0x0000000000000000, ptr %local1
+    store float 0x0000000000000000, ptr %local2
+    store float %arg0, ptr %local3
+    store float %arg1, ptr %local4
+    br label %block0
+block0:
+    store i32 0, ptr %local0
+    br label %block8
+block1:
+    %tmp0 = load float, ptr %local3
+    store float %tmp0, ptr %local1
+    switch i32 %arg2, label %block2 [
+        i32 0, label %block3
+        i32 1, label %block4
+        i32 2, label %block5
+    ]
+block2:
+    br label %block6
+block3:
+    %tmp1 = load float, ptr %local4
+    store float %tmp1, ptr %local2
+    br label %block7
+block4:
+    %tmp2 = load float, ptr %local3
+    store float %tmp2, ptr %local2
+    br label %block7
+block5:
+    %tmp3 = load float, ptr %local4
+    store float %tmp3, ptr %local2
+    br label %block7
+block6:
+    %tmp4 = load float, ptr %local3
+    store float %tmp4, ptr %local2
+    br label %block7
+block7:
+    %tmp5 = load float, ptr %local2
+    store float %tmp5, ptr %local3
+    %tmp6 = load float, ptr %local1
+    store float %tmp6, ptr %local4
+    %tmp7 = load i32, ptr %local0
+    %tmp8 = add i32 %tmp7, 1
+    store i32 %tmp8, ptr %local0
+    br label %block8
+block8:
+    %tmp9 = load i32, ptr %local0
+    %tmp10 = and i32 %arg3, 7
+    %tmp11 = icmp slt i32 %tmp9, %tmp10
+    br i1 %tmp11, label %block1, label %block9
+block9:
+    %tmp12 = load float, ptr %local3
+    ret float %tmp12
+}
+```
+
+LLVM default<O2> promotes its local/argument storage and restructures the loop:
+
+```llvm
+; ModuleID = 'optimized.bc'
+source_filename = "method.ll"
+target datalayout = "e-m:e-p:32:32-Fi8-i64:64-v128:64:128-a:0:32-n32-S64"
+target triple = "thumbv7em-none-eabihf"
+
+; Function Attrs: nofree norecurse nosync nounwind memory(none)
+define float @IntegratedFlow_SelectBitsSingle__Single_Single_Int32_Int32_B4CDD17E84E239EF(float %arg0, float %arg1, i32 %arg2, i32 %arg3) local_unnamed_addr #0 {
+entry:
+  %tmp10 = and i32 %arg3, 7
+  %tmp112.not = icmp eq i32 %tmp10, 0
+  br i1 %tmp112.not, label %block9, label %block1
+
+block1:                                           ; preds = %entry
+  switch i32 %arg2, label %block6 [
+    i32 0, label %block7
+    i32 2, label %block7
+  ]
+
+block6:                                           ; preds = %block1
+  br label %block7
+
+block7:                                           ; preds = %block1, %block1, %block6
+  %local2.0 = phi float [ %arg0, %block6 ], [ %arg1, %block1 ], [ %arg1, %block1 ]
+  %exitcond.not = icmp eq i32 %tmp10, 1
+  br i1 %exitcond.not, label %block9, label %block1.1
+
+block1.1:                                         ; preds = %block7
+  switch i32 %arg2, label %block6.1 [
+    i32 0, label %block7.1
+    i32 2, label %block7.1
+  ]
+
+block6.1:                                         ; preds = %block1.1
+  br label %block7.1
+
+block7.1:                                         ; preds = %block6.1, %block1.1, %block1.1
+  %local2.0.1 = phi float [ %local2.0, %block6.1 ], [ %arg0, %block1.1 ], [ %arg0, %block1.1 ]
+  %exitcond.not.1 = icmp eq i32 %tmp10, 2
+  br i1 %exitcond.not.1, label %block9, label %block1.2
+
+block1.2:                                         ; preds = %block7.1
+  switch i32 %arg2, label %block6.2 [
+    i32 0, label %block7.2
+    i32 2, label %block7.2
+  ]
+
+block6.2:                                         ; preds = %block1.2
+  br label %block7.2
+
+block7.2:                                         ; preds = %block6.2, %block1.2, %block1.2
+  %local2.0.2 = phi float [ %local2.0.1, %block6.2 ], [ %local2.0, %block1.2 ], [ %local2.0, %block1.2 ]
+  %exitcond.not.2 = icmp eq i32 %tmp10, 3
+  br i1 %exitcond.not.2, label %block9, label %block1.3
+
+block1.3:                                         ; preds = %block7.2
+  switch i32 %arg2, label %block6.3 [
+    i32 0, label %block7.3
+    i32 2, label %block7.3
+  ]
+
+block6.3:                                         ; preds = %block1.3
+  br label %block7.3
+
+block7.3:                                         ; preds = %block6.3, %block1.3, %block1.3
+  %local2.0.3 = phi float [ %local2.0.2, %block6.3 ], [ %local2.0.1, %block1.3 ], [ %local2.0.1, %block1.3 ]
+  %exitcond.not.3 = icmp eq i32 %tmp10, 4
+  br i1 %exitcond.not.3, label %block9, label %block1.4
+
+block1.4:                                         ; preds = %block7.3
+  switch i32 %arg2, label %block6.4 [
+    i32 0, label %block7.4
+    i32 2, label %block7.4
+  ]
+
+block6.4:                                         ; preds = %block1.4
+  br label %block7.4
+
+block7.4:                                         ; preds = %block6.4, %block1.4, %block1.4
+  %local2.0.4 = phi float [ %local2.0.3, %block6.4 ], [ %local2.0.2, %block1.4 ], [ %local2.0.2, %block1.4 ]
+  %exitcond.not.4 = icmp eq i32 %tmp10, 5
+  br i1 %exitcond.not.4, label %block9, label %block1.5
+
+block1.5:                                         ; preds = %block7.4
+  switch i32 %arg2, label %block6.5 [
+    i32 0, label %block7.5
+    i32 2, label %block7.5
+  ]
+
+block6.5:                                         ; preds = %block1.5
+  br label %block7.5
+
+block7.5:                                         ; preds = %block6.5, %block1.5, %block1.5
+  %local2.0.5 = phi float [ %local2.0.4, %block6.5 ], [ %local2.0.3, %block1.5 ], [ %local2.0.3, %block1.5 ]
+  %exitcond.not.5 = icmp eq i32 %tmp10, 6
+  br i1 %exitcond.not.5, label %block9, label %block1.6
+
+block1.6:                                         ; preds = %block7.5
+  switch i32 %arg2, label %block6.6 [
+    i32 0, label %block9
+    i32 2, label %block9
+  ]
+
+block6.6:                                         ; preds = %block1.6
+  br label %block9
+
+block9:                                           ; preds = %block7, %block7.1, %block7.2, %block7.3, %block7.4, %block7.5, %block6.6, %block1.6, %block1.6, %entry
+  %local3.0.lcssa = phi float [ %arg0, %entry ], [ %local2.0, %block7 ], [ %local2.0.1, %block7.1 ], [ %local2.0.2, %block7.2 ], [ %local2.0.3, %block7.3 ], [ %local2.0.4, %block7.4 ], [ %local2.0.5, %block7.5 ], [ %local2.0.5, %block6.6 ], [ %local2.0.4, %block1.6 ], [ %local2.0.4, %block1.6 ]
+  ret float %local3.0.lcssa
+}
+
+attributes #0 = { nofree norecurse nosync nounwind memory(none) }
+```
+
+Representative serialized seeded composition CIL (seed C58B0002):
+
+```text
+IL_0000: ldarg.2
+IL_0001: ldc.i4.7
+IL_0002: and
+IL_0003: starg count
+IL_0007: ldc.i4.0
+IL_0008: stloc.0
+IL_0009: ldarg.0
+IL_000a: br IL_0090
+IL_000f: dup
+IL_0010: stloc.1
+IL_0011: ldarg.0
+IL_0012: ldc.i4 1912304059
+IL_0017: add
+IL_0018: starg value
+IL_001c: ldarg.1
+IL_001d: ldloc.0
+IL_001e: add
+IL_001f: ldc.i4.7
+IL_0020: and
+IL_0021: switch IL_003b,IL_0046,IL_0051,IL_005c
+IL_0036: br IL_005c
+IL_003b: ldc.i4 1912304059
+IL_0040: add
+IL_0041: br IL_0067
+IL_0046: ldc.i4 1379197444
+IL_004b: xor
+IL_004c: br IL_0067
+IL_0051: ldc.i4 1571677203
+IL_0056: mul
+IL_0057: br IL_0067
+IL_005c: ldc.i4 27
+IL_0061: shl
+IL_0062: br IL_0067
+IL_0067: ldarg.0
+IL_0068: xor
+IL_0069: ldloc.1
+IL_006a: ldc.i4 -690799005
+IL_006f: blt IL_007f
+IL_0074: ldc.i4 1912304059
+IL_0079: sub
+IL_007a: br IL_0085
+IL_007f: ldc.i4 1379197444
+IL_0084: xor
+IL_0085: ldloc.0
+IL_0086: ldc.i4.1
+IL_0087: add
+IL_0088: stloc.0
+IL_0089: ldarg.2
+IL_008a: ldc.i4.1
+IL_008b: sub
+IL_008c: starg count
+IL_0090: ldarg.2
+IL_0091: ldc.i4.0
+IL_0092: bgt IL_000f
+IL_0097: ret
+```
+
+### Numerical verification counts
+
+Tests compile each native module once per fixture/configuration and reuse strongly typed unmanaged delegates. Roslyn seeds are `0xC5800000 + index` in IntegratedDifferentialTests.Names order, with 1,024 full-width random inputs per case in addition to deterministic boundaries. All loop bounds derive from count & 7; the nested integer fixture additionally has a fixed three-iteration inner loop. Numerical counters increment only after comparing an actual executed result with its reference.
+
+| New native suite | Test cases per runner | Executed numerical results per runner |
+|---|---:|---:|
+| Ten Roslyn methods × ordinary/optimized × three configurations | 60 | 154,752 |
+| Sixteen serialized seeds × three configurations | 48 | 33,792 |
+| **Total** | **108** | **188,544** |
+
+Across Debug and Release runners this is **377,088** new numerical result checks. Module verification, unit tests, ARM decoding and structural assertions are excluded. Counts were summed from emitted TRX counters rather than extrapolated from test-case counts. Basic floating-point arithmetic does not use tolerance, and NaN equivalence is not applied to pure transport or A-25 integer results.
+
+### Cortex-M7 observations
+
+Ten optimized Roslyn methods and four serialized seeds are verified in all three configurations: 42 new ARM cases. The existing LLVM pipeline assembles and verifies the original module and verifies it after default<O2>/default<Os>. Debug uses backend O0; both optimized configurations use backend O2. ARM settings remain thumbv7em-none-eabihf, cortex-m7, +fp-armv8d16,-neon,-d32, hard float, -fp-contract=off. Independent C references use -ffreestanding -fwrapv -ffp-contract=off and -O0/-O2/-Os. Shift counts in C are explicitly masked; unsigned representations implement wrapping bit shifts without undefined negative signed shifts. The C saturation reference uses explicit NaN and range guards rather than unchecked out-of-range casts.
+
+Architecture, Thumb encoding, FPv5-D16 hard-float ABI, mixed signatures, complete instructions/mapped embedded data, floating precision and exact dependency rules all remain mandatory. LLVM-generated TBB tables and literal pools are decoded under the existing mapping-symbol rules; no parser weakening or target-specific lowering was introduced. Separate section sizes are logged for Citadel and Clang through llvm-size. None of the 42 integrated object pairs reported a separate .rodata section; embedded table/literal bytes remain included in .text/function decoding. Earlier 5.7 separate lookup-table coverage remains enabled.
+
+Representative function bytes/instructions are informational:
+
+| Fixture | Configuration | Citadel | Clang | Generated / retained LLVM allocas |
+|---|---|---:|---:|---:|
+| IntegerState | Debug | 206/96 | 202/94 | 4/4 |
+| IntegerState | Release | 226/76 | 226/76 | 4/0 |
+| IntegerState | ReleaseSmall | 226/76 | 120/48 | 4/0 |
+| ProcessSingle | Debug | 222/80 | 214/76 | 3/3 |
+| ProcessSingle | Release | 538/150 | 538/150 | 3/0 |
+| ProcessSingle | ReleaseSmall | 538/150 | 106/33 | 3/0 |
+| MixedPrecision | Debug | 224/77 | 206/70 | 9/9 |
+| MixedPrecision | Release | 252/77 | 248/76 | 9/0 |
+| MixedPrecision | ReleaseSmall | 252/77 | 70/21 | 9/0 |
+| Saturating | Debug | 220/77 | 464/166 | 3/3 |
+| Saturating | Release | 176/54 | 300/87 | 3/0 |
+| Saturating | ReleaseSmall | 176/54 | 240/65 | 3/0 |
+| Seed C58B0000 | Debug | 242/102 | 216/92 | 16/16 |
+| Seed C58B0000 | Release | 548/194 | 548/194 | 16/0 |
+| Seed C58B0000 | ReleaseSmall | 548/194 | 138/47 | 16/0 |
+
+For the reported ProcessSingle ReleaseSmall objects, llvm-size records .text=538, .ARM.exidx=8 and .ARM.attributes=67 for Citadel; Clang has .text=106, .ARM.exidx=8, .comment=45 and .ARM.attributes=71. Neither has a separate read-only lookup-data section. Metadata section totals are not treated as native function sizes.
+
+Identifiable Debug sub/add SP allocations are 32 bytes for IntegerState (Clang 32), 28 for ProcessSingle (Clang 24), 80 for MixedPrecision (Clang 72), and 28 for Saturating (Clang 56). In optimized IntegerState, both Citadel configurations preserve eight registers with `push.w {r4,r5,r6,r7,r8,r9,r10,lr}`: 32 bytes even though LLVM allocations disappeared. Clang Release matches that preservation set; Clang ReleaseSmall pushes five registers (20 bytes). The inspected optimized ProcessSingle, MixedPrecision and Saturating functions show neither an explicit local-frame SP adjustment nor push/pop. These are local instruction observations, not exact worst-case stack consumption or proof that the surrounding program needs no stack. D-081 and hardware execution requirements remain outstanding.
+
+All inspected optimized allocations are promoted; generated PHIs/selects are LLVM's transformations, not Citadel SSA construction. Examples include fourteen PHIs for ProcessSingle, one PHI/seven selects for MixedPrecision and eight PHIs/seven selects for representative seeded compositions. No unexpected runtime dependency was observed. Debug Citadel objects may retain exactly the existing __aeabi_unwind_cpp_pr0 metadata reference with the required EHABI relocation; no new runtime calls were permitted. Clang and optimized Citadel objects pass the existing no-unexpected-undefined-symbol checks. Physical Cortex-M7 execution and FPU environment configuration were not performed.
+
+ProcessSingle is a concrete size-optimization observation for future review: the loop shown in IntegratedFlow applies a mode-dependent multiply/add, subtraction, negation or division and clamps to [-16,16] up to seven times. LLVM 21.1.8 default<O2> and default<Os> both promote all three allocations but expand the Citadel loop to 538 bytes/150 instructions; Clang -O2 also produces those 538 bytes, while Clang -Os retains a 106-byte/33-instruction loop. The existing production/test optimization distinction and optsize/minsize investigation remain D-066/D-067. No new attribute or custom optimization was added, and no universal root cause is claimed from this observation.
+
+The retained Citadel ReleaseSmall machine-code prefix (original target addresses retained) is:
+
+```asm
+ands r1, r1, #0x7
+beq.w 0x218 <IntegratedFlow_ProcessSingle__Single_Single_Int32_Int32_24CA0A8964CCB85C+0x218> @ imm = #0x210
+and r0, r0, #0x3
+tbb [pc, r0]
+vmov.f32 s2, #2.500000e-01
+vmla.f32 s2, s1, s0
+b 0x2e <IntegratedFlow_ProcessSingle__Single_Single_Int32_Int32_24CA0A8964CCB85C+0x2e> @ imm = #0xe
+vneg.f32 s2, s0
+b 0x2e <IntegratedFlow_ProcessSingle__Single_Single_Int32_Int32_24CA0A8964CCB85C+0x2e> @ imm = #0x8
+vdiv.f32 s2, s0, s1
+b 0x2e <IntegratedFlow_ProcessSingle__Single_Single_Int32_Int32_24CA0A8964CCB85C+0x2e> @ imm = #0x2
+vsub.f32 s2, s0, s1
+vmov.f32 s0, #-1.600000e+01
+vcmp.f32 s2, s0
+vmrs APSR_nzcv, fpscr
+bmi 0x52 <IntegratedFlow_ProcessSingle__Single_Single_Int32_Int32_24CA0A8964CCB85C+0x52> @ imm = #0x14
+vmov.f32 s4, #1.600000e+01
+vmov.f32 s0, s2
+vcmp.f32 s2, s4
+vmrs APSR_nzcv, fpscr
+ble 0x52 <IntegratedFlow_ProcessSingle__Single_Single_Int32_Int32_24CA0A8964CCB85C+0x52> @ imm = #0x2
+; repeated optimized iteration regions continue
+```
+
+The complete Clang ReleaseSmall function is:
+
+```asm
+ands r1, r1, #0x7
+it eq
+bxeq lr
+vmov.f32 s2, #2.500000e-01
+vmov.f32 s4, #-1.600000e+01
+vmov.f32 s6, #1.600000e+01
+and r0, r0, #0x3
+tbb [pc, r0]
+vmov.f32 s8, s2
+vmla.f32 s8, s1, s0
+b 0x44 <Reference+0x44>   @ imm = #0x18
+nop
+nop
+nop
+vneg.f32 s8, s0
+b 0x44 <Reference+0x44>   @ imm = #0xc
+nop
+vdiv.f32 s8, s0, s1
+b 0x44 <Reference+0x44>   @ imm = #0x4
+nop
+vsub.f32 s8, s0, s1
+vmov.f32 s0, s4
+vcmp.f32 s8, s4
+vmrs APSR_nzcv, fpscr
+bmi 0x64 <Reference+0x64>   @ imm = #0x10
+vmov.f32 s0, s8
+vcmp.f32 s8, s6
+vmrs APSR_nzcv, fpscr
+ble 0x64 <Reference+0x64>   @ imm = #0x2
+vmov.f32 s0, s6
+subs r1, #0x1
+bne 0x18 <Reference+0x18>   @ imm = #-0x52
+bx lr
+```
+
+VMLA in these sequences is the separately rounded multiply/add instruction accepted by the existing ARM numerical policy; VFMA/VFMS and their fused variants remain rejected. Original and optimized LLVM contain no fast-math flags. Exact full CIL, original/optimized IR, function bytes, instruction lists and section observations are retained in the test reports for this concrete reproducer. Size and instruction differences remain informational under A-16, not correctness thresholds or a reason to add custom transformations.
+
+### Files and scope
+
+Files created (9):
+
+- `tests/Citadel.TestAssembly/IntegratedFlow.cs`
+- `tests/Citadel.Tests/CompositionProgram.cs`
+- `tests/Citadel.Tests/IntegratedFlowTests.cs`
+- `tests/Citadel.Tests/IntegratedRobustnessTests.cs`
+- `tests/Citadel.Tests/IntegratedReference.cs`
+- `tests/Citadel.Tests/Native/IntegratedDifferentialTests.cs`
+- `tests/Citadel.Tests/Native/CompositionDifferentialTests.cs`
+- `tests/Citadel.Tests/Native/IntegratedModuleTests.cs`
+- `tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.Integrated.cs`
+
+Files modified (5):
+
+- `tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.Transport.cs` — add separate section-size/symbol observations for integrated cases, preserving shared verification assertions.
+- `docs/milestones/05-control-flow.md` — append this report, preserving every earlier stage.
+- `docs/SUPPORTED.md` — record integrated verification without broadening capabilities.
+- `docs/ROADMAP.md` — mark 5.8 and Milestone 5 complete only after full verification; identify 6 as next planned stage.
+- `docs/DEFERRED.md` — resolve D-013 with its stable identifier; retain hardware/runtime/optimization/unsupported-feature debt and add the new observations to existing D-067.
+
+Production compiler files, AGENTS.md, architecture decisions, package/build configuration, README.md, CHANGELOG.md and docs/ARCHITECTURE.md are unchanged. With no demonstrated user-facing correctness change or architecture change, no changelog entry or architecture rewrite is needed. No release tag is created.
+
+### Full regression results and completion assessment
+
+The final focused suite passed **268** cases, including **61** retained earlier tests selected by the integration-name filter. New coverage totals **207** cases: 36 deterministic/transport unit cases, 18 robustness cases, 108 native numerical cases, three shared-emitter module verification cases and 42 Cortex-M7 cases. Baseline 4,838 coverage remains enabled.
+
+Verification on 2026-12-04:
+
+| Command | Result | Duration |
+|---|---|---|
+| `dotnet build -m:1` | Passed, zero warnings/errors | 00:00:00.99 |
+| `dotnet test -m:1 --no-build` | **5,045 passed**, zero failures/skips | **3m47s** |
+| `dotnet build -c Release -m:1` | Passed, zero warnings/errors | 00:00:07.92 |
+| `dotnet test -c Release -m:1 --no-build` | **5,045 passed**, zero failures/skips | **3m45s** |
+| `git diff --check` | Passed | — |
+
+Both full TRX reports independently contain 154,752 integrated Roslyn and 33,792 generated-program numerical checks. Final aggregation filters the exact new test classes and anchored counter labels. An initial reporting script matched an older suite's INTEGRATED-CHECKS suffix; its expected-total assertion caught the overcount before publication, and aggregation was corrected. No numerical test or expected result changed.
+
+All final source/test changes preceded these builds and full runs. Reports are `milestone58-debug.trx`, `milestone58-release.trx` and `milestone58-final-focused.trx` in the ignored test TestResults directory. Required LLVM/Clang tools, including llvm-size, were available. No full-suite test failure, skipped test or unexpected runtime dependency was observed. Production compiler source and architectural guidance remain unchanged, the earlier report prefix is preserved, all 104 stable deferred identifiers remain uniquely defined, and documentation links/code fences were checked.
+
+Following successful complete verification, Milestone 5's eight stages are complete for the current supported subset: comparisons, LLVM blocks, CIL graph construction, semantic stack/initialization analysis, branches, cross-block value transport, switch/loop support and integrated verification. This is representative, bounded verification rather than exhaustive ECMA-335 or C# compliance. D-013 is resolved by 5.8; D-011/D-012 retain their 5.7 resolution. No new architectural decision was required.
+
+Static calls/reachability and whole-program compilation, native integers/pointers/indirect memory, structures/references/objects, integer division/remainder, checked operations, floating remainder, exception handling, native linking/startup/runtime helpers, production optimization configuration, Cortex-M33 expansion and physical execution remain deferred. Known semantic-validation duplication, Debug transport storage costs, precise stack bounds, FPU/rounding/subnormal/exception behavior and measured optimization limitations remain outstanding. Review alone does not resolve those entries. Milestone 6 is next for review and planning; its implementation has not begun.

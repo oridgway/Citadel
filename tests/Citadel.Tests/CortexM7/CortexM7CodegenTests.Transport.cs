@@ -83,6 +83,13 @@ public sealed partial class CortexM7CodegenTests
                 this.output.WriteLine("Citadel ELF attributes, symbols and relocations:\n" + citadel.Elf);
                 this.output.WriteLine("Clang ELF attributes, symbols and relocations:\n" + clang.Elf);
             }
+            if (selection[0] == "Citadel.TestAssembly.IntegratedFlow" || selection[0] == "Example.Composition")
+            {
+                this.output.WriteLine("Citadel ELF symbols/relocations:\n" + citadel.Elf);
+                this.output.WriteLine("Citadel separate section sizes:\n" + tools.Run("llvm-size", directory, "--format=sysv", "method.o"));
+                this.output.WriteLine("Clang separate section sizes:\n" + tools.Run("llvm-size", directory, "--format=sysv", "reference.o"));
+            }
+
             CortexM7CodegenTests.VerifyArchitecture(citadel);
             CortexM7CodegenTests.VerifyArchitecture(clang);
             CortexM7CodegenTests.VerifyDependencies(citadel, optimization, true);

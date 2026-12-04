@@ -1,6 +1,6 @@
 # Citadel — Deferred Work
 
-**Baseline:** Milestone 5.7 completed; Milestone 5.8 pending.
+**Baseline:** Milestone 5 completed through stage 5.8; Milestone 6 is next planned.
 
 ## Purpose
 
@@ -168,16 +168,7 @@ References: A-26.
 
 | ID | Category | Deferred work |
 |---|---|---|
-| D-013 | Verification | Integrated control-flow verification |
 | D-014 | Planned | Exceptional control-flow graphs |
-
-### D-013 — Integrated control-flow verification
-
-Complete the Milestone 5 integrated regression and correctness review.
-
-Exercise combinations of arithmetic, conversions, storage, evaluation transport, conditional branches, loops and switch instructions.
-
-Target milestone: 5.8.
 
 ### D-014 — Exceptional control-flow graphs
 
@@ -661,6 +652,8 @@ Reproducer:
 - Clang -Os output: 16 bytes.
 - Citadel with optsize: 16 bytes.
 
+Milestone 5.8 adds integrated examples: ProcessSingle is 538 bytes/150 instructions under Citadel ReleaseSmall versus Clang -Os at 106 bytes/33 instructions; MixedPrecision is 252/77 versus 70/21. All inspected allocations are promoted. ProcessSingle's default<O2> output matches Clang -O2 at 538 bytes, but this observation alone does not establish a universal root cause. Source, CIL, representative IR/disassembly, pipeline and section sizes are recorded in the [5.8 report](milestones/05-control-flow.md#milestone-58--integrated-control-flow-verification-and-milestone-5-completion). No production attributes or optimization changes were made.
+
 Investigate appropriate use of `optsize` and potentially `minsize` when production optimization configurations are introduced.
 
 Do not modify evaluation transport or introduce custom optimization to address this discrepancy.
@@ -1035,10 +1028,14 @@ This register is not an exhaustive catalogue of unsupported C# or ECMA-335 featu
 
 ### D-012 — Comprehensive loop and switch verification
 
-**Resolved: Milestone 5.7.** Representative bounded native loops, exits, break/continue, nested loops/switches, backwards/self edges and loop-carried values are verified without introducing loop recognition or custom optimization. Detailed coverage and limitations remain in the [report](milestones/05-control-flow.md#milestone-57--loops-and-switch-statements). Integrated Milestone 5.8 verification remains D-013. Reference: A-50.
+**Resolved: Milestone 5.7.** Representative bounded native loops, exits, break/continue, nested loops/switches, backwards/self edges and loop-carried values are verified without introducing loop recognition or custom optimization. Detailed coverage and limitations remain in the [report](milestones/05-control-flow.md#milestone-57--loops-and-switch-statements). Integrated verification is tracked as D-013. Reference: A-50.
 
 
-The following previously deferred work has been addressed through Milestone 5.7:
+### D-013 — Integrated control-flow verification
+
+**Resolved: Milestone 5.8.** Integrated Roslyn and bounded seeded Cecil programs verify composition of primitive arithmetic/conversions, storage, evaluation transport, comparisons, branches, loops and switch. Both complete runners passed 5,045 tests, with 377,088 new native result checks across Debug/Release. See the [final Milestone 5 report](milestones/05-control-flow.md#milestone-58--integrated-control-flow-verification-and-milestone-5-completion). Representative verification does not resolve hardware execution, runtime policy, optimization, stack-bound or unsupported-feature entries.
+
+The following previously deferred work has been addressed through Milestone 5.8:
 
 | Work | Resolving milestone |
 |---|---|
@@ -1061,5 +1058,6 @@ The following previously deferred work has been addressed through Milestone 5.7:
 | Compatible stack merging and loop-carried values | 5.6 |
 | D-011 — Production switch lowering | 5.7 |
 | D-012 — Comprehensive loop and switch verification | 5.7 |
+| D-013 — Integrated control-flow verification | 5.8 |
 
 Explicit PHI construction was not required to resolve cross-block value transport. It remains a conditional architectural alternative rather than an unfinished correctness requirement.

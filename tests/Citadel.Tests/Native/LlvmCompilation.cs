@@ -9,26 +9,6 @@ internal static class LlvmCompilation
 {
     public static (string Symbol, string Bitcode, string BackendOptimization) Compile(string assemblyPath, string selector, TargetConfiguration target, NativeOptimization optimization, LlvmToolchain toolchain, string directory)
     {
-        string? pipeline;
-        string backend;
-        switch (optimization)
-        {
-            case NativeOptimization.Debug:
-                pipeline = null;
-                backend = "-O0";
-                break;
-            case NativeOptimization.Release:
-                pipeline = "default<O2>";
-                backend = "-O2";
-                break;
-            case NativeOptimization.ReleaseSmall:
-                pipeline = "default<Os>";
-                backend = "-O2";
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(optimization));
-        }
-
         DiagnosticCollection diagnostics = new DiagnosticCollection();
         if (!new CitadelCompiler().TryCompile(assemblyPath, selector, target, out string? ir, diagnostics))
         {
@@ -52,6 +32,32 @@ internal static class LlvmCompilation
             symbol = new SymbolMangler().Mangle(method);
         }
 
+        (string bitcode, string backend) = LlvmCompilation.CompileIr(ir!, optimization, toolchain, directory);
+        return (symbol, bitcode, backend);
+    }
+
+    public static (string Bitcode, string BackendOptimization) CompileIr(string ir, NativeOptimization optimization, LlvmToolchain toolchain, string directory)
+    {
+        string? pipeline;
+        string backend;
+        switch (optimization)
+        {
+            case NativeOptimization.Debug:
+                pipeline = null;
+                backend = "-O0";
+                break;
+            case NativeOptimization.Release:
+                pipeline = "default<O2>";
+                backend = "-O2";
+                break;
+            case NativeOptimization.ReleaseSmall:
+                pipeline = "default<Os>";
+                backend = "-O2";
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(optimization));
+        }
+
         File.WriteAllText(Path.Combine(directory, "method.ll"), ir);
         toolchain.Run("llvm-as", directory, "method.ll", "-o", "method.bc");
         toolchain.Run("opt", directory, "-passes=verify", "-disable-output", "method.bc");
@@ -63,6 +69,6 @@ internal static class LlvmCompilation
             bitcode = "optimized.bc";
         }
 
-        return (symbol, bitcode, backend);
+        return (bitcode, backend);
     }
 }

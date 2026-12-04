@@ -1055,6 +1055,110 @@ Verification on 2026-12-04: Debug and Release builds passed with zero warnings/e
 
 Control flow remains unsupported: no CIL branches, loops, switch, basic-block infrastructure, PHI nodes or stack merging. Reference/pointer comparisons, native-sized integer comparisons, general calls, implicit conversions and exception handling remain deferred. Earlier milestone sections describe their historical scope.
 
+## Milestone 5.2 — LLVM basic-block infrastructure
+
+The LLVM emitter supports multiple basic blocks, explicit unconditional and conditional branches, and multiple returns. This is emitter infrastructure only: the production CIL translator still rejects CIL branches, loops and switch instructions. Its existing straight-line output remains unchanged.
+
+A-31 uses immutable `LlvmBlock` handles containing a deterministic name and an internal function identity. The public API exposes no arbitrary-label constructor. The four new APIs are:
+
+```csharp
+public LlvmBlock CreateBlock()
+public void BeginBlock(LlvmBlock block)
+public void Branch(LlvmBlock destination)
+public void ConditionalBranch(LlvmValue condition, LlvmBlock trueDestination, LlvmBlock falseDestination)
+```
+
+`CreateBlock` reserves `block0`, `block1`, and so on without emitting text. Numbering restarts per function. Reservation is allowed before or after the current block terminates and does not close the allocation phase. Parameter, temporary, storage and block prefixes are distinct. Default, foreign and previous-function handles are rejected.
+
+`BeginFunction` opens `entry` automatically. `BeginBlock` requires the current block to be terminated and the requested block to be reserved, owned by this function and not previously emitted. There is no implicit fall-through. Branches support forward, backward and self-loop targets; the entry block has no public destination handle. Conditional branches require a validated I1 constant, parameter or same-block temporary, without implicit conversion. Both destinations may be identical. Every branch operand is validated before text or termination state changes.
+
+Each emitted block must have exactly one terminator. A return terminates its block rather than closing the function. `EndFunction` requires a terminated current block and every reserved block emitted exactly once. Failed completion leaves the function open so the caller can finish it; `GetIr` rejects incomplete functions. Serialization remains sequential, with no independent block buffers or LLVM instruction object model.
+
+A-32 preserves entry-block allocation: all local allocations precede ordinary instructions, initialization is explicit, and beginning another block never reopens allocation. Valid entry-block storage handles work throughout the function. Storage-based fixtures initialize once and explicitly branch to executable blocks, so loop backedges do not repeat initialization. CIL initialization-block selection and shared control-flow translation remain subsequent milestones.
+
+A-33 adds an internal function-owner token to parameter and temporary `LlvmValue` instances. Constants remain public, immutable and independent of function ownership. Public textual construction such as `new LlvmValue(LlvmType.I32, "%tmp0")` does not create an authorized SSA reference, even when a current value has that name and type. Foreign and stale values are rejected even when names match.
+
+The emitter's definition table records representation and defining block; parameters have function-wide availability, while ordinary temporaries are usable only in their defining block. This includes local-load results, arithmetic, comparisons, conversions, floating negation and intrinsic results. Even a dominating entry-block temporary is rejected in another block. Carry values between blocks through parameters or explicit local storage for now. Local handles and loaded SSA values remain distinct. No dominance analysis or PHI construction is implemented by Citadel.
+
+Representative emitted integer maximum:
+
+```llvm
+define i32 @Maximum(i32 %arg0, i32 %arg1) {
+entry:
+    %tmp0 = icmp sgt i32 %arg0, %arg1
+    br i1 %tmp0, label %block0, label %block1
+block0:
+    ret i32 %arg0
+block1:
+    ret i32 %arg1
+}
+```
+
+Representative conditional assignment through shared local storage:
+
+```llvm
+define i32 @Assignment(i32 %arg0, i32 %arg1) {
+entry:
+    %local0 = alloca i32
+    store i32 0, ptr %local0
+    br label %block0
+block0:
+    %tmp0 = icmp sgt i32 %arg0, 0
+    br i1 %tmp0, label %block1, label %block2
+block1:
+    store i32 %arg1, ptr %local0
+    br label %block3
+block2:
+    %tmp1 = sub i32 0, %arg1
+    store i32 %tmp1, ptr %local0
+    br label %block3
+block3:
+    %tmp2 = load i32, ptr %local0
+    ret i32 %tmp2
+}
+```
+
+Observed O2 assignment body on x86-64 and Cortex-M7 (attributes omitted):
+
+```llvm
+entry:
+  %tmp0 = icmp sgt i32 %arg0, 0
+  %tmp1 = sub i32 0, %arg1
+  %local0.0 = select i1 %tmp0, i32 %arg1, i32 %tmp1
+  ret i32 %local0.0
+```
+
+LLVM also replaces the maximum fixture with `llvm.smax.i32`, and optimizes the finite summation loop into arithmetic and a conditional return path. LLVM may introduce PHI nodes and verified cross-block references during optimization; that does not add PHI construction or dominance analysis to Citadel's emitter. Generated code, sizes and instruction sequences are observations, not correctness requirements.
+
+Actual Cortex-M7 Release output for the maximum and assignment fixtures:
+
+```asm
+; Maximum: 8 bytes
+cmp r0, r1
+it le
+movle r0, r1
+bx lr
+
+; Assignment: 10 bytes
+cmp r0, #0x0
+it le
+rsble r1, r1, #0
+mov r0, r1
+bx lr
+```
+
+The optimized Loop fixture includes `blt`, `umull`, shifts and conditional return paths. The Debug fixtures retain explicit branches and natural-width storage operations; byte and halfword storage fixtures check `strb`/`ldrb` and `strh`/`ldrh`. Selection fixtures check `vcmp.f32` and `vcmp.f64` precision. LLVM is allowed to remove branches, promote storage and restructure loops.
+
+Nine emitter-generated fixtures cover maximum, Single selection, Double selection, shared assignment, a finite storage-based summation loop, a terminating forward/backward branch function, a nonterminating self-loop, and byte/halfword shared storage. All nine are assembled and LLVM-verified under Debug, Release and ReleaseSmall optimization on x86-64 and Cortex-M7; optimized modules are verified again. The self-loop is verified but never executed.
+
+Terminating x86-64 fixtures use typed unmanaged delegates and independent references. Integer cases include both branch paths, equal operands, signed extrema and narrowing boundaries. Floating selection compares exact returned bits, including signed zero and selected quiet/signaling NaN payloads, without NaN-result equivalence shortcuts. Loop cases include negative/zero bounds and one/multiple iterations. Per native optimization, four integer-pair fixtures contribute 1,156 results, two floating selection fixtures contribute 392, Loop contributes 10 and Backward contributes 5: **4,689 new exact native result checks per runner build**, or **9,378 across Debug and Release runners**.
+
+Cortex-M7 checks cover ARMv7E-M/Thumb/VFPv5-D16 hard-float attributes, complete function instruction/literal decoding, conditional and unconditional control transfers, natural storage widths, floating precision and unexpected dependencies. The existing exact Debug EHABI metadata dependency policy remains; no new runtime libraries or arithmetic helper dependencies were found in verification. Physical Cortex-M7 execution and floating-point exception/trapping behavior remain unverified.
+
+Verification on 2026-12-04: Debug and Release builds passed with zero warnings/errors. Debug passed all 3,000 tests in 2m58s; Release passed all 3,000 tests in 2m52s, with zero failures or skips. This preserves the 2,917-test Milestone 5.1 baseline and adds 83 block-infrastructure cases, including 27 x86-64 and 27 Cortex-M7 fixture/configuration cases. `git diff --check` passed.
+
+Limitations and technical debt: ordinary SSA temporaries cannot cross blocks even when dominance would permit it; there is no cross-path local initialization analysis or general emitter memory-initialization validation. Callers must explicitly initialize storage before reading it, including on every relevant path. CIL control-flow translation, CFG construction, evaluation-stack dataflow/merging, PHI construction, switch support and exception infrastructure remain unimplemented. No packages or production external-tool dependencies were added.
+
 ## Output file safety
 
 File output is rejected if normalized input and output paths match, including symbolic links in file or directory components. Windows and macOS comparisons conservatively ignore case; other hosts use ordinal case-sensitive comparison. This can reject distinct case-sensitive paths on macOS or Windows. Unusual case-insensitive mounts on other hosts, Windows short-name/device aliases, and hard-link identity are not detected portably. Paths are lexically normalized before resolving links; this is not a complete filesystem identity check.

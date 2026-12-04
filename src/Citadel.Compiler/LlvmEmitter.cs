@@ -4,14 +4,17 @@ using System.Text;
 
 namespace Citadel.Compiler;
 
-/// <summary>Emits single-entry-block functions with supported integer, floating-point or void returns.</summary>
+/// <summary>Emits typed basic blocks with supported integer, floating-point or void returns.</summary>
 public sealed class LlvmEmitter
 {
     private readonly StringBuilder output;
     private readonly HashSet<string> functionNames = new HashSet<string>(StringComparer.Ordinal);
-    private readonly Dictionary<string, LlvmType> localTypes = new Dictionary<string, LlvmType>(StringComparer.Ordinal);
+    private readonly Dictionary<string, (LlvmType Type, string? Block)> definitions = new Dictionary<string, (LlvmType Type, string? Block)>(StringComparer.Ordinal);
     private readonly List<LlvmValue> parameters = new List<LlvmValue>();
     private readonly SortedDictionary<string, string> intrinsicDeclarations = new SortedDictionary<string, string>(StringComparer.Ordinal);
+    private readonly Dictionary<string, bool> blocks = new Dictionary<string, bool>(StringComparer.Ordinal);
+    private string currentBlock = "entry";
+    private int nextBlock;
     private bool functionOpen;
     private bool terminated;
     private LlvmType returnType;
@@ -199,7 +202,10 @@ public sealed class LlvmEmitter
             throw new InvalidOperationException($"Function '{name}' has already been defined.");
         }
 
-        this.localTypes.Clear();
+        this.definitions.Clear();
+        this.blocks.Clear();
+        this.currentBlock = "entry";
+        this.nextBlock = 0;
         this.parameters.Clear();
         this.nextTemporary = 0;
         this.nextLocal = 0;
@@ -217,13 +223,78 @@ public sealed class LlvmEmitter
             }
 
             string operand = "%arg" + index.ToString(CultureInfo.InvariantCulture);
-            LlvmValue parameter = new LlvmValue(parameterTypes[index].Type, operand);
+            LlvmValue parameter = new LlvmValue(parameterTypes[index].Type, operand, this.functionOwner);
             this.parameters.Add(parameter);
-            this.localTypes.Add(operand, parameter.Type);
+            this.definitions.Add(operand, (parameter.Type, null));
             this.output.Append(LlvmEmitter.FormatType(parameter.Type)).Append(' ').Append(LlvmEmitter.FormatExtension(parameterTypes[index].Extension)).Append(operand);
         }
 
         this.output.Append(") {\nentry:\n");
+    }
+
+    public LlvmBlock CreateBlock()
+    {
+        this.RequireFunctionState();
+        string name = "block" + this.nextBlock.ToString(CultureInfo.InvariantCulture);
+        this.nextBlock = checked(this.nextBlock + 1);
+        this.blocks.Add(name, false);
+        return new LlvmBlock(name, this.functionOwner!);
+    }
+
+    public void BeginBlock(LlvmBlock block)
+    {
+        this.RequireFunctionState();
+        if (!this.terminated)
+        {
+            throw new InvalidOperationException("Terminate the current block before beginning another block.");
+        }
+
+        this.ValidateBlock(block);
+        if (this.blocks[block.Name])
+        {
+            throw new InvalidOperationException("A basic block may only be emitted once.");
+        }
+
+        this.blocks[block.Name] = true;
+        this.currentBlock = block.Name;
+        this.terminated = false;
+        this.allocationPhase = false;
+        this.output.Append(block.Name).Append(":\n");
+    }
+
+    public void Branch(LlvmBlock destination)
+    {
+        this.RequireInstructionState();
+        this.ValidateBlock(destination);
+        this.BeginInstruction().Append("br label %").Append(destination.Name).Append('\n');
+        this.terminated = true;
+    }
+
+    public void ConditionalBranch(LlvmValue condition, LlvmBlock trueDestination, LlvmBlock falseDestination)
+    {
+        this.RequireInstructionState();
+        this.ValidateOperand(condition, LlvmType.I1);
+        this.ValidateBlock(trueDestination);
+        this.ValidateBlock(falseDestination);
+        this.BeginInstruction().Append("br i1 ").Append(condition.Operand).Append(", label %").Append(trueDestination.Name).Append(", label %").Append(falseDestination.Name).Append('\n');
+        this.terminated = true;
+    }
+
+    private void RequireFunctionState()
+    {
+        if (!this.functionOpen)
+        {
+            throw new InvalidOperationException("An open function is required.");
+        }
+    }
+
+    private void ValidateBlock(LlvmBlock block)
+    {
+        if (block.Owner == null || !object.ReferenceEquals(block.Owner, this.functionOwner)
+            || string.IsNullOrEmpty(block.Name) || !this.blocks.ContainsKey(block.Name))
+        {
+            throw new ArgumentException("The block must be reserved by the current function of this emitter.", nameof(block));
+        }
     }
 
     public LlvmLocal AllocateLocal(LlvmType storageType)
@@ -247,9 +318,9 @@ public sealed class LlvmEmitter
         this.ValidateLocal(local);
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
-        this.localTypes.Add(operand, local.StorageType);
+        this.definitions.Add(operand, (local.StorageType, this.currentBlock));
         this.BeginInstruction().Append(operand).Append(" = load ").Append(LlvmEmitter.FormatType(local.StorageType)).Append(", ptr ").Append(local.Operand).Append('\n');
-        return new LlvmValue(local.StorageType, operand);
+        return new LlvmValue(local.StorageType, operand, this.functionOwner!);
     }
 
     public void StoreLocal(LlvmLocal local, LlvmValue value)
@@ -403,9 +474,9 @@ public sealed class LlvmEmitter
         this.ValidateOperand(value, type);
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
-        this.localTypes.Add(operand, type);
+        this.definitions.Add(operand, (type, this.currentBlock));
         this.BeginInstruction().Append(operand).Append(" = fneg ").Append(LlvmEmitter.FormatType(type)).Append(' ').Append(value.Operand).Append('\n');
-        return new LlvmValue(type, operand);
+        return new LlvmValue(type, operand, this.functionOwner!);
     }
 
     public LlvmValue SignedIntegerToFloat(LlvmValue value, LlvmType destinationType)
@@ -474,9 +545,9 @@ public sealed class LlvmEmitter
         this.intrinsicDeclarations.TryAdd(name, "declare " + destination + " @" + name + "(" + source + ")\n");
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
-        this.localTypes.Add(operand, destinationType);
+        this.definitions.Add(operand, (destinationType, this.currentBlock));
         this.BeginInstruction().Append(operand).Append(" = call ").Append(destination).Append(" @").Append(name).Append('(').Append(source).Append(' ').Append(value.Operand).Append(")\n");
-        return new LlvmValue(destinationType, operand);
+        return new LlvmValue(destinationType, operand, this.functionOwner!);
     }
 
     private static string FormatExtension(LlvmExtension extension)
@@ -588,9 +659,9 @@ public sealed class LlvmEmitter
         this.ValidateOperand(right, left.Type);
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
-        this.localTypes.Add(operand, LlvmType.I1);
+        this.definitions.Add(operand, (LlvmType.I1, this.currentBlock));
         this.BeginInstruction().Append(operand).Append(" = ").Append(opcode).Append(' ').Append(predicate).Append(' ').Append(LlvmEmitter.FormatType(left.Type)).Append(' ').Append(left.Operand).Append(", ").Append(right.Operand).Append('\n');
-        return new LlvmValue(LlvmType.I1, operand);
+        return new LlvmValue(LlvmType.I1, operand, this.functionOwner!);
     }
 
     public LlvmValue SignExtend(LlvmValue value, LlvmType destination)
@@ -626,9 +697,9 @@ public sealed class LlvmEmitter
     {
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
-        this.localTypes.Add(operand, destination);
+        this.definitions.Add(operand, (destination, this.currentBlock));
         this.BeginInstruction().Append(operand).Append(" = ").Append(opcode).Append(' ').Append(LlvmEmitter.FormatType(value.Type)).Append(' ').Append(value.Operand).Append(" to ").Append(LlvmEmitter.FormatType(destination)).Append('\n');
-        return new LlvmValue(destination, operand);
+        return new LlvmValue(destination, operand, this.functionOwner!);
     }
 
     private static LlvmType GetIntegerType(LlvmValue value)
@@ -648,9 +719,9 @@ public sealed class LlvmEmitter
         this.ValidateOperand(right, type);
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
-        this.localTypes.Add(operand, type);
+        this.definitions.Add(operand, (type, this.currentBlock));
         this.BeginInstruction().Append(operand).Append(" = ").Append(opcode).Append(' ').Append(LlvmEmitter.FormatType(type)).Append(' ').Append(left.Operand).Append(", ").Append(right.Operand).Append('\n');
-        return new LlvmValue(type, operand);
+        return new LlvmValue(type, operand, this.functionOwner!);
     }
 
     public void Return(LlvmValue value)
@@ -685,6 +756,11 @@ public sealed class LlvmEmitter
             throw new InvalidOperationException("An open function with a terminating instruction is required.");
         }
 
+        if (this.blocks.Values.Any(emitted => !emitted))
+        {
+            throw new InvalidOperationException("Every reserved block must be emitted before completing the function.");
+        }
+
         this.output.Append("}\n");
         this.functionOpen = false;
     }
@@ -708,7 +784,7 @@ public sealed class LlvmEmitter
     {
         if (!this.functionOpen || this.terminated)
         {
-            throw new InvalidOperationException("Instructions require an open, unterminated function.");
+            throw new InvalidOperationException("Instructions require an open function and an unterminated current block.");
         }
     }
 
@@ -721,11 +797,7 @@ public sealed class LlvmEmitter
 
         if (value.Operand.StartsWith('%'))
         {
-            if (!this.localTypes.TryGetValue(value.Operand, out LlvmType type) || type != value.Type)
-            {
-                throw new ArgumentException("The operand must reference a defined local value of the same type.", nameof(value));
-            }
-
+            this.ValidateSsa(value);
             return;
         }
 
@@ -772,11 +844,35 @@ public sealed class LlvmEmitter
         }
 
         if ((expectedType != LlvmType.Float && expectedType != LlvmType.Double)
-            || value.Type != expectedType || string.IsNullOrEmpty(value.Operand)
-            || !((this.localTypes.TryGetValue(value.Operand, out LlvmType actualType) && actualType == expectedType)
-                || (expectedType == LlvmType.Float ? LlvmEmitter.IsFloatConstant(value.Operand) : LlvmEmitter.IsDoubleConstant(value.Operand))))
+            || value.Type != expectedType || string.IsNullOrEmpty(value.Operand))
         {
-            throw new ArgumentException("A defined floating-point local of matching precision or an exact hexadecimal constant is required.", nameof(value));
+            throw new ArgumentException("A floating-point operand of matching precision is required.", nameof(value));
+        }
+
+        if (value.Operand.StartsWith('%'))
+        {
+            this.ValidateSsa(value);
+            return;
+        }
+
+        if (!(expectedType == LlvmType.Float ? LlvmEmitter.IsFloatConstant(value.Operand) : LlvmEmitter.IsDoubleConstant(value.Operand)))
+        {
+            throw new ArgumentException("An exact hexadecimal floating-point constant is required.", nameof(value));
+        }
+    }
+
+    private void ValidateSsa(LlvmValue value)
+    {
+        if (value.Owner == null || !object.ReferenceEquals(value.Owner, this.functionOwner)
+            || !this.definitions.TryGetValue(value.Operand, out (LlvmType Type, string? Block) definition)
+            || definition.Type != value.Type)
+        {
+            throw new ArgumentException("The SSA operand must be defined by the current function with the same type.", nameof(value));
+        }
+
+        if (definition.Block != null && definition.Block != this.currentBlock)
+        {
+            throw new ArgumentException("Ordinary SSA temporaries may only be used in their defining block.", nameof(value));
         }
     }
 

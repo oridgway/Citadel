@@ -1,8 +1,8 @@
 namespace Citadel.Compiler;
 
 /// <summary>
-/// A typed LLVM operand. Local SSA values belong exclusively to the function
-/// context that created them and must never be reused in another function.
+/// A typed LLVM operand. Constants are independent of function ownership.
+/// SSA values are created by the emitter and retain their function identity.
 /// </summary>
 public readonly struct LlvmValue
 {
@@ -17,6 +17,15 @@ public readonly struct LlvmValue
         this.Type = type;
         this.Operand = operand;
     }
+
+    internal LlvmValue(LlvmType type, string operand, object owner)
+        : this(type, operand)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        this.Owner = owner;
+    }
+
+    internal object? Owner { get; }
 
     public LlvmType Type { get; }
 

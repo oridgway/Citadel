@@ -1,0 +1,121 @@
+# Citadel — Native compilation and verification
+
+These reports describe the implementation state at the relevant development stage. Later functionality must not be inferred to have existed earlier. Original technical evidence and historical limitations are preserved; consult [supported features](../SUPPORTED.md) and [architecture](../ARCHITECTURE.md) for the current implementation. Cross-cutting introductory material was maintained cumulatively in the former README through Milestone 5.6; it is retained here as captured, rather than presented as a reconstructed early-stage report.
+
+[Roadmap](../ROADMAP.md) · [Deferred work](../DEFERRED.md) · [Project introduction](../../README.md)
+
+## Native smoke tests
+
+Native tests currently require a Linux x86-64 test process, .NET 10, and `llvm-as`, `opt`, `llc`, and `clang` on PATH, plus a working host linker and C development toolchain. Nothing is installed automatically. Missing tools and unsupported hosts cause explicit test failures. The toolchain process tests also compile a small host C helper to exercise exit codes, output capture, child termination and paths containing spaces.
+
+```sh
+dotnet build
+dotnet test --filter "Category!=Native&Category!=CortexM7"
+dotnet build -c Release
+dotnet test -c Release --filter "Category!=Native&Category!=CortexM7"
+dotnet test --filter "Category=Native"
+dotnet test -c Release --filter "Category=Native"
+```
+
+Ordinary unit tests do not require LLVM. Tests that invoke external tools or generated native functions carry `Category=Native`. Use `--logger "console;verbosity=detailed"` to see tool versions and managed/native comparisons.
+
+The test project's `BuildOptimizedNativeFixture` target builds the existing `Citadel.TestAssembly` project a second time with `Optimize=true`, separate `obj/NativeFixture/<Configuration>/` intermediates, and output under the test runner's `NativeFixture/` directory. This creates optimized Roslyn CIL regardless of the runner's Debug/Release configuration. The ordinary project reference is unchanged, so Debug-branch rejection regressions still exercise the original Debug assembly. No extra project or external tool is needed for the fixture build.
+
+`NativeCompiler` calls the production compiler and symbol mangler, then runs the following commands without a shell in a unique temporary directory (whose name includes spaces):
+
+```sh
+llvm-as method.ll -o method.bc
+opt -passes=verify -disable-output method.bc
+# Release: default<O2>; ReleaseSmall: default<Os>; Debug omits these two steps.
+opt '-passes=default<O2>' method.bc -o optimized.bc
+opt -passes=verify -disable-output optimized.bc
+# Debug uses method.bc and -O0; both Release configurations use -O2.
+llc optimized.bc -mtriple=x86_64-unknown-linux-gnu -mcpu=x86-64 -relocation-model=pic -O2 -filetype=obj -o method.o
+clang -shared -nostdlib -Wl,--no-undefined method.o -o method.so
+```
+
+All tool arguments use `ProcessStartInfo.ArgumentList`; stdout and stderr drain concurrently. Each invocation has a 30-second timeout by default, with process-tree termination and at most five additional seconds to reap/capture after timeout. Failures report the executable, arguments, exit status and captured streams. Tests can select a shorter bounded timeout. Descendant termination is best effort using .NET process-tree APIs; this is not a process sandbox. Native library loading and function execution do not have an isolation boundary or execution timeout.
+
+`NativeModule` owns the library and compilation directory. Callers must dispose it, normally with `using`; it unloads the library before deleting artifacts. Disposal is idempotent, failed deletion is reported and may be retried by calling Dispose again, and function resolution after disposal is rejected. Delegates are valid only while their module is alive and undisposed. There is no finalizer. Native faults can terminate the test process; these tests do not deliberately invoke crashing code.
+
+Smoke tests compare managed Add results (including unchecked overflow) and exactly representable Process products under Debug, Release and ReleaseSmall native optimization. Binary32 comparisons use exact bits, including signed zero; any two NaNs are equivalent without a payload/sign requirement. No numerical tolerances are used. x86-64 testing supplements rather than replaces future Cortex-M7 execution tests, including FPU, rounding and subnormal configuration checks.
+
+## Native differential coverage
+
+`IntegerDifferentialTests` and `FloatDifferentialTests` reuse the optimized fixture and existing native pipeline, compiling each method once per native optimization configuration and reusing its strongly typed delegate for every input. The ordinary Debug fixture and all existing smoke/infrastructure tests are retained. Integer Add, Multiply and MultiplyAdd use explicit unchecked wrapping expressions. FloatMultiplyAdd is ordinary `a * b + c`, not fused arithmetic.
+
+Each method/configuration receives 10,000 random input sets from a fixed SplitMix64 sequence. Each draw advances a 64-bit state with explicitly unchecked arithmetic and samples the low 32 output bits. Integers use the complete signed representation range; floats reinterpret the raw bits with `BitConverter.Int32BitsToSingle`, including non-finite and subnormal inputs. The generator has a golden-sequence unit test so reproduction does not depend on a future .NET Random implementation.
+
+| Method | Seed (hex) | Deterministic cases | Random cases | Total per configuration |
+|---|---|---:|---:|---:|
+| Add | 1ADD0001 | 324 | 10,000 | 10,324 |
+| Multiply | 1ADD0002 | 324 | 10,000 | 10,324 |
+| MultiplyAdd | 1ADD0003 | 5,832 | 10,000 | 15,832 |
+| FloatAdd | F10A0001 | 1,296 | 10,000 | 11,296 |
+| Process | F10A0002 | 1,296 | 10,000 | 11,296 |
+| FloatMultiplyAdd | F10A0003 | 46,660 | 10,000 | 56,660 |
+
+The same seeds are used for Debug, Release and ReleaseSmall. The six methods in this table contribute 347,196 native differential comparisons per runner build, or 694,392 across Debug and Release runner verification, excluding the retained smoke comparisons and the additional integer-constant cases described below. Test output reports aggregate counts and elapsed time, not individual successful random cases. Failures include the managed method identity, native optimization, seed or deterministic phase, case index, original operands and expected/actual results. Binary32 values include hexadecimal representations; a failing raw-bit input can be pasted directly into a deterministic regression without replaying the random sequence.
+
+Integer edge sets form full pair/triple Cartesian products of 18 values: zero, signed one, extrema and adjacent boundaries, positive/negative powers of two and alternating bit patterns. These include signed and intermediate multiplication/addition overflow. Float edge sets form full pair/triple products of 36 raw representations: signed zeros, ordinary values and neighbors, infinities, multiple quiet/signaling NaN patterns, maximum finite values, normal/subnormal boundaries and adjacent subnormals, and rounding ties. They exercise overflow, underflow, invalid operations, cancellation and signed-zero propagation. Four extra multiply-add vectors explicitly distinguish separate rounding from fusion; known separate results are asserted against the managed reference before it is used for the general corpus, and `MathF.FusedMultiplyAdd` must produce a different result for those vectors.
+
+These tests run on Linux x86-64 and assume the expected host floating-point environment: normal round-to-nearest/ties-to-even arithmetic, gradual underflow rather than flush-to-zero, and the ordinary managed runtime's exception environment. Tests do not change global floating-point state. NaN result payloads and signs are not compared. Agreement is not proof of Cortex-M7 FPU configuration, exception behavior or hardware numerical correctness, nor exhaustive ECMA-335 compliance.
+
+## Cortex-M7 code generation verification
+
+`CortexM7CodegenTests` exercises Add, Multiply, MultiplyAdd, FloatAdd, Process and FloatMultiplyAdd, plus representative integer, Single and Double constant returns, constant arithmetic, subtraction, negation and floating-point division, under Debug, Release and ReleaseSmall native optimization. It requires the existing LLVM/Clang tools plus `llvm-objdump`, `llvm-readelf` and `llvm-nm` on PATH. Missing tools fail explicitly. No physical hardware, emulator or board connection is used.
+
+```sh
+dotnet test --filter "Category=CortexM7"
+dotnet test -c Release --filter "Category=CortexM7"
+```
+
+Add `--logger "console;verbosity=detailed"` for actual disassembly, symbol-bounded function bytes, sizes, instruction counts, equality observations, undefined symbols and numeric ARM build attributes. Ordinary unit tests continue to exclude both Native and CortexM7 categories and do not need LLVM.
+
+The target is `thumbv7em-none-eabihf`, Cortex-M7, AAPCS VFP hard-float, with FPv5-D16 (single/double-capable FPU, 32 S/16 D registers, no NEON). This fits the i.MX RT1062: NXP's [RT1060 datasheet](https://www.nxp.com/docs/en/nxp/data-sheets/IMXRT1060CEC.pdf) lists RT1062 variants and the VFPv5 FPU; the NXP [RT1060 reference manual, Rev. 3, section 2.2](https://www.pjrc.com/teensy/IMXRT1060RM_rev3.pdf#page=31) specifies single- and double-precision support. LLVM represents FPv5-D16 as `+fp-armv8d16`; the tests also disable NEON and D32 explicitly. Double CIL operations now use this same FPU configuration.
+
+The managed compilation, symbol selection, assembly, verification and IR optimization stages are shared with x86-64 tests through the test-only `LlvmCompilation` helper. ARM objects are inspected as relocatable files and never placed in `NativeModule` or loaded into the host process. Reference C is kept separately in `CortexM7/ArithmeticReference.c` and copied to test output.
+
+After the shared verified-bitcode stage, the actual commands are:
+
+```sh
+llc optimized.bc -mtriple=thumbv7em-none-eabihf -mcpu=cortex-m7 \
+  -mattr=+fp-armv8d16,-neon,-d32 -float-abi=hard -fp-contract=off \
+  -O2 -filetype=obj -o method.o
+clang --target=thumbv7em-none-eabihf -mcpu=cortex-m7 -mthumb \
+  -mfpu=fpv5-d16 -mfloat-abi=hard -mabi=aapcs -O2 \
+  -fwrapv -ffreestanding -ffp-contract=off -c ArithmeticReference.c -o reference.o
+llvm-objdump -d --mcpu=cortex-m7 --mattr=+fp-armv8d16,-neon,-d32 method.o
+llvm-readelf -h -A -s -r method.o
+llvm-nm --undefined-only method.o
+```
+
+The same inspection commands are run for `reference.o`. Debug uses verified `method.bc`, no IR optimization, llc `-O0` and Clang `-O0`. Release uses `default<O2>`, llc `-O2` and Clang `-O2`. ReleaseSmall uses `default<Os>`, llc `-O2` and Clang `-Os`. Integer C arithmetic wraps through `-fwrapv`; neither pipeline enables fast-math, and both disable FP contraction explicitly.
+
+Correctness requirements include complete known instruction decoding, ELF32 little-endian ARM relocatable objects, Thumb function symbols, ARMv7E-M/M-profile, Thumb-2, FP-D16 and AAPCS VFP attributes, native arithmetic, no calls or precision conversions, and no fused floating-point multiply-add. The simple optimized float methods must consume s0/s1 and return in s0. Other functions are not constrained to one register allocation. Non-fused VMLA is allowed because the Arm [architecture reference, A7.7.238](https://documentation-service.arm.com/static/606dc36485368c4c2b1bf62f#page=476) specifies a separately rounded multiply followed by an add. VFMA/VFMS/VFNMA/VFNMS are rejected.
+
+Under A-16, all machine-code sizes, instruction counts, Clang comparisons and function-byte equality results are informational. Citadel is not required to match or outperform Clang. Add's historical 4-byte and Process's 6-byte sizes are reported as baseline comparisons with deltas, never asserted. Only bytes within the ELF function symbol's address/size are compared, excluding alignment padding and unrelated object metadata. Literal-pool data within that extent is accepted only where ELF mapping symbols identify data, contributes to the byte count and is not counted as instructions. Unknown instruction decoding still fails. Constants may use immediates, literal pools or other valid LLVM-selected sequences; no particular constant sequence or function size is required. This is not whole-object equality or an execution proof.
+
+On LLVM/Clang 21.1.8, all twelve optimized comparisons have equal function bytes. Sizes/counts are Add 4/2, Multiply 4/2, MultiplyAdd 6/2, FloatAdd 6/2, Process 6/2 and FloatMultiplyAdd 10/3. The optimized float multiply-add uses non-fused `vmla.f32`, `vmov.f32`, `bx lr`. Debug Citadel/Clang size/count pairs are respectively 4/2 versus 16/8; 4/2 versus 16/8; 6/2 versus 22/10; 6/2 versus 26/8; 6/2 versus 26/8; and 22/7 versus 34/10. All Debug function-byte comparisons differ.
+
+The tests record rather than equate language-specific attribute differences. Both pipelines advertise IEEE denormals and number model, but Citadel/llc reports `ABI_FP_exceptions=1` and Clang `=0`. Clang also emits wchar/enum metadata absent in Citadel objects, and optimization-goal attributes differ for Debug/size builds. These attributes do not configure or establish the actual hardware FP environment.
+
+Optimized Citadel and all Clang objects currently have no undefined symbols. Unoptimized raw LLVM IR can produce the EHABI metadata dependency `__aeabi_unwind_cpp_pr0`; the Debug test permits only this exact symbol with an `R_ARM_NONE` relocation in ARM unwind metadata, while still rejecting calls and any other undefined dependency. It is not an arithmetic helper or managed runtime dependency, but linking such a Debug object into firmware may require discarding unneeded unwind sections or an explicit future unwind policy. This limitation is reported, not hidden by adding a runtime. Cortex-M7 numerical execution, FPSCR/CPACR setup, exception behavior, rounding, subnormal handling and physical timing remain untested.
+
+## Output file safety
+
+File output is rejected if normalized input and output paths match, including symbolic links in file or directory components. Windows and macOS comparisons conservatively ignore case; other hosts use ordinal case-sensitive comparison. This can reject distinct case-sensitive paths on macOS or Windows. Unusual case-insensitive mounts on other hosts, Windows short-name/device aliases, and hard-link identity are not detected portably. Paths are lexically normalized before resolving links; this is not a complete filesystem identity check.
+
+Only successful compilation starts writing: IR is written and closed in a uniquely named temporary file in the destination directory, then moved over the destination using an overwrite rename. No copying or direct destination-write fallback is used. Replacement is atomic where the filesystem supports same-directory rename; this does not guarantee crash durability on every filesystem. Failed writes preserve the existing destination, and temporary files are removed on failure. Cleanup failures are diagnosed, though permissions changes or process termination can leave temporary files behind.
+
+An output symlink to another file is replaced as a directory entry rather than followed, after checking that its resolved target is not the input. A distinct hard-link output entry cannot currently be recognized as the input; rename normally replaces that entry without modifying the original input entry's contents. Concurrent filesystem changes can race path checks and rename. These checks protect ordinary usage, not adversarial filesystem mutation.
+
+## Initial symbol format
+
+Generated symbols use `<Type>_<Method>__<Parameters>_<IdentityHash>`, for example `Arithmetic_Add__Int32_Int32_<16 uppercase hex digits>`. The readable portion uses the declaring type's simple name, the method name, and parameter type names in signature order. An empty parameter list is `Void`, independently of the return type. Characters outside ASCII letters, digits, and underscores become underscores; an initial digit receives a leading underscore. Sanitization affects only the readable portion.
+
+The suffix is the first eight bytes of SHA-256 over the UTF-8 canonical identity, rendered as exactly 16 uppercase hexadecimal characters. The canonical encoding remains unchanged: `citadel_v1` followed by underscore-separated fields, each encoded as uppercase hexadecimal UTF-8 bytes. An empty field stays empty; hexadecimal fields cannot contain the underscore delimiter. Punctuation is preserved in this identity rather than sanitized.
+
+The fields, in order, are assembly full identity, module name, declaring-type depth, each type's namespace and name from outermost to innermost, method name, generic arity, numeric calling convention, HasThis and ExplicitThis flags (`0` or `1`), return type identity, parameter count, and each parameter's type identity in signature order. Each signature type identity contains its full name, scope identity, nesting depth, and outer-to-inner namespace/name fields. Counts and numeric fields use invariant decimal text before hexadecimal encoding. This separates type nesting and signature boundaries and distinguishes assembly versions and overloads, including metadata names with punctuation. It is an initial compiler symbol format for the supported subset, not a stable native export ABI or generic specialization scheme.
+
+Use one `SymbolMangler` instance per compilation. It tracks final symbols and canonical identities, returns the same symbol for repeated identities, and throws explicitly if distinct identities produce the same final symbol. It never resolves collisions through order-dependent numbering. The compiler currently selects one method per compilation. Independently compiled modules do not share this tracking: a matching readable prefix and 64-bit hash collision across modules cannot currently be detected by Citadel. Cross-module identity checking would be needed before combining such outputs safely; the hash alone is not a uniqueness guarantee.

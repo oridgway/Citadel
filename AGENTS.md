@@ -589,6 +589,75 @@ A-25 is implemented for the verified target/conversion combinations documented i
 - Support forward edges, backward edges, self-loops and compatible loop-carried evaluation values.
 - Preserve A-28, A-32, A-38, A-42 and A-44.
 
+### A-48 — Switch instruction lowering
+
+- Lower supported CIL switch instructions using LLVM's native switch terminator.
+- Preserve the ordered CIL case table and captured default fall-through destination.
+- Interpret each CIL case position as its corresponding zero-based integer selector value.
+- Preserve repeated case destinations and destinations shared with the default path.
+- Support structurally valid empty case tables.
+- Preserve Int32 selector semantics, including negative and out-of-range values selecting the default destination.
+- Preserve outgoing evaluation values using the existing transport infrastructure.
+- Populate each unique reachable successor's transport storage before emitting the switch terminator.
+- Allow LLVM to select jump tables, comparison trees or other equivalent implementations.
+- Do not introduce custom switch optimization or target-specific instruction selection.
+- Preserve A-16, A-34, A-44 and A-45 through A-47.
+
+### A-49 — Typed LLVM switch emission
+
+- Expose switch emission through a strongly typed LLVM emitter API.
+- Represent explicit case constants and destination blocks independently of CIL's indexed switch representation.
+- Require supported integer selectors and matching integer case constants.
+- Reject duplicate case values, including equivalent representations of the same integer bit pattern.
+- Permit distinct case values to share destination blocks.
+- Validate function ownership of every destination, including the default.
+- Validate all switch operands before emitting instructions or changing termination state.
+- Treat switch as a basic-block terminator.
+- Preserve deterministic case emission ordering.
+- Do not expose raw LLVM switch instruction strings through public APIs.
+- Do not introduce a general terminator object hierarchy without demonstrated need.
+- Preserve A-06, A-31 and A-33.
+
+### A-50 — Loop representation and optimization
+
+- Represent CIL loops using existing basic blocks, control-flow relationships and branch instructions.
+- Preserve loop-carried evaluation values and definite initialization guarantees.
+- Support valid cyclic graphs independently of their original source-language loop constructs.
+- Do not require recognition of for, while, do/while or other source-language loop forms.
+- Do not introduce a dedicated loop instruction hierarchy or loop-specific intermediate representation without demonstrated need.
+- Allow LLVM to discover and optimize loop structures.
+- Do not implement custom loop unrolling, induction variable optimization, loop invariant motion or strength reduction.
+- Preserve valid nonterminating control-flow structures.
+- Do not execute deliberately nonterminating verification fixtures.
+- Preserve A-16, A-34, A-39 and A-45 through A-47.
+
+## Documentation responsibilities
+
+- `README.md` is the concise public-facing project introduction; update it only when changes materially affect that purpose.
+- `AGENTS.md` governs architecture and development. Preserve existing decisions and coding conventions.
+- `docs/ARCHITECTURE.md` describes the current implementation, referencing architectural decision identifiers.
+- `docs/SUPPORTED.md` is the authoritative living description of current production compiler capabilities.
+- `docs/ROADMAP.md` records development progress and planned stages without inventing schedules.
+- `docs/DEFERRED.md` tracks outstanding work with stable identifiers under the register rules below. Deferred work does not authorize implementation scope expansion.
+- `docs/milestones/` preserves detailed implementation and verification history. Future implementation stages must update the corresponding milestone document rather than placing complete reports in README.md.
+- `CHANGELOG.md` records concise user-facing release changes based on verified releases or tags.
+
+Update supported features, architecture, roadmap and deferred work when relevant to an implementation stage. Preserve historical reports and technical evidence without implying later functionality existed earlier. Do not duplicate complete reports across documents.
+
+## Deferred work register
+
+Maintain `docs/DEFERRED.md` as the consolidated register of deferred functionality, known limitations, technical debt, outstanding verification requirements and unresolved architectural decisions.
+
+- Review the register before beginning each milestone.
+- Record newly deferred work and meaningful limitations discovered during implementation.
+- Update existing entries rather than introducing duplicates.
+- Preserve stable identifiers.
+- Record completed items and their resolving milestone or commit.
+- Distinguish planned functionality from conditional architectural alternatives.
+- Do not treat deferred work as authorization to expand the current implementation scope.
+- Do not implement speculative functionality merely to reduce the number of deferred entries.
+- AGENTS.md remains authoritative for architectural policy.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

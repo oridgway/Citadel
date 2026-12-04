@@ -1,0 +1,113 @@
+# Citadel — Supported features
+
+This is the authoritative production capability description through Milestone 5.6. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
+
+## Method forms and types
+
+Compilation selects one ordinary static, non-generic managed CIL method with a body and default managed calling convention. Instance methods, generic declaring types/methods, constructors, synchronized methods, unmanaged exports, P/Invoke, runtime/internal/abstract methods, exception handlers and declaring types with static constructors are rejected. No calls or implicit type initialization are implemented.
+
+| Declared types | Evaluation | Natural storage |
+|---|---|---|
+| Boolean | Int32 / I32 | I8 |
+| SByte, Byte | Int32 / I32 | I8 |
+| Int16, UInt16, Char | Int32 / I32 | I16 |
+| Int32, UInt32 | Int32 / I32 | I32 |
+| Int64, UInt64 | Int64 / I64 | I64 |
+| Single | Float / Float | binary32 |
+| Double | Float / Double | binary64 |
+| Void | No evaluation value | Return type only |
+
+Signatures can mix these types. Arithmetic/merge compatibility requires matching evaluation categories and representations; no implicit precision/width conversions reconcile mismatches. Primitive metadata is recognized explicitly, without substituting lookalike names. Byrefs, pointers, native integers, enums, structures, arrays and reference types are unsupported.
+
+## Instructions
+
+Long/short and dedicated forms are included where listed. Instruction recognition alone does not establish type or target eligibility.
+
+| Family | Production lowering |
+|---|---|
+| Arguments | ldarg.0–3, ldarg, ldarg.s, starg, starg.s |
+| Constants | ldc.i4.m1, ldc.i4.0–8, ldc.i4.s, ldc.i4, ldc.i8, ldc.r4, ldc.r8 |
+| Locals | ldloc.0–3, stloc.0–3, ldloc, ldloc.s, stloc, stloc.s |
+| Stack / no-op | dup, pop, nop |
+| Arithmetic | add, sub, mul, neg; div for Single/Double only |
+| Integer bitwise | and, or, xor, not |
+| Integer shifts | shl, shr, shr.un |
+| Fixed-width conversions | conv.i1/u1/i2/u2/i4/u4/i8/u8 |
+| Floating conversions | conv.r4, conv.r8; conv.r.un immediately followed by conv.r4/r8 within one block |
+| Value comparisons | ceq, cgt, cgt.un, clt, clt.un |
+| Unconditional branches | br, br.s |
+| Integer truth branches | brtrue, brtrue.s, brfalse, brfalse.s |
+| Comparison branches | beq, bne.un, bgt/bgt.un, bge/bge.un, blt/blt.un, ble/ble.un, including .s forms |
+| Returns | ret for supported scalar/void signatures |
+| Switch | Structural graph and semantic analysis only; reachable production lowering rejected with CIL023 |
+
+Unsupported opcodes and malformed operands are rejected even in unreachable blocks. Structurally unreachable blocks are not emitted and receive no invented evaluation values. Reachability is structural; constant conditions do not prune paths. Only reachable switch requires the lowering rejection, after whole-body structural/support checks and reachable semantic analysis.
+
+## Integer semantics
+
+Unchecked add/sub/mul/neg preserve fixed-width wraparound. Bitwise operations preserve bit patterns. Shift counts are Int32 and masked by 31 for I32 or 63 for I64, including otherwise unspecified out-of-range CIL counts. Right-shift signedness comes from shr versus shr.un, not the declared type (A-24).
+
+Fixed-width integer conversions explicitly truncate or extend according to the opcode, with narrow results widened back to I32 evaluation form. No integer division/remainder, checked arithmetic or checked conversion is lowered: unsupported arithmetic fault semantics must not become LLVM undefined behavior (A-17).
+
+## Floating-point semantics and conversions
+
+Single arithmetic evaluates in IEEE-754 binary32 and Double in binary64, without implicit promotion, fast-math, reassociation or implicit fusion (A-11, A-21). Arithmetic requires equal representations. Floating division is supported; floating remainder is rejected because its runtime support policy is unresolved.
+
+Signed integer-to-floating conversions and explicit Single/Double changes use the requested destination precision. Unsigned conversion uses the explicit adjacent same-block conv.r.un plus conv.r4/r8 sequence (A-26); cross-block value transport does not broaden that sequence rule. Ambiguous/unsupported sequences are diagnosed.
+
+Unchecked floating-to-fixed-integer conversions truncate representable values toward zero, saturate out-of-range values/infinities to the destination range, and convert NaN to zero through LLVM saturating intrinsics (A-25). Narrow saturation occurs before evaluation widening. This deterministic policy does not claim agreement with all runtimes for otherwise unspecified CIL results.
+
+## Storage, comparisons and control flow
+
+Locals and mutable arguments use typed entry allocations and loads/stores. Narrow loads widen according to declared signedness; stores narrow to storage width. Boolean storage/ABI boundaries normalize values. InitLocals zero-initializes declared locals when enabled. Otherwise every read must be definitely initialized on every reachable incoming path. Arguments begin initialized. dup and evaluated loads retain snapshot semantics across later storage changes.
+
+Comparisons take compatible matching operands. Integer signedness follows the opcode. Floating comparisons preserve ordered/unordered NaN behavior, infinities and signed zero. Value comparisons push I32 zero/one via an I1 result; comparison branches consume operands and branch directly on I1. Truth branches consume an I32/I64 integer and test full-width nonzero; floating truth conditions are unsupported (A-29, A-44).
+
+Forward/backward branches, explicit/implicit fall-through, multiple returns, merges, self-loops and compatible cyclic control flow are lowered. Loop support follows CIL graphs rather than recognition of C# for/while syntax. Valid nonterminating graphs can compile, but are never executed by deliberate infinite-loop tests. Comprehensive loop/switch verification remains pending.
+
+Nonempty stacks cross reachable edges through destination-specific typed slots, preserving I32/I64/binary32/binary64, stack order and exact snapshots. Conditional branches transport only values beneath consumed operands. InitLocals does not initialize these compiler-generated slots; every reachable predecessor establishes them. Entry's initial stack remains empty even with backedges. Incompatible merges receive CIL021; the former CIL022 restriction no longer applies. LLVM constructs optimized SSA/PHIs; Citadel does not.
+
+## Targets and ABI restrictions
+
+Target configuration explicitly records triple and CPU. Defaults are `thumbv7em-none-eabihf` and `cortex-m7`. The compiler emits the target triple; the CLI CPU does not configure an external backend.
+
+Boolean native signatures use I1, small integers use their natural widths with signext/zeroext attributes, and other scalars use their corresponding LLVM types. Boolean/small-integer ABI mappings are accepted only for exact Cortex-M7 triple/CPU or `x86_64-unknown-linux-gnu` (any CPU string for this x86 triple). Other target strings may be accepted for unrestricted scalar operations, but are not a claim of verified backend support. Cortex-M33 remains a secondary intended target, not a verified complete target configuration.
+
+| Conversion | Linux x86-64 | Exact Cortex-M7 configuration |
+|---|---|---|
+| I32 signed/unsigned to Single/Double | Supported | Supported |
+| I64 signed/unsigned to Single/Double | Supported | Rejected: requires unsupported __aeabi_l2f/l2d/ul2f/ul2d helpers |
+| Single ↔ Double | Supported | Supported |
+| Single/Double to 8/16/32-bit signed/unsigned integer, saturating | Supported | Supported |
+| Single/Double to 64-bit signed/unsigned integer, saturating | Supported | Rejected: requires unsupported __aeabi_f2lz/f2ulz/d2lz/d2ulz helpers |
+
+Nonidentity floating conversions and saturating floating-to-integer conversions on other configurations receive CIL015. Floating identity conversions do not require that target whitelist. Small signature failures receive CIL014. Transport cannot bypass these checks. Runtime helper acceptance must be an explicit future policy, not an implicit library dependency.
+
+## Unsupported functionality
+
+Production lowering does not yet support switch, calls/whole-program reachability, integer division/remainder, floating remainder, checked arithmetic/conversions, exceptions, native integers, address-taking, indirect memory, fields, structures, objects/allocation, arrays, strings, generics, virtual dispatch, interfaces, hardware intrinsics or volatile/atomic memory access. Native exports, linking, firmware startup and runtime-library provisioning are not integrated. These limitations are tracked with stable identifiers in [DEFERRED.md](DEFERRED.md), not permanently excluded language features.
+
+## CLI
+
+```text
+citadel inspect <assembly-path>
+citadel compile <assembly-path> --method <Namespace.Type::MethodName> [--target <target-triple>] [--cpu <cpu-name>] [--output <output-path>]
+```
+
+The repository executable can be invoked as `dotnet src/Citadel.Compiler/bin/Release/net10.0/Citadel.Compiler.dll`. Inspect prints metadata/method CIL. Compile selects exactly one method and emits textual LLVM IR. Case-sensitive selectors use `Namespace.Outer/Nested::Method` for nested types; overloaded/duplicate matches are ambiguous, including unsupported candidates. No signature selector, whole-program mode, optimization flag, native object generation or linker is exposed.
+
+Without --output, IR goes to stdout. Diagnostics go to stderr and failures return a nonzero exit code. Duplicate/unknown options are rejected. Output is published only on complete success through a temporary file and replacement rename; ordinary input/output aliasing is rejected, with documented filesystem limitations in the [architecture](ARCHITECTURE.md#components-and-input-boundaries).
+
+## Verification status
+
+Ordinary unit tests run without hardware. Native differential execution requires Linux x86-64, .NET 10, LLVM/Clang and a working C/linker toolchain; external tools are never installed or invoked automatically by the compiler. Tests exercise unoptimized, production-optimized and size-optimized IR/backend combinations. Cortex-M7 tests verify generated objects, ABI/architecture attributes, complete decoding and dependencies; physical execution, FPU configuration and exact worst-case stack usage remain outstanding.
+
+Milestone 5.6 recorded 4,507 passing tests in each Debug/Release runner and 445,908 new exact transport result checks across both. These are historical recorded results, not a new test run during documentation restructuring. [Detailed evidence](milestones/05-control-flow.md#milestone-56--cross-block-evaluation-value-transport) includes the ReleaseSmall swap-loop size limitation. Agreement does not establish exhaustive ECMA-335 compliance.
+
+Useful test selections:
+
+```sh
+dotnet test --filter 'Category!=Native&Category!=CortexM7'
+dotnet test --filter 'Category=Native'
+dotnet test --filter 'Category=CortexM7'
+```

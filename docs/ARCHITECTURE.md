@@ -1,0 +1,109 @@
+# Citadel — Architecture
+
+This document describes the implementation through Milestone 5.6. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. Approved future decisions, including A-48 through A-50, do not imply implemented features.
+
+## Purpose and philosophy
+
+Citadel translates a supported subset of ECMA-335 CIL into native, freestanding programs using textual LLVM IR. The compiler runs on .NET 10 and uses Mono.Cecil; generated programs must not implicitly require .NET, an operating system or garbage collection. Cortex-M7 is primary, Cortex-M33 secondary, and x86-64 supports regression execution (A-09, A-23).
+
+Express semantics correctly and let LLVM optimize them (A-16). There is no custom general-purpose IR, optimizer, SSA construction or register allocator. Memory-backed mutable values deliberately expose straightforward semantics to LLVM.
+
+## Compilation pipeline
+
+```mermaid
+flowchart TD
+    CLI[Program: CLI arguments] --> Compiler
+    Compiler --> Load[AssemblyLoader and MethodSelector]
+    Load --> Symbol[SymbolMangler]
+    Symbol --> Analysis[CilMethodAnalyzer]
+    Analysis --> Graph[CilControlFlowGraphBuilder]
+    Graph --> States[Stack and definite initialization worklist]
+    States --> Eligibility[Lowering, conversion and ABI validation]
+    Eligibility --> Translate[CilTranslator: concrete values and transport]
+    Translate --> Emit[LlvmEmitter: typed textual LLVM IR]
+    Emit --> Publish[Complete IR returned and optionally written]
+    Publish -. manually or in tests .-> LLVM[External LLVM optimization and native generation]
+```
+
+`Compiler.TryCompile` loads one assembly, selects one method, assigns its symbol, creates the emitter and invokes translation. Analysis and lowering validation occur inside the translator before function emission. Only successful translation retrieves IR; failed compilation discards the emitter. No production process orchestration invokes LLVM (A-01, A-02, A-14, A-41).
+
+## Components and input boundaries
+
+| Component | Responsibility |
+|---|---|
+| Program | Parse inspect/compile commands, report diagnostics and process exit codes, safely publish output files |
+| Compiler | Compose loading, selection, mangling, translation and complete-IR retrieval |
+| AssemblyLoader / AssemblyInspector | Load metadata through Cecil / display assembly methods and CIL |
+| MethodSelector | Resolve exact `Namespace.Type::MethodName` selectors and reject ambiguity |
+| SymbolMangler | Deterministic method identity and readable LLVM-safe symbols |
+| CilControlFlowGraphBuilder | Structural block discovery, edges, operand validation and reachability |
+| CilMethodAnalyzer | Abstract stack compatibility and definite initialization |
+| CilInstructionSemantics | Shared declaration, operand, evaluation-type and instruction validation |
+| CilTranslator | Target eligibility, concrete CIL semantics, storage and evaluation value transport |
+| CilTypeMapper / CilAbiMapper | Explicit declared/evaluation/storage mappings and verified native signature attributes |
+| LlvmEmitter | Typed LLVM operands, blocks, instructions and serialization, independent of Cecil/CIL |
+| DiagnosticCollection | Contextual expected-input errors |
+
+Expected assembly/input failures become diagnostics at loading/metadata boundaries. Internal invariant failures remain exceptions. Selectors are case-sensitive, nested names use Cecil's `Outer/Nested` notation, and overload ambiguity is rejected even when some overloads are unsupported (A-01, A-08).
+
+Output is written to a temporary file in the destination directory only after successful compilation, then replaces the destination through rename. Input/output path checks include symlink resolution; hard-link identity, filesystem races and crash durability remain limitations. See the preserved [output-safety report](milestones/02-native-compilation.md#output-file-safety) and D-100 through D-103 in the [register](DEFERRED.md).
+
+## Symbols
+
+Symbols combine a sanitized readable type/method/parameter prefix and a deterministic 64-bit SHA-256-derived suffix. Canonical identities preserve assembly/module, nesting, signature and calling-convention distinctions using culture-independent encoding. One mangler tracks collisions within a compilation and rejects conflation; independently compiled modules do not share this check. The format is internal, not a stable export ABI (A-10). The complete encoding is preserved in the [symbol report](milestones/02-native-compilation.md#initial-symbol-format).
+
+## Types and values
+
+Declared, evaluated, stored and ABI types remain distinct (A-18 through A-22):
+
+| Representation | Role |
+|---|---|
+| CilType | Declared primitive type and signedness |
+| CilStackType | Int32, Int64 or Float evaluation category |
+| CilEvaluationType | Abstract evaluation category plus exact LLVM representation |
+| LlvmType | Native LLVM representation, including I1 comparison results |
+| CilStackValue | Immutable evaluation category and concrete LlvmValue operand |
+| LlvmSignatureType | ABI representation and extension attributes |
+| LlvmLocal | Typed function-owned storage handle |
+
+For example, Boolean uses I8 storage, I32 evaluation and I1 ABI signatures; Byte uses I8 storage and I32 evaluation. Float evaluation retains either binary32 or binary64 in the underlying representation. No implicit mixed-precision reconciliation occurs. Constants, parameters, ordinary SSA temporaries and storage handles have separate validity rules. Concrete evaluation uses `Stack<CilStackValue>` (A-05).
+
+## Structural control flow
+
+The graph retains Cecil instructions and read-only, deterministic blocks rather than introducing a new instruction IR (A-34 through A-36). Leaders include entry, explicit branch/switch destinations and instructions after terminators. Branch target identity/membership, encoding and fall-through integrity are validated throughout the body. Ordered switch targets are distinct from deduplicated successor adjacency.
+
+Reachability is computed independently from topology; unreachable blocks remain in the graph. Whole-body support/encoding validation still applies, but unreachable blocks have no fabricated semantic state and are not emitted. No constant-condition pruning occurs (A-35, A-42). Structural switch recognition is implemented independently of production lowering.
+
+## Semantic method analysis
+
+An iterative worklist propagates abstract evaluation stacks and local initialization flags through reachable blocks (A-37 through A-40). Incoming stack positions must have identical depth, category and representation. Merges introduce no conversions; incompatible states receive CIL021. Local guarantees merge by intersection across reachable incoming paths.
+
+The method-entry contribution is permanent: an empty stack and InitLocals-derived local flags. Backedges cannot replace it. Arguments begin initialized; successful stores establish local initialization. Reads without a guarantee are rejected. Changed incoming flags cause affected blocks to be reconsidered until stable. There are no runtime initialization checks. Analysis records floating conversion inputs for later target eligibility without replaying dataflow.
+
+## Target eligibility and concrete translation
+
+After analysis, lowering eligibility rejects reachable switch with CIL023. The former CIL022 empty-boundary restriction was removed in 5.6. Conversion checks use analyzed inputs and explicit target identity; native ABI mapping validates supported signatures before emission. A-26 unsigned conversion pairs remain adjacent within one CIL block.
+
+Translation uses traditional switch dispatch and focused handlers shared by straight-line and control-flow methods (A-07, A-41, A-44). Straight-line layout is retained where appropriate. Control-flow methods have a dedicated entry for allocation/initialization and executable CIL blocks; no branch targets initialization. Defensive outgoing stack/local-state checks compare concrete translation with analysis.
+
+Declared locals use natural-width typed entry allocations. Mutable arguments receive storage only when reachable starg requires it, initialized from parameters once. Storage boundaries perform evaluation widening, narrowing and Boolean normalization (A-27, A-28).
+
+## Cross-block evaluation transport
+
+A translation-local `Dictionary<CilBasicBlock, LlvmLocal[]>` assigns each reachable destination its own incoming stack slots (A-45 through A-47). Slot types exactly match I32, I64, Float or Double evaluation representations. Slots are allocated after declared locals and mutable arguments, in block/position order, before initialization. InitLocals never initializes transport storage.
+
+At block entry, translation restores definite initialization and loads incoming values bottom-to-top. At each edge, it captures all remaining values as immutable SSA operands, validates their completed analysis types, then stores them to each unique destination. Conditions/comparison operands are consumed before capture. Both possible conditional successors may receive private stores; identical successors are populated once. Implicit fall-through uses the same procedure followed by an explicit branch.
+
+Each predecessor establishes all destination values. Snapshot capture before stores preserves swaps and self-loops without sequential memory-copy corruption. Ordinary SSA temporaries remain confined to their defining block; constants/parameters and entry storage have broader valid scope. LLVM subsequently promotes eligible allocations and constructs PHIs/selects. Citadel performs no explicit PHI construction, dominance analysis or slot lifetime reuse. Detailed examples and measured storage costs are in [Milestone 5.6](milestones/05-control-flow.md#milestone-56--cross-block-evaluation-value-transport).
+
+## Typed LLVM emission
+
+The emitter accepts typed arithmetic, conversion, comparison, load/store and branch operations, with separate integer/floating predicate enums (A-04, A-06, A-30 through A-33). It validates operand types, syntax, ownership, defining-block SSA scope, immutable block handles and terminator state. Every created block must be emitted exactly once and terminated. Invalid, foreign and stale handles are rejected. No public raw predicate/branch strings encode CIL semantics. Textual IR remains the output representation.
+
+## Native verification
+
+Tests own all external tool execution (A-12 through A-15). LLVM assembly and verification precede native generation; optimized modules are verified again. Debug skips IR optimization and uses backend O0, Release uses default<O2>/backend O2, and ReleaseSmall uses default<Os>/backend O2. These are test configurations, not production CLI modes.
+
+Linux x86-64 differential tests load generated shared libraries through NativeLibrary/Marshal and typed unmanaged delegates. Managed references and independent synthetic references use deterministic boundaries/random seeds. Basic floating arithmetic uses exact bits with NaN equivalence; pure transport tests preserve exact NaN bits too. Native execution is in-process and faults can terminate the runner.
+
+Cortex-M7 tests verify hard-float ABI attributes, complete object decoding, runtime dependencies and numerical precision, and compare informational size/instruction measurements with Clang. Debug EHABI metadata has an explicit existing allowance. Tests do not claim physical Cortex-M7 execution, exact worst-case stack use or Cortex-M33 verification. Full evidence remains in [historical reports](ROADMAP.md#implementation-and-verification-history); outstanding work remains in [DEFERRED.md](DEFERRED.md).

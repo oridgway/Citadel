@@ -1,0 +1,1074 @@
+# Citadel — Deferred Work
+
+**Baseline:** Milestone 5.6 completed; Milestone 5.7 pending.
+
+## Purpose
+
+This document maintains a consolidated register of deferred functionality, technical debt, outstanding verification requirements and architectural alternatives.
+
+Deferred functionality is not necessarily permanently excluded from Citadel. Equally, inclusion in this document does not constitute a commitment to implement every item.
+
+AGENTS.md remains the authoritative source of architectural decisions.
+
+The objective remains:
+
+**C# for systems programming, not .NET for microcontrollers.**
+
+### Categories
+
+- **Planned:** Functionality intended for subsequent development.
+- **Debt:** Known implementation limitations or maintenance concerns.
+- **Verification:** Behaviour requiring further independent verification.
+- **Conditional:** Functionality or architectural changes requiring demonstrated need.
+- **Decision:** An unresolved policy requiring architectural discussion.
+
+Identifiers are permanent. Completed entries should be moved to a resolved section with their resolving milestone or commit, rather than having their identifiers reused.
+
+---
+
+## 1. Primitive operations and numerical semantics
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-001 | Planned | Signed and unsigned integer division |
+| D-002 | Planned | Signed and unsigned integer remainder |
+| D-003 | Decision | Floating-point remainder |
+| D-004 | Planned | Checked integer arithmetic |
+| D-005 | Planned | Checked numerical conversions |
+| D-006 | Planned | Native-sized integers |
+| D-007 | Planned | Native-sized integer operations and conversions |
+| D-008 | Planned | Deferred Cortex-M7 numerical conversions |
+| D-009 | Conditional | Expanded floating-point evaluation semantics |
+| D-010 | Conditional | Expanded unsigned floating-point conversion sequences |
+
+### D-001 — Integer division
+
+Support `div` and `div.un` for integer evaluation representations.
+
+Dependencies:
+
+- Appropriate arithmetic fault handling.
+- Divide-by-zero semantics.
+- Signed minimum divided by negative one.
+- Verification of target-specific runtime helper requirements.
+
+Do not emit unrestricted LLVM integer division where defined CIL exceptional behaviour would become undefined behaviour or poison.
+
+References: A-17.
+
+### D-002 — Integer remainder
+
+Support `rem` and `rem.un` for integer representations.
+
+Dependencies:
+
+- Defined exceptional behaviour.
+- Appropriate handling of zero divisors and signed arithmetic edge cases.
+- Target-specific helper verification.
+
+References: A-17.
+
+### D-003 — Floating-point remainder
+
+Determine the mathematical runtime support policy required for Single and Double remainder.
+
+LLVM may lower floating-point remainder to external mathematical functions.
+
+Do not introduce implicit dependencies on a host mathematical library or operating system.
+
+References: A-17, A-11, A-21.
+
+### D-004 — Checked arithmetic
+
+Implement checked addition, subtraction, multiplication and their signed/unsigned variants.
+
+Preserve C# overflow semantics.
+
+Dependencies: arithmetic fault handling and the selected exception implementation.
+
+References: A-17.
+
+### D-005 — Checked numerical conversions
+
+Implement supported `conv.ovf.*` instructions with correct signedness, representability and overflow behaviour.
+
+Dependencies: arithmetic fault handling and exception infrastructure.
+
+References: A-17, A-25.
+
+### D-006 — Native-sized integers
+
+Introduce `nint`, `nuint` and the corresponding CIL native integer evaluation representations.
+
+Widths must be determined by the target architecture rather than the compiler host.
+
+Dependencies: pointer and native memory support.
+
+References: A-18, A-20.
+
+### D-007 — Native-sized integer operations
+
+Extend supported arithmetic, bitwise operations, comparisons, shifts, conditions and conversions to native integer representations.
+
+Preserve target-width semantics.
+
+Dependencies: D-006.
+
+References: A-20, A-24.
+
+### D-008 — Cortex-M7 numerical conversion helpers
+
+The following conversion combinations remain unsupported on Cortex-M7 because their current LLVM lowering requires runtime helpers:
+
+Integer to floating point:
+
+- `__aeabi_l2f`
+- `__aeabi_l2d`
+- `__aeabi_ul2f`
+- `__aeabi_ul2d`
+
+Floating point to 64-bit integer:
+
+- `__aeabi_f2lz`
+- `__aeabi_f2ulz`
+- `__aeabi_d2lz`
+- `__aeabi_d2ulz`
+
+Determine how required helpers should be supplied, implemented or linked within Citadel's freestanding runtime policy.
+
+Preserve A-25 saturation behaviour and A-26 explicit precision semantics.
+
+Do not enable these conversions merely because LLVM can emit a call to the required helper.
+
+References: A-14, A-25, A-26.
+
+### D-009 — Expanded floating-point evaluation semantics
+
+Consider additional mixed-precision or CIL floating-point evaluation behaviour when required.
+
+The existing binary32 and binary64 evaluation policy remains authoritative.
+
+Do not introduce automatic precision changes solely to broaden the accepted subset.
+
+References: A-11, A-21.
+
+### D-010 — Expanded unsigned floating-point conversions
+
+The current `conv.r.un` implementation requires an immediately following `conv.r4` or `conv.r8` within the same basic block.
+
+More general unsigned floating-point evaluation sequences remain deferred.
+
+Revisit only when actual source-language requirements justify additional representation semantics.
+
+References: A-26.
+
+---
+
+## 2. Control flow
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-011 | Planned | Switch lowering |
+| D-012 | Verification | Comprehensive loop and switch verification |
+| D-013 | Verification | Integrated control-flow verification |
+| D-014 | Planned | Exceptional control-flow graphs |
+
+### D-011 — Switch lowering
+
+Implement production CIL `switch` translation using typed LLVM switch terminators.
+
+Preserve ordered case destinations, default selection, repeated destinations and evaluation value transport.
+
+Target milestone: 5.7.
+
+References: A-48, A-49.
+
+### D-012 — Comprehensive loop and switch verification
+
+Extend verification of nested loops, loop exits, break/continue structures, backward edges, loop-carried values, switch statements and combinations of these constructs.
+
+Existing cyclic graph and evaluation transport infrastructure is already implemented.
+
+Do not introduce separate loop recognition or loop-specific optimization.
+
+Target milestone: 5.7.
+
+References: A-50.
+
+### D-013 — Integrated control-flow verification
+
+Complete the Milestone 5 integrated regression and correctness review.
+
+Exercise combinations of arithmetic, conversions, storage, evaluation transport, conditional branches, loops and switch instructions.
+
+Target milestone: 5.8.
+
+### D-014 — Exceptional control-flow graphs
+
+Extend structural and semantic analysis to support exception regions, exceptional successors, handler entry states and relevant CIL control-transfer instructions.
+
+Dependencies: exception architecture.
+
+References: A-17, A-34, A-35, A-42.
+
+---
+
+## 3. Method compilation and program construction
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-015 | Planned | Static method calls |
+| D-016 | Planned | Method reachability and dependency discovery |
+| D-017 | Planned | Multi-method and whole-program compilation |
+| D-018 | Planned | Internal native calling conventions |
+| D-019 | Planned | Native exports |
+| D-020 | Planned | Handwritten assembly interoperability |
+| D-021 | Conditional | Comprehensive external C interoperability |
+| D-022 | Debt | Cross-module symbol collision handling |
+| D-023 | Decision | Assembly and metadata dependency resolution |
+
+### D-015 — Static method calls
+
+Support direct calls between supported Citadel methods.
+
+Preserve argument evaluation order, parameter representations, return semantics and caller/callee compatibility.
+
+Target milestone: 6.
+
+References: A-08, A-22.
+
+### D-016 — Method reachability
+
+Discover required methods from explicitly selected compilation roots.
+
+Support transitive dependencies, repeated references, recursive calls and mutually recursive call graphs.
+
+Do not compile unrelated methods merely because they exist in an input assembly.
+
+Target milestone: 6.
+
+### D-017 — Multi-method compilation
+
+Extend compilation beyond isolated selected functions.
+
+Generate complete LLVM modules containing required declarations and definitions.
+
+Preserve deterministic ordering and symbol resolution.
+
+Dependencies: D-015, D-016.
+
+### D-018 — Internal native calling conventions
+
+Establish correct calling conventions for Citadel-generated functions.
+
+Extend ABI verification to actual calls, mixed signatures, stack arguments, return values and recursive calls.
+
+References: A-19, A-22.
+
+### D-019 — Native exports
+
+Introduce an explicit mechanism for selecting exported native symbols and entry points.
+
+Keep internal symbol mangling distinct from intentional public native ABI names.
+
+References: A-08, A-10, A-22.
+
+### D-020 — Assembly interoperability
+
+Provide a defined mechanism for calling handwritten assembly and exposing Citadel functions to assembly code.
+
+Particularly relevant to startup, context switching, interrupt handling and architecture-specific Raenix operations.
+
+References: A-16, A-22.
+
+### D-021 — External C interoperability
+
+Comprehensive support for arbitrary external C libraries remains conditional on concrete requirements.
+
+Prioritize internal Citadel calls and handwritten assembly interoperability first.
+
+Do not introduce a general-purpose ABI engine.
+
+References: A-22.
+
+### D-022 — Cross-module symbol collisions
+
+Current symbol collision validation operates within the relevant compilation's symbol registry.
+
+Extend collision handling and symbol identity verification when multiple independently compiled modules are combined.
+
+The internal mangling format is not a stable public ABI.
+
+References: A-10.
+
+### D-023 — Assembly dependency resolution
+
+Establish assembly identity, reference resolution and dependency ownership policies as multi-method and multi-assembly compilation mature.
+
+Avoid accidentally introducing implicit .NET runtime dependencies.
+
+---
+
+## 4. Pointers, memory and hardware access
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-024 | Planned | Pointer types |
+| D-025 | Planned | Address-taking and managed references |
+| D-026 | Planned | Indirect memory operations |
+| D-027 | Planned | Pointer arithmetic and conversions |
+| D-028 | Planned | Target layout and alignment |
+| D-029 | Planned | Structures and value types |
+| D-030 | Planned | Explicit field layout |
+| D-031 | Planned | Static fields and storage |
+| D-032 | Planned | Static initialization |
+| D-033 | Planned | Volatile memory operations |
+| D-034 | Planned | Memory-mapped register access |
+| D-035 | Planned | Compiler and architecture intrinsics |
+| D-036 | Planned | Atomic operations and memory ordering |
+| D-037 | Planned | Inline assembly facilities |
+| D-038 | Planned | Explicit stack allocation |
+
+### D-024 — Pointer types
+
+Introduce supported unmanaged pointer representations and appropriate type validation.
+
+Keep pointers distinct from ordinary integer values unless an explicit conversion permits otherwise.
+
+### D-025 — Address-taking and managed references
+
+Support appropriate address-producing instructions, including `ldloca` and `ldarga`, and C# reference parameters.
+
+Establish address lifetime and aliasing semantics.
+
+References: A-27.
+
+### D-026 — Indirect memory operations
+
+Support typed indirect loads and stores.
+
+Preserve actual memory access widths, alignment requirements and pointer semantics.
+
+### D-027 — Pointer arithmetic
+
+Implement supported pointer arithmetic, integer-to-pointer and pointer-to-integer conversions, and pointer comparisons.
+
+Dependencies: native-sized integer and pointer representations.
+
+### D-028 — Target layout
+
+Introduce target-specific pointer widths, alignment, aggregate layout and size information where required.
+
+LLVM remains authoritative for native layout.
+
+Do not implement a speculative independent layout engine.
+
+References: A-09, A-20, A-27.
+
+### D-029 — Structures
+
+Support C# structures and CIL value-type representations, including their storage, copying, field access, initialization and calling conventions.
+
+Target milestone: structure support following basic memory operations.
+
+### D-030 — Explicit field layout
+
+Support required sequential and explicit structure layouts, packing and field offsets.
+
+Particularly important for hardware register structures and native data formats.
+
+Dependencies: D-028, D-029.
+
+### D-031 — Static fields
+
+Introduce static field definitions, initialization data and addressable global storage.
+
+Preserve deterministic symbol identities and linker-visible storage requirements.
+
+### D-032 — Static initialization
+
+Implement an explicit policy for static constructors and type initialization.
+
+The compiler currently rejects methods on declaring types containing static constructors.
+
+Do not silently ignore required initialization semantics.
+
+### D-033 — Volatile memory
+
+Introduce correct volatile loads and stores, including relevant CIL prefixes and supported source-language mechanisms.
+
+Distinguish volatile access from atomicity and memory barriers.
+
+### D-034 — Memory-mapped registers
+
+Provide predictable native register access facilities.
+
+Preserve explicitly requested 8-bit, 16-bit, 32-bit and other supported access widths.
+
+References: A-19.
+
+### D-035 — Intrinsics
+
+Introduce explicit compiler intrinsics for operations requiring direct access to LLVM or architecture-specific capabilities.
+
+Potential requirements include interrupt control, memory barriers, special registers and low-power instructions.
+
+Avoid treating intrinsics as a substitute for ordinary supported C# semantics.
+
+References: A-16.
+
+### D-036 — Atomic operations
+
+Establish supported atomic operations, memory ordering and synchronization semantics.
+
+Verify target-specific implementation and any runtime dependencies.
+
+### D-037 — Inline assembly
+
+Introduce an explicit and appropriately constrained assembly escape hatch where required.
+
+Establish operand, register-clobber and memory-side-effect semantics.
+
+References: A-16.
+
+### D-038 — Stack allocation
+
+Support explicit stack allocation and associated lifetime, size and alignment semantics when required.
+
+Do not introduce hidden heap allocation.
+
+---
+
+## 5. Object-oriented programming and runtime services
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-039 | Planned | Object references and null |
+| D-040 | Planned | Classes and instance methods |
+| D-041 | Planned | Constructors |
+| D-042 | Decision | Object allocation and lifetime |
+| D-043 | Planned | Inheritance |
+| D-044 | Planned | Virtual method dispatch |
+| D-045 | Planned | Interfaces |
+| D-046 | Planned | Delegates and callbacks |
+| D-047 | Planned | Arrays |
+| D-048 | Planned | Enumerations |
+| D-049 | Planned | Runtime type checks and casts |
+| D-050 | Conditional | Generics |
+| D-051 | Conditional | Boxing and unboxing |
+| D-052 | Conditional | Strings |
+| D-053 | Conditional | Closures and captured variables |
+| D-054 | Conditional | Async/await |
+| D-055 | Conditional | Iterator state machines |
+| D-056 | Conditional | Reflection and dynamic execution |
+| D-057 | Planned | Freestanding core library |
+
+### D-039 — Object references
+
+Introduce object reference representations, null values, reference equality and reference conditions.
+
+Extend evaluation stack compatibility to supported reference types.
+
+### D-040 — Classes and instance methods
+
+Support object fields, instance method calls and explicit instance references.
+
+Establish object representation independently of .NET's runtime object layout.
+
+### D-041 — Constructors
+
+Support object and value-type construction with correct initialization semantics.
+
+Do not implicitly introduce a garbage-collected allocation model.
+
+### D-042 — Allocation and lifetime
+
+Establish explicit object allocation and lifetime policies.
+
+The initial Raenix workload is expected to favour initialization-time allocation and predictable runtime memory behaviour.
+
+Citadel must not inherently require a garbage collector.
+
+### D-043 — Inheritance
+
+Support class inheritance, base-class storage and base method access.
+
+Extend the type system only as required by actual inheritance semantics.
+
+### D-044 — Virtual dispatch
+
+Introduce virtual method calls and appropriate dispatch table representations.
+
+Verify correct overriding and dispatch behaviour.
+
+Dependencies: classes and inheritance.
+
+### D-045 — Interfaces
+
+Support interface declarations, implementation and dispatch.
+
+Interfaces are a high-priority feature for practical object-oriented Raenix development.
+
+### D-046 — Delegates
+
+Support delegates and callbacks required for task entry points, event handling and hardware services.
+
+Determine supported invocation and instance-target representations.
+
+### D-047 — Arrays
+
+Support array representation, indexing, length and initialization.
+
+Determine allocation and bounds-checking policies consistent with supported exception semantics.
+
+### D-048 — Enumerations
+
+Support declared enum types while preserving their underlying integer representation and applicable type semantics.
+
+### D-049 — Runtime type checks
+
+Support applicable reference casts and runtime type checks.
+
+Dependencies: object references, inheritance, interfaces and runtime type representation.
+
+### D-050 — Generics
+
+Generics are desirable but not a prerequisite for initial Raenix usability.
+
+Determine implementation strategy when concrete requirements justify the associated type-system and compilation complexity.
+
+### D-051 — Boxing and unboxing
+
+Consider boxing semantics only when supported object and value-type usage requires them.
+
+Allocation, lifetime and type representation policies must be established first.
+
+### D-052 — Strings
+
+Determine the required freestanding string representation, literal storage and supported operations.
+
+Do not assume compatibility with the complete .NET string implementation.
+
+### D-053 — Closures
+
+Consider compiler-generated closure types and captured-variable lifetime when required by delegate usage.
+
+### D-054 — Async/await
+
+Deferred because Raenix's existing scheduler provides its primary concurrency model.
+
+Do not implement async state-machine runtime infrastructure unless a concrete application requirement justifies it.
+
+### D-055 — Iterators
+
+Iterator state machines and yield-based enumeration remain deferred.
+
+Revisit when their required object, interface and lifetime semantics are supported.
+
+### D-056 — Reflection and dynamic execution
+
+General runtime reflection, dynamic invocation and JIT-related functionality are outside the initial freestanding compiler scope.
+
+No commitment to supporting these capabilities has been made.
+
+### D-057 — Freestanding core library
+
+Establish the minimal library and runtime functionality required by supported C# programs.
+
+Prefer explicit, predictable embedded implementations over dependency on the complete .NET BCL.
+
+---
+
+## 6. Exception handling
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-058 | Decision | Exception representation and allocation |
+| D-059 | Planned | Throw and propagation |
+| D-060 | Planned | Catch handlers |
+| D-061 | Planned | Finally and protected-region exits |
+| D-062 | Planned | Stack unwinding |
+| D-063 | Decision | Freestanding exception policies |
+| D-064 | Conditional | Exception filters and fault handlers |
+
+### D-058 — Exception representation
+
+Establish exception object representation, construction, lifetime and behaviour during allocation failure.
+
+Exception support must not inherently require garbage collection or an operating system.
+
+### D-059 — Throw and propagation
+
+Implement exception throwing and propagation through supported method calls.
+
+Preserve defined arithmetic and language fault semantics.
+
+### D-060 — Catch handlers
+
+Implement exception matching and handler entry semantics.
+
+Dependencies: exceptional control-flow analysis and runtime exception representation.
+
+### D-061 — Finally blocks
+
+Implement finally execution during ordinary exits and exception propagation.
+
+Support relevant protected-region control transfers.
+
+### D-062 — Stack unwinding
+
+Establish native stack unwinding and target-specific exception metadata.
+
+Investigate ARM EHABI and other target-specific requirements.
+
+### D-063 — Alternative exception policies
+
+Consider explicit freestanding policies, such as termination on unhandled faults or deliberately restricted exception configurations.
+
+Any alternative policy must be explicit and documented.
+
+Do not silently replace supported C# exception semantics with undefined behaviour.
+
+### D-064 — Advanced exception features
+
+Exception filters and fault handlers remain deferred until the basic exception architecture is established.
+
+References for this section: A-17.
+
+---
+
+## 7. Production compiler toolchain
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-065 | Planned | Production LLVM toolchain integration |
+| D-066 | Planned | Production optimization configurations |
+| D-067 | Debt | ReleaseSmall optimization attributes |
+| D-068 | Planned | Native object and executable output |
+| D-069 | Planned | Linker integration |
+| D-070 | Planned | Embedded startup and entry points |
+| D-071 | Decision | Runtime helper provisioning |
+| D-072 | Debt | Debug EHABI metadata dependencies |
+| D-073 | Planned | Complete target configuration |
+| D-074 | Planned | Cortex-M33 target support |
+| D-075 | Conditional | Native debugging information |
+
+### D-065 — LLVM toolchain integration
+
+Move required external LLVM toolchain orchestration into the production compiler when native output is introduced.
+
+The existing compiler emits LLVM IR; external tool execution currently belongs to the test infrastructure.
+
+References: A-14.
+
+### D-066 — Optimization configurations
+
+Establish production Debug, Release and ReleaseSmall configurations.
+
+Distinguish IR optimization, backend optimization, function attributes and target configuration.
+
+References: A-15.
+
+### D-067 — ReleaseSmall attributes
+
+A controlled Milestone 5.6 experiment demonstrated a material size difference caused by the absence of the `optsize` function attribute.
+
+Reproducer:
+
+- Function: LoopSwapI32.
+- Target: Cortex-M7.
+- LLVM: 21.1.8.
+- Pipeline: default&lt;Os&gt;, llc -O2.
+- Current output: 34 bytes.
+- Clang -Os output: 16 bytes.
+- Citadel with optsize: 16 bytes.
+
+Investigate appropriate use of `optsize` and potentially `minsize` when production optimization configurations are introduced.
+
+Do not modify evaluation transport or introduce custom optimization to address this discrepancy.
+
+References: A-15, A-16, A-45.
+
+### D-068 — Native output
+
+Support production native object output and appropriate executable formats.
+
+Establish explicit output-format selection and target compatibility.
+
+### D-069 — Linking
+
+Introduce linker orchestration, symbol resolution, section placement and appropriate linker configuration.
+
+Preserve freestanding operation without implicit host runtime dependencies.
+
+### D-070 — Embedded startup
+
+Support appropriate embedded entry points, startup code integration, initialization sections and firmware construction.
+
+Keep platform startup policy explicit.
+
+### D-071 — Runtime helpers
+
+Determine the source, licensing, availability and integration of required native compiler/runtime helpers.
+
+Do not silently accept new undefined dependencies.
+
+Dependencies include deferred numerical operations and exception support.
+
+### D-072 — Debug EHABI metadata
+
+Unoptimized Cortex-M7 objects may contain the `__aeabi_unwind_cpp_pr0` metadata dependency.
+
+Current verification permits only the documented exact symbol and relocation pattern.
+
+Before production Debug firmware linking, establish whether unused unwind metadata should be omitted, discarded or supported explicitly.
+
+Do not introduce an arbitrary runtime dependency to suppress linker errors.
+
+### D-073 — Target configuration
+
+Extend target configuration to communicate relevant CPU, FPU, ABI, target features and data-layout requirements consistently throughout production compilation.
+
+The current production target configuration is deliberately minimal.
+
+References: A-09, A-20, A-22.
+
+### D-074 — Cortex-M33
+
+Establish verified Cortex-M33 compilation and native ABI support, including appropriate floating-point capabilities and narrow integer/Boolean signature rules.
+
+Cortex-M7 remains the primary development target.
+
+References: A-09.
+
+### D-075 — Debug information
+
+Consider native debug metadata and source-level debugging facilities when firmware debugging requirements justify them.
+
+---
+
+## 8. Outstanding target verification
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-076 | Verification | Physical Cortex-M7 execution |
+| D-077 | Verification | Physical Cortex-M33 execution |
+| D-078 | Verification | FPU configuration |
+| D-079 | Verification | Floating-point environment |
+| D-080 | Verification | Floating-point exception behaviour |
+| D-081 | Verification | Stack consumption |
+| D-082 | Verification | Execution timing and determinism |
+| D-083 | Verification | Native memory and hardware access |
+| D-084 | Verification | Representative application workloads |
+| D-085 | Decision | ARM floating-point ABI attributes |
+
+### D-076 — Cortex-M7 hardware execution
+
+Execute generated native code on actual Cortex-M7 hardware.
+
+Current verification establishes x86-64 execution and Cortex-M7 object generation, ABI properties, disassembly and dependency checks.
+
+It does not establish physical ARM execution correctness.
+
+### D-077 — Cortex-M33 hardware execution
+
+Extend physical verification to the secondary embedded target once its compiler support is established.
+
+### D-078 — FPU setup
+
+Verify CPACR, FPSCR and applicable target FPU initialization.
+
+Ensure the configured hardware environment matches the compiler's floating-point assumptions.
+
+### D-079 — Floating-point environment
+
+Verify actual target rounding modes, subnormal handling, signed zero and relevant floating-point precision behaviour.
+
+### D-080 — Floating-point exceptions
+
+Verify floating-point exception status, trapping behaviour and relevant hardware configuration.
+
+Numerical result comparisons alone do not establish these properties.
+
+### D-081 — Stack consumption
+
+Measure representative generated function and task stack usage.
+
+Distinguish:
+
+- Explicit stack-pointer adjustments.
+- Saved registers.
+- ABI stack arguments.
+- Nested call frames.
+- Runtime helper usage.
+- Worst-case stack requirements.
+
+Do not infer worst-case stack consumption solely from disassembly size.
+
+### D-082 — Timing and determinism
+
+Measure execution timing, jitter and relevant worst-case behaviour on physical targets.
+
+Use representative embedded workloads rather than assuming desktop performance translates directly to Cortex-M devices.
+
+### D-083 — Hardware access verification
+
+Verify pointer widths, alignment, actual memory access widths, volatile behaviour, atomic operations and architecture-specific intrinsics on relevant hardware.
+
+### D-084 — Application workloads
+
+Introduce representative Raenix and Musique workloads as Citadel becomes sufficiently capable.
+
+Use real workload measurements to prioritize subsequent compiler development and performance improvements.
+
+References: A-16, A-23.
+
+### D-085 — Floating-point ABI attributes
+
+Investigate the observed difference between Citadel and Clang ARM floating-point exception-related attributes.
+
+The existing code-generation tests report the difference without establishing equivalent hardware exception behaviour.
+
+Resolve alongside FPU, floating-point environment and unwind policies.
+
+---
+
+## 9. Compiler architecture and technical debt
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-086 | Debt | Remaining analyzer/translator duplication |
+| D-087 | Debt | Unoptimized evaluation transport storage |
+| D-088 | Conditional | Explicit PHI construction |
+| D-089 | Conditional | General SSA dominance analysis |
+| D-090 | Conditional | Expanded LLVM internal representation |
+| D-091 | Conditional | Comprehensive compiler type system |
+| D-092 | Conditional | Storage lifetime optimization |
+| D-093 | Conditional | Uniform dedicated LLVM entry layout |
+| D-094 | Conditional | Generalized instruction dispatch |
+| D-095 | Conditional | Generalized dataflow framework |
+| D-096 | Conditional | Custom compiler optimization |
+| D-097 | Conditional | Expanded diagnostic recovery |
+| D-098 | Debt | Mutable Cecil analysis snapshots |
+| D-099 | Decision | Unreachable exceptional control flow |
+
+### D-086 — Semantic duplication
+
+Some declaration validation, opcode dispatch, stack manipulation and defensive semantic checks remain duplicated between method analysis and concrete translation.
+
+Progressively consolidate genuine duplication where equivalent guarantees exist.
+
+Do not remove useful defensive validation or perform a wholesale translator rewrite.
+
+References: A-40, A-41.
+
+### D-087 — Unoptimized transport storage
+
+Destination-specific evaluation transport introduces additional storage in unoptimized functions.
+
+Observed Cortex-M7 Debug stack-pointer adjustments from Milestone 5.6:
+
+- SelectDouble: 32 bytes.
+- LoopSwapI32: 40 bytes.
+- MixedLoop: 128 bytes.
+
+Representative optimized fixtures eliminate all transport allocations.
+
+Revisit only if actual embedded Debug stack requirements, compile-time costs or optimized workloads demonstrate a material problem.
+
+References: A-45, A-46.
+
+### D-088 — Explicit PHI construction
+
+Explicit PHI construction remains an available architectural alternative.
+
+Current memory-backed evaluation value transport is correct and representative optimized output demonstrates effective LLVM SSA promotion.
+
+Do not implement custom PHI construction without measured need.
+
+References: A-33, A-45.
+
+### D-089 — Dominance analysis
+
+General dominance analysis and unrestricted cross-block SSA references remain deferred.
+
+Current same-block SSA validation and explicit value transport are sufficient for supported semantics.
+
+Revisit if future lowering requirements justify more general SSA references.
+
+References: A-33.
+
+### D-090 — LLVM representation
+
+Independent instruction buffers, structured LLVM functions and a more comprehensive instruction representation remain potential implementation alternatives.
+
+Do not introduce a full LLVM object model speculatively.
+
+References: A-31.
+
+### D-091 — Type system expansion
+
+The existing primitive type enums and mappings remain appropriate for the current subset.
+
+Evolve the type system incrementally when pointers, structures, references, inheritance or generics establish concrete requirements.
+
+References: A-18.
+
+### D-092 — Storage lifetime optimization
+
+Transport slot reuse, lifetime-based allocation and custom storage promotion are intentionally deferred.
+
+LLVM remains responsible for ordinary storage optimization.
+
+Revisit only after representative measurements establish a problem.
+
+References: A-16, A-27, A-46.
+
+### D-093 — Entry-block layout
+
+Straight-line and control-flow methods currently use different LLVM entry layouts while sharing instruction semantics.
+
+A uniform dedicated initialization block may be adopted if it materially simplifies the compiler.
+
+References: A-32.
+
+### D-094 — Instruction dispatch
+
+More elaborate opcode handler structures or a generalized instruction interpreter remain conditional architectural alternatives.
+
+The existing switch-based dispatch remains appropriate.
+
+References: A-07, A-40.
+
+### D-095 — Dataflow infrastructure
+
+Do not introduce a generalized dataflow analysis framework until multiple concrete analysis requirements justify one.
+
+References: A-39.
+
+### D-096 — Custom optimization
+
+Constant propagation, branch simplification, SSA construction, loop optimization and target-specific instruction selection are not planned independent compiler features.
+
+Use LLVM unless a demonstrated limitation requires intervention.
+
+References: A-16, A-50.
+
+### D-097 — Diagnostic recovery
+
+More sophisticated multi-error recovery and diagnostic infrastructure may be introduced when compilation scope and practical usability require it.
+
+Preserve contextual diagnostics and failure guarantees.
+
+References: A-01.
+
+### D-098 — Mutable Cecil snapshots
+
+Control-flow graphs and method analysis results are structural snapshots of mutable Cecil instructions.
+
+They must be rebuilt after relevant instruction or control-transfer modifications.
+
+Revisit snapshot ownership or invalidation mechanisms if future transformation passes make accidental stale analysis a demonstrated concern.
+
+### D-099 — Exceptional reachability
+
+The current unreachable-block policy applies to ordinary control flow.
+
+Reconsider reachability and emission rules when exceptional control-flow relationships are introduced.
+
+References: A-35, A-42.
+
+---
+
+## 10. Input handling and tooling robustness
+
+| ID | Category | Deferred work |
+|---|---|---|
+| D-100 | Debt | Filesystem identity checks |
+| D-101 | Debt | Output path race conditions |
+| D-102 | Debt | Output crash durability |
+| D-103 | Debt | Temporary output cleanup |
+| D-104 | Conditional | Native test process isolation |
+
+### D-100 — Filesystem identity
+
+Current output safety checks use normalized paths and symbolic link resolution.
+
+Documented limitations include hard-link identity, unusual case-insensitive filesystems and platform-specific path aliases.
+
+Revisit if stronger file identity guarantees become necessary.
+
+### D-101 — Filesystem races
+
+Concurrent filesystem changes can race output-path validation and rename operations.
+
+Current protections target ordinary usage rather than adversarial filesystem modification.
+
+### D-102 — Crash durability
+
+Atomic same-directory replacement does not establish crash durability across every filesystem.
+
+Introduce stronger durability guarantees only if required.
+
+### D-103 — Temporary file cleanup
+
+Process termination and permission changes can leave temporary output files.
+
+Preserve existing cleanup diagnostics and consider additional recovery when warranted.
+
+### D-104 — Native execution isolation
+
+Generated native code currently executes within the managed differential test process through unmanaged delegates.
+
+Native faults can terminate the test runner.
+
+Consider isolated execution processes when exception, pointer and unsafe-memory verification makes this materially useful.
+
+References: A-12.
+
+---
+
+## 11. Register maintenance
+
+At the conclusion of each milestone:
+
+1. Identify newly deferred functionality, unresolved policies, verification gaps and technical debt.
+2. Record newly discovered items in this register.
+3. Update existing entries when their dependencies, scope or priority change.
+4. Move completed entries to the resolved section.
+5. Record the resolving milestone or commit.
+6. Preserve original identifiers.
+7. Avoid retaining completed limitations as outstanding work.
+8. Do not implement deferred items outside the approved milestone merely because they appear here.
+
+Architectural alternatives marked Conditional are not implementation commitments.
+
+Performance-related entries must be evaluated using representative measurements under A-16.
+
+This register is not an exhaustive catalogue of unsupported C# or ECMA-335 features. It records known planned work, meaningful outstanding limitations and decisions relevant to Citadel's objectives.
+
+## 12. Resolved historical limitations
+
+The following previously deferred work has already been addressed by the end of Milestone 5.6:
+
+| Work | Resolving milestone |
+|---|---|
+| Fixed-width integer conversions | 3.5 |
+| Supported explicit floating-point precision conversions | 3.5 |
+| Verified saturating floating-point-to-integer conversions | 3.5 |
+| Primitive local variable storage | 4 |
+| Mutable argument storage | 4 |
+| Evaluation stack duplication and discard | 4 |
+| Primitive value-producing comparisons | 5.1 |
+| Typed LLVM basic blocks | 5.2 |
+| Function-owned SSA values | 5.2 |
+| Structural CIL control-flow graphs | 5.3 |
+| Cross-path definite initialization analysis | 5.4 |
+| Evaluation stack compatibility analysis | 5.4 |
+| Production semantic analysis integration | 5.5 |
+| Unconditional and conditional branches | 5.5 |
+| Reachable-only ordinary block emission | 5.5 |
+| Nonempty cross-block evaluation value transport | 5.6 |
+| Compatible stack merging and loop-carried values | 5.6 |
+
+Explicit PHI construction was not required to resolve cross-block value transport. It remains a conditional architectural alternative rather than an unfinished correctness requirement.

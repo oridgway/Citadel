@@ -73,7 +73,7 @@ public sealed class BranchTranslationTests
     }
 
     [Fact]
-    public void ValidNonemptyBoundaryStatesRemainAnalyzableAndFailOnlyLoweringEligibility()
+    public void ValidNonemptyBoundaryStatesRemainAnalyzableAndNowTransportSuccessfully()
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         MethodDefinition method = fixture.AddMethod;
@@ -86,7 +86,7 @@ public sealed class BranchTranslationTests
         Assert.True(new CilMethodAnalyzer().TryAnalyze(method, out CilMethodAnalysis? analysis, diagnostics));
         Assert.Single(analysis!.IncomingStates[1]!.Stack);
         Assert.Single(analysis.OutgoingStates[0]!.Stack);
-        BranchTranslationTests.RejectBeforeEmission(method, "CIL022");
+        Assert.Contains("alloca i32", BranchTranslationTests.Translate(method));
         method.Body.Instructions.Clear();
         LocalVariableCases.Append(method, OpCodes.Ldarg_0);
         method.Body.Instructions.Add(Instruction.Create(OpCodes.Switch, new Instruction[] { ret }));

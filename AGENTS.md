@@ -548,6 +548,47 @@ A-25 is implemented for the verified target/conversion combinations documented i
 - Do not introduce implicit numerical conversions, custom branch optimizations or target-specific instruction selection.
 - Preserve A-16, A-29 and A-30.
 
+### A-45 — Cross-block evaluation value transport
+
+- Preserve concrete evaluation values across reachable CIL basic-block boundaries according to completed semantic analysis.
+- Initially implement cross-block evaluation value transport using explicitly typed compiler-generated storage.
+- Preserve evaluation stack ordering, categories and primitive representations.
+- Do not introduce implicit numerical conversions during transport.
+- Remove the temporary empty-boundary-stack lowering restriction established under A-43.
+- Preserve existing LLVM SSA ownership and defining-block validation.
+- Allow LLVM to perform memory-to-register promotion, PHI construction and subsequent optimization.
+- Do not introduce general dominance analysis or explicit SSA construction without demonstrated need.
+- Measure native code generation and unoptimized storage costs where appropriate.
+- Permit adoption of explicit PHI construction or alternative verified transport strategies if concrete requirements justify them.
+- Preserve A-16, A-27, A-31, A-33, A-37 and A-43.
+
+### A-46 — Evaluation transport storage allocation
+
+- Derive transport storage requirements from completed incoming evaluation stack states.
+- Initially allocate distinct typed storage for each incoming stack position of each reachable destination block.
+- Preserve the exact primitive evaluation representation of transported values.
+- Allocate transport storage in the LLVM function entry block alongside existing local and mutable argument storage.
+- Do not allocate transport storage for empty incoming evaluation stacks or unreachable blocks.
+- Preserve deterministic allocation ordering.
+- Keep compiler-generated transport storage separate from CIL-declared local variable semantics.
+- Do not expose transport storage addresses to CIL code.
+- Do not introduce custom storage reuse or lifetime optimization without demonstrated need.
+- Permit alternative allocation strategies when justified by correctness, maintainability or measured performance.
+
+### A-47 — Evaluation transport correctness
+
+- Ensure every reachable predecessor establishes all required incoming evaluation values before control transfers to a destination block.
+- Reconstruct each block's concrete incoming evaluation stack from its transport storage in the analyzed order.
+- Preserve concrete value snapshot semantics across storage updates and backward branches.
+- Validate transported stack depth and representations against completed analysis results.
+- Do not fabricate incoming values or silently discard evaluation values.
+- Do not implicitly initialize compiler-generated evaluation transport storage under MethodBody.InitLocals.
+- Establish transport initialization through validated incoming control-flow paths.
+- Permit stores to multiple possible successor transport locations when they are private, nonobservable and semantically safe.
+- Preserve explicit control-transfer destination semantics.
+- Support forward edges, backward edges, self-loops and compatible loop-carried evaluation values.
+- Preserve A-28, A-32, A-38, A-42 and A-44.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

@@ -40,8 +40,7 @@ public sealed partial class CilMethodAnalyzerTests
         Assert.Equal(Enumerable.Repeat(method.Body.InitLocals, method.Body.Variables.Count), result.IncomingStates[0]!.InitializedLocals);
         DiagnosticCollection diagnostics = new DiagnosticCollection();
         bool accepted = new Citadel.Compiler.Compiler().TryCompile(path, "Citadel.TestAssembly.ControlFlow::" + name, new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics);
-        bool emptyBoundaries = result.IncomingStates.Concat(result.OutgoingStates).Where(state => state != null).All(state => state!.Stack.Count == 0);
-        Assert.Equal(name != "Switch" && emptyBoundaries, accepted);
+        Assert.Equal(name != "Switch", accepted);
         if (accepted)
         {
             Assert.NotNull(ir);
@@ -51,7 +50,7 @@ public sealed partial class CilMethodAnalyzerTests
         else
         {
             Assert.Null(ir);
-            Assert.Equal(name == "Switch" ? "CIL023" : "CIL022", Assert.Single(diagnostics).Id);
+            Assert.Equal("CIL023", Assert.Single(diagnostics).Id);
         }
     }
 

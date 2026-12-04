@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset includes static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, mutable argument stores (`starg`, `starg.s`), evaluation stack duplication/discard (`dup`, `pop`), value-producing comparisons (`ceq`, `cgt`, `cgt.un`, `clt`, `clt.un`), `nop`, unconditional/conditional branches with empty evaluation stacks at reachable block boundaries, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Switch lowering, nonempty cross-block evaluation value transport, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Supported branches allow storage-based loops; this does not establish unrestricted C# control-flow support. Both Debug and Release inputs are subject to their actual decoded CIL and current lowering eligibility. LLVM tools are never invoked automatically. See Milestone 5.5 for branch coverage and limitations; earlier milestone sections describe their historical implementation scope.
+The supported subset includes static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, mutable argument stores (`starg`, `starg.s`), evaluation stack duplication/discard (`dup`, `pop`), value-producing comparisons (`ceq`, `cgt`, `cgt.un`, `clt`, `clt.un`), `nop`, unconditional/conditional branches with compatible evaluation stacks at reachable block boundaries, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Switch lowering, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Supported branches allow storage-based loops; this does not establish unrestricted C# control-flow support. Both Debug and Release inputs are subject to their actual decoded CIL and current lowering eligibility. LLVM tools are never invoked automatically. See Milestone 5.6 for cross-block value transport and Milestone 5.5 for branch coverage; earlier milestone sections describe their historical implementation scope.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -1532,6 +1532,234 @@ Existing files modified (25):
 The owner's pre-existing AGENTS.md additions were preserved. The negative-test helper updates temporarily terminate malformed semantic fixtures and restore their original instruction collections afterward, retaining exact semantic diagnostic and IL-context assertions.
 
 Remaining duplication/technical debt: declaration orchestration and defensive per-instruction stack checks remain in the translator alongside completed analysis. A single concrete dispatcher is shared across layouts; no separate control-flow arithmetic implementation exists. Conversion input snapshots support pre-emission target checks without semantic replay. Future cross-block value transport must replace the isolated eligibility guard and extend block stack setup; it must not weaken analysis or target checks. Switch lowering, comprehensive loop/switch coverage, exception handling, pointer/reference/native-sized values, custom optimizations and physical ARM execution remain deferred. No runtime libraries or package dependencies were added. The existing Debug-only EHABI metadata dependency policy remains unchanged; optimized Citadel and Clang objects are checked for no unexpected undefined dependencies.
+
+## Milestone 5.6 — Cross-block evaluation value transport
+
+A-45 through A-47 are implemented. Production translation now supports compatible nonempty evaluation stacks across explicit branches, implicit fall-through, merges, backward edges and self-loops. CIL022 records the former temporary empty-boundary restriction and is no longer produced. Incompatible merges still receive CIL021; reachable switch still receives CIL023. Existing structural validation, definite initialization, whole-body instruction validation, ABI restrictions, A-26 same-block conversion pairing and target-specific conversion guards remain in force.
+
+Transport is translation-local `Dictionary<CilBasicBlock, LlvmLocal[]>` storage, keyed by destination block identity. Each reachable destination owns a distinct slot for each incoming position, ordered bottom-to-top. Slots use exactly the analyzed I32, I64, Float or Double representation; narrow integers and Boolean evaluation values use I32. There are no transport conversions, bitcasts, universal slots or storage reuse. Graph and analysis objects contain no LLVM handles. The emitter API is unchanged.
+
+All allocations occur in the LLVM entry block: declared locals, mutable arguments, then transport slots in block/position order. Allocation precedes initialization and ordinary instructions. Unreachable and empty incoming stacks require no transport allocations. InitLocals initializes only declared locals; transport slots receive no zero, undef or poison initialization. Every reachable predecessor establishes its destination slots before transferring control. Method entry retains its empty stack contribution, and backedges never target the LLVM initialization block.
+
+At executable block entry, translation clears the concrete stack, restores analyzed local initialization flags and loads the destination slots bottom-to-top into immutable CilStackValue operands. Loads precede original CIL instructions. Before an edge, translation snapshots the complete remaining stack as SSA operands, validates exact outgoing and destination types, then stores to every unique successor. Conditional handlers consume their condition/comparison operands and produce I1 before these stores; consumed operands are never transported. Identical taken/fall-through destinations receive one set of stores. Both distinct conditional destinations may be populated because these private, unobservable slots are not address-exposed. Fall-through emits the same stores followed by an explicit branch.
+
+Incoming SSA loads are independent snapshots: modifying a local, argument or transport slot cannot retroactively change an evaluated operand. Capturing all values before stores preserves self-loop swaps, duplication and rearrangement. Ordinary SSA operands remain confined to their defining LLVM block. Completed analysis supplies the states; translation performs defensive consistency checks without repeating dataflow analysis. LLVM alone promotes memory, constructs PHIs and optimizes control flow.
+
+Representative serialized SelectDouble CIL (labels name instruction identities):
+
+```text
+ldarg.0
+brtrue first
+ldarg.2
+br join
+first: ldarg.1
+join: ret
+```
+
+Its unoptimized LLVM IR, with only the symbol shortened for readability:
+
+```llvm
+define double @SelectDouble(i32 %arg0, double %arg1, double %arg2) {
+entry:
+    %local0 = alloca double
+    br label %block0
+block0:
+    %tmp0 = icmp ne i32 %arg0, 0
+    br i1 %tmp0, label %block2, label %block1
+block1:
+    store double %arg2, ptr %local0
+    br label %block3
+block2:
+    store double %arg1, ptr %local0
+    br label %block3
+block3:
+    %tmp1 = load double, ptr %local0
+    ret double %tmp1
+}
+```
+
+LLVM Release and ReleaseSmall remove the allocation and produce:
+
+```llvm
+entry:
+    %tmp0.not = icmp eq i32 %arg0, 0
+    %arg2.arg1 = select i1 %tmp0.not, double %arg2, double %arg1
+    ret double %arg2.arg1
+```
+
+Actual optimized Roslyn SelectAndAdd CIL is:
+
+```text
+IL_0000: ldarg.0
+IL_0001: brtrue.s IL_0006
+IL_0003: ldarg.2
+IL_0004: br.s IL_0007
+IL_0006: ldarg.1
+IL_0007: ldc.i4.s 10
+IL_0009: add
+IL_000a: ret
+```
+
+The join has one incoming I32. The ordinary Debug version also joins with a value, then uses a return local. Optimized Nested keeps constant 10 beneath its branches and has nonempty incoming stacks in five blocks. Optimized LocalSnapshot captures the original argument in a local, selects an argument across a join, writes starg and subtracts the replacement from the captured original. Optimized Roslyn SelectSingle instead has multiple returns and no nonempty boundary; its ordinary Debug form does transport. Tests log decoded CIL and analyzed block states for both fixture builds rather than infer layout from source.
+
+Verification adds 331 cases: 73 unit/structural cases, 96 serialized native cases, 42 Roslyn native cases and 120 Cortex-M7 code-generation cases. Serialized fixtures cover all four representations, mixed stacks, order-sensitive subtraction, three-predecessor merges, long/short truth branches, representative comparison branches with values underneath, unique successors, snapshots, accumulator loops, self-loop swaps, nested loops and multiple-entry cycles. InitLocals is exercised both ways. A valid infinite cycle is verified but never executed. Existing incompatible merge, unreachable validation, target rejection, switch and output-safety regressions remain enabled.
+
+Native tests use typed unmanaged delegates, independent reference expressions, bounded loops and reproducible full-width random inputs. Serialized seeds start at `0xC5600000` in fixture order, with 1,024 randomized cases per method/configuration and deterministic boundaries. Pure floating transport and swaps compare exact bits, including both zeros, subnormals, infinities, signed quiet/signaling NaNs and payloads; no tolerance or arithmetic NaN equivalence masks transport differences. Debug, Release and ReleaseSmall native configurations each execute both fixture builds where applicable. Independently summing TRX counters gives **104,730 serialized + 118,224 Roslyn = 222,954 new result checks per runner**, or **445,908 across Debug and Release runners**. Structural assertions are excluded.
+
+LLVM modules are assembled and verified before and after optimization. Pre-optimization inspection checks allocation/load/store ordering, unique edges, exact representations, same-block SSA ownership, no initialization-block branch targets, no Citadel PHIs and no fabricated transport values. Optimized PHIs/selects are permitted. Cortex-M7 verification uses ARMv7EM, FPv5-D16 hard-float ABI and complete disassembly/attribute/dependency checks. Equivalent C uses freestanding Clang with wrapping integer arithmetic and floating contraction disabled. No unexpected runtime dependencies were observed; the existing exact Debug EHABI metadata allowance is preserved. These are code-generation observations, not physical Cortex-M7 execution or proof of hardware floating-environment behavior.
+
+Representative Cortex-M7 measurements below show bytes/instructions; Clang is the equivalent independent C reference. SP adjustments are identifiable prologue allocation, not exact worst-case stack consumption.
+
+| Fixture | Configuration | Citadel bytes/instructions | Clang bytes/instructions | Citadel SP allocation | Original/remaining LLVM allocas |
+|---|---|---:|---:|---:|---:|
+| SelectDouble | Debug | 48/17 | 46/16 | 32 bytes | 1/1 |
+| SelectDouble | Release | 8/3 | 8/3 | none observed | 1/0 |
+| SelectDouble | ReleaseSmall | 8/3 | 8/3 | none observed | 1/0 |
+| LoopSwapI32 | Debug | 68/34 | 48/24 | 40 bytes | 7/7 |
+| LoopSwapI32 | Release | 34/17 | 34/17 | none observed | 7/0 |
+| LoopSwapI32 | ReleaseSmall | 34/17 | 16/8 | none observed | 7/0 |
+| MixedLoop | Debug | 144/58 | 48/22 | 128 bytes | 13/13 |
+| MixedLoop | Release | 14/6 | 14/6 | none observed | 13/0 |
+| MixedLoop | ReleaseSmall | 14/6 | 14/6 | none observed | 13/0 |
+
+Debug SelectDouble retains a transport store/load at SP+24 among backend argument spills. LoopSwapI32 has three declared I32 locals and four destination-specific transport slots. MixedLoop has five declared locals and two mixed four-value destination stacks. Their Debug frames also include backend spills/alignment. Optimized inspected fixtures eliminate all transport storage; the swap loop has three LLVM-generated PHIs before later optimization. MixedLoop still reads an ABI stack argument through `[sp]`, so absence of local SP adjustment does not mean zero stack usage. Optimized SelectDouble is:
+
+```asm
+cmp r0, #0
+vseleq.f64 d0, d1, d0
+bx lr
+```
+
+Optimized MixedLoop is:
+
+```asm
+ldr r1, [sp]
+subs r2, r1, #1
+add r0, r1
+and.w r1, r2, r2, asr #31
+subs r0, r0, r1
+bx lr
+```
+
+A material size limitation remains for LoopSwapI32. The reproducer exchanges two carried values at least once, decrementing a bounded count, then returns their difference:
+
+```c
+int Reference(int a, int b, int n) {
+    do { int t = a; a = b; b = t; --n; } while (n > 0);
+    return a - b;
+}
+```
+
+The actual pre-optimization IR (symbol shortened) is:
+
+```llvm
+target triple = "thumbv7em-none-eabihf"
+
+define i32 @LoopSwapI32(i32 %arg0, i32 %arg1, i32 %arg2) {
+entry:
+    %local0 = alloca i32
+    %local1 = alloca i32
+    %local2 = alloca i32
+    %local3 = alloca i32
+    %local4 = alloca i32
+    %local5 = alloca i32
+    %local6 = alloca i32
+    br label %block0
+block0:
+    store i32 %arg2, ptr %local2
+    store i32 %arg0, ptr %local3
+    store i32 %arg1, ptr %local4
+    br label %block1
+block1:
+    %tmp0 = load i32, ptr %local3
+    %tmp1 = load i32, ptr %local4
+    store i32 %tmp1, ptr %local1
+    store i32 %tmp0, ptr %local0
+    %tmp2 = load i32, ptr %local1
+    %tmp3 = load i32, ptr %local0
+    %tmp4 = load i32, ptr %local2
+    %tmp5 = sub i32 %tmp4, 1
+    store i32 %tmp5, ptr %local2
+    %tmp6 = load i32, ptr %local2
+    %tmp7 = icmp sgt i32 %tmp6, 0
+    store i32 %tmp2, ptr %local3
+    store i32 %tmp3, ptr %local4
+    store i32 %tmp2, ptr %local5
+    store i32 %tmp3, ptr %local6
+    br i1 %tmp7, label %block1, label %block2
+block2:
+    %tmp8 = load i32, ptr %local5
+    %tmp9 = load i32, ptr %local6
+    %tmp10 = sub i32 %tmp8, %tmp9
+    ret i32 %tmp10
+}
+```
+
+With LLVM 21.1.8, `opt -passes='default<Os>'` followed by `llc -mtriple=thumbv7em-none-eabihf -mcpu=cortex-m7 -mattr=+fp-armv8d16,-neon,-d32 -float-abi=hard -fp-contract=off -O2` eliminates all seven allocations but unrolls the loop into this 34-byte, 17-instruction sequence (labels normalized):
+
+```asm
+loop:
+    subs r3, r2, #1
+    cmp r3, #1
+    blt reverse
+    subs r3, r2, #2
+    cmp r3, #1
+    blt forward
+    subs r3, r2, #3
+    cmp r3, #1
+    blt reverse
+    subs r2, #4
+    cmp r2, #0
+    bgt loop
+forward:
+    mov r2, r0
+    subs r0, r2, r1
+    bx lr
+reverse:
+    subs r0, r1, r0
+    bx lr
+```
+
+Clang `-Os` produces 16 bytes/eight instructions. In a separate controlled experiment, adding only the `optsize` function attribute to the same generated IR and rerunning the same verified pipeline also produces 16 bytes/eight instructions:
+
+```asm
+loop:
+    subs r2, #1
+    mov r3, r0
+    cmp r2, #0
+    mov r0, r1
+    mov r1, r3
+    bgt loop
+    subs r0, r0, r3
+    bx lr
+```
+
+Clang's emitted IR includes optsize; Citadel currently exposes optimization configuration through the test pipeline without adding this attribute. This concrete experiment is retained for architectural review, not a universal optimization guarantee. No production attributes, custom PHIs, slot reuse, optimizer or target instruction selection were introduced to address the difference.
+
+Verification on 2026-12-04: `dotnet build` and `dotnet build -c Release` both passed with zero warnings/errors. Complete `dotnet test -m:1` passed **4,507** tests in **3m10s**; `dotnet test -c Release -m:1` passed **4,507** in **3m09s**, both with zero failures/skips. This preserves the 4,176-case baseline. The expanded focused suite also passed all 331 cases. TRX reports are `milestone56-debug.trx`, `milestone56-release.trx` and `milestone56-focused.trx` under the test project's ignored TestResults directory. `git diff --check` passed.
+
+Files created (8):
+
+- `src/Citadel.Compiler/CilTranslator.Transport.cs`
+- `tests/Citadel.TestAssembly/TransportExpressions.cs`
+- `tests/Citadel.Tests/TransportCases.cs`
+- `tests/Citadel.Tests/TransportTests.cs`
+- `tests/Citadel.Tests/TransportReference.cs`
+- `tests/Citadel.Tests/Native/TransportDifferentialTests.cs`
+- `tests/Citadel.Tests/Native/TransportRoslynTests.cs`
+- `tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.Transport.cs`
+
+Files modified (7):
+
+- `README.md`
+- `src/Citadel.Compiler/CilTranslator.cs`
+- `src/Citadel.Compiler/CilTranslator.Branches.cs`
+- `src/Citadel.Compiler/CilTranslator.Eligibility.cs`
+- `tests/Citadel.Tests/BranchTranslationTests.cs`
+- `tests/Citadel.Tests/CilControlFlowGraphTests.Fixtures.cs`
+- `tests/Citadel.Tests/CilMethodAnalyzerTests.Fixtures.cs`
+
+The owner's pre-existing AGENTS.md modifications are preserved. Existing CIL022 tests now assert successful transport while retaining their analysis assertions. No package dependencies or runtime libraries were added. Remaining debt includes destination-specific Debug storage growth, the documented size-optimization configuration difference, and existing defensive translator checks alongside semantic analysis. Switch lowering, comprehensive loop feature work, exceptions, pointer/reference/native-sized evaluation types and physical ARM execution remain deferred. Milestone 5.6 stops here.
 
 ## Output file safety
 

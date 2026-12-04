@@ -124,6 +124,8 @@ public sealed partial class CilTranslator
             arguments[index] = new CilArgument(declaredParameters[index], storage);
         }
 
+        Dictionary<CilBasicBlock, LlvmLocal[]> transportStorage = CilTranslator.AllocateTransportStorage(analysis!, emitter);
+
         if (body.InitLocals)
         {
             foreach (CilLocal local in locals)
@@ -182,7 +184,8 @@ public sealed partial class CilTranslator
                 locals[index].IsInitialized = incoming.InitializedLocals[index];
             }
 
-            if (!this.TranslateBlock(method, block, mapping, returnType, locals, arguments, stack, emitter, diagnostics))
+            CilTranslator.RestoreIncomingStack(incoming, transportStorage[block], stack, emitter);
+            if (!this.TranslateBlock(method, block, mapping, analysis, transportStorage, returnType, locals, arguments, stack, emitter, diagnostics))
             {
                 throw new InvalidOperationException("Concrete instruction validation disagrees with completed analysis and lowering validation: " + string.Join("\n", diagnostics));
             }
@@ -199,7 +202,7 @@ public sealed partial class CilTranslator
         return true;
     }
 
-    private bool TranslateBlock(MethodDefinition method, CilBasicBlock block, IReadOnlyDictionary<CilBasicBlock, LlvmBlock> mapping, CilType returnType, CilLocal[] locals, CilArgument[] arguments, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateBlock(MethodDefinition method, CilBasicBlock block, IReadOnlyDictionary<CilBasicBlock, LlvmBlock> mapping, CilMethodAnalysis analysis, IReadOnlyDictionary<CilBasicBlock, LlvmLocal[]> transportStorage, CilType returnType, CilLocal[] locals, CilArgument[] arguments, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         bool terminated = false;
         for (int instructionIndex = 0; instructionIndex < block.Instructions.Count; instructionIndex++)
@@ -370,7 +373,7 @@ public sealed partial class CilTranslator
                 case Code.Ble_S:
                 case Code.Ble_Un:
                 case Code.Ble_Un_S:
-                    success = this.TranslateBranch(method, instruction, block, mapping, stack, emitter, diagnostics);
+                    success = this.TranslateBranch(method, instruction, block, mapping, analysis, transportStorage, stack, emitter, diagnostics);
                     terminated = success;
                     break;
                 case Code.Ret:
@@ -404,6 +407,7 @@ public sealed partial class CilTranslator
                 throw new InvalidOperationException("Analyzed block requires an explicit terminator or fall-through.");
             }
 
+            CilTranslator.StoreOutgoingTransport(block, analysis, transportStorage, stack, emitter);
             emitter.Branch(mapping[block.FallThrough]);
         }
 

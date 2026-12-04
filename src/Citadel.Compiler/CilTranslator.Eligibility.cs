@@ -15,20 +15,6 @@ public sealed partial class CilTranslator
             }
         }
 
-        foreach (CilBasicBlock block in analysis.Graph.Blocks)
-        {
-            CilAnalysisState? incoming = analysis.IncomingStates[block.Index];
-            if (incoming == null)
-            {
-                continue;
-            }
-
-            if (incoming.Stack.Count != 0 || analysis.OutgoingStates[block.Index]!.Stack.Count != 0)
-            {
-                return CilTranslator.Fail(analysis.Method, diagnostics, "CIL022", "Semantic analysis succeeded, but nonempty block boundary stacks require unsupported cross-block evaluation value transport (A-43).", block.FirstInstruction);
-            }
-        }
-
         return true;
     }
 

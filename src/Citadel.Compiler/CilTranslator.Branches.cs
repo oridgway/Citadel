@@ -5,7 +5,7 @@ namespace Citadel.Compiler;
 
 public sealed partial class CilTranslator
 {
-    private bool TranslateBranch(MethodDefinition method, Instruction instruction, CilBasicBlock block, IReadOnlyDictionary<CilBasicBlock, LlvmBlock> mapping, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateBranch(MethodDefinition method, Instruction instruction, CilBasicBlock block, IReadOnlyDictionary<CilBasicBlock, LlvmBlock> mapping, CilMethodAnalysis analysis, IReadOnlyDictionary<CilBasicBlock, LlvmLocal[]> transportStorage, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         LlvmBlock taken = mapping[block.BranchTargets[0]];
         Code code = instruction.OpCode.Code;
@@ -13,6 +13,7 @@ public sealed partial class CilTranslator
         {
             case Code.Br:
             case Code.Br_S:
+                CilTranslator.StoreOutgoingTransport(block, analysis, transportStorage, stack, emitter);
                 emitter.Branch(taken);
                 return true;
             case Code.Brtrue:
@@ -23,6 +24,7 @@ public sealed partial class CilTranslator
                 LlvmValue condition = emitter.IntegerNonzero(value.Value);
                 LlvmBlock sequential = mapping[block.FallThrough!];
                 bool whenTrue = code == Code.Brtrue || code == Code.Brtrue_S;
+                CilTranslator.StoreOutgoingTransport(block, analysis, transportStorage, stack, emitter);
                 emitter.ConditionalBranch(condition, whenTrue ? taken : sequential, whenTrue ? sequential : taken);
                 return true;
         }
@@ -102,6 +104,7 @@ public sealed partial class CilTranslator
                 throw new InvalidOperationException("Unexpected analyzed branch opcode.");
         }
 
+        CilTranslator.StoreOutgoingTransport(block, analysis, transportStorage, stack, emitter);
         emitter.ConditionalBranch(comparison, taken, mapping[block.FallThrough!]);
         return true;
     }

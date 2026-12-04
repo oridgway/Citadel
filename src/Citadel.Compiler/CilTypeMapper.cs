@@ -83,6 +83,13 @@ public static class CilTypeMapper
         }
     }
 
+    public static CilEvaluationType GetEvaluationType(CilType type)
+    {
+        CilStackType category = CilTypeMapper.GetStackType(type);
+        LlvmType representation = category == CilStackType.Int32 ? LlvmType.I32 : CilTypeMapper.GetStorageType(type);
+        return new CilEvaluationType(category, representation);
+    }
+
     public static LlvmType GetStorageType(CilType type)
     {
         switch (type)

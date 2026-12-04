@@ -7,25 +7,14 @@ public sealed partial class CilTranslator
 {
     private static bool ValidateParameterOperand(MethodDefinition method, Instruction instruction, DiagnosticCollection diagnostics, out int index)
     {
-        index = -1;
-        if (!(instruction.Operand is ParameterDefinition parameter)
-            || parameter.Index < 0 || parameter.Index >= method.Parameters.Count
-            || !object.ReferenceEquals(method.Parameters[parameter.Index], parameter)
-            || ((instruction.OpCode.Code == Code.Ldarg_S || instruction.OpCode.Code == Code.Starg_S) && parameter.Index > byte.MaxValue)
-            || parameter.Index > ushort.MaxValue)
-        {
-            return CilTranslator.Fail(method, diagnostics, "CIL005", "The argument operand must reference a parameter of this method within the opcode's index range.", instruction);
-        }
-
-        index = parameter.Index;
-        return true;
+        return CilInstructionSemantics.ValidateParameterOperand(method, instruction, diagnostics, out index);
     }
 
     private bool TranslateShortArgument(MethodDefinition method, Instruction instruction, int index, CilArgument[] arguments, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
-        if (instruction.Operand != null)
+        if (!CilInstructionSemantics.ValidateImplicitArgument(method, instruction, index, diagnostics))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL005", "A short-form argument instruction must not have an operand.", instruction);
+            return false;
         }
 
         return this.LoadArgument(method, instruction, index, arguments, stack, emitter, diagnostics);

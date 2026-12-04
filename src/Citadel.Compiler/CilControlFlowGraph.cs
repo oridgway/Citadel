@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Mono.Cecil;
 using Mono.Cecil.Cil;
 
 namespace Citadel.Compiler;
@@ -12,12 +13,15 @@ public sealed class CilControlFlowGraph
     private readonly IReadOnlyDictionary<Instruction, CilBasicBlock> instructionBlocks;
     private readonly HashSet<CilBasicBlock> reachable;
 
-    internal CilControlFlowGraph(CilBasicBlock[] blocks, Dictionary<Instruction, CilBasicBlock> instructionBlocks, HashSet<CilBasicBlock> reachable)
+    internal CilControlFlowGraph(MethodDefinition method, CilBasicBlock[] blocks, Dictionary<Instruction, CilBasicBlock> instructionBlocks, HashSet<CilBasicBlock> reachable)
     {
+        this.Method = method;
         this.Blocks = Array.AsReadOnly(blocks);
         this.instructionBlocks = new ReadOnlyDictionary<Instruction, CilBasicBlock>(instructionBlocks);
         this.reachable = new HashSet<CilBasicBlock>(reachable, ReferenceEqualityComparer.Instance);
     }
+
+    public MethodDefinition Method { get; }
 
     public CilBasicBlock Entry
     {

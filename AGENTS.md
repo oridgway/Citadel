@@ -447,6 +447,56 @@ A-25 is implemented for the verified target/conversion combinations documented i
 - Introduce additional intermediate representations only where demonstrated semantic requirements justify them.
 - Preserve A-01, A-02, A-16, A-31, A-32 and A-33.
 
+### A-37 — Abstract evaluation stack analysis
+
+- Represent evaluation types independently of concrete LLVM SSA operands.
+- Preserve the existing CIL evaluation categories and explicit floating-point precision.
+- Do not introduce placeholder or artificial LLVM values for semantic analysis.
+- Require identical evaluation stack depths at control-flow merges.
+- Require compatible evaluation types at each corresponding stack position.
+- Initially require matching primitive representations, including floating-point precision.
+- Do not introduce implicit conversions to reconcile incompatible stack states.
+- Keep abstract type analysis separate from concrete incoming SSA value resolution.
+- Permit extension of type compatibility rules when additional language types are introduced.
+- Preserve A-18, A-19 and A-21.
+
+### A-38 — Definite initialization across control flow
+
+- Extend A-28 definite local initialization analysis across all reachable execution paths.
+- Initialize the method entry state according to MethodBody.InitLocals.
+- Treat incoming method arguments as initialized.
+- Establish local initialization after successful local stores.
+- Merge definite initialization states using intersection across reachable incoming paths.
+- Regard a local as definitely initialized only when every reachable incoming path guarantees initialization.
+- Reject reads that are not definitely initialized.
+- Distinguish unprocessed or unknown analysis states from established initialization states.
+- Preserve the initial method entry state when analyzing backward edges targeting the first CIL block.
+- Do not introduce runtime initialization flags or checks.
+
+### A-39 — Iterative method dataflow analysis
+
+- Analyze method state using the validated CIL control-flow graph.
+- Use an iterative worklist to propagate evaluation stack and definite initialization states.
+- Reconsider affected blocks when incoming analysis states change.
+- Continue analysis until states stabilize or semantic validation fails.
+- Support cyclic control-flow graphs without requiring acyclic block ordering or recursive traversal.
+- Distinguish unprocessed block states from valid empty evaluation stacks.
+- Preserve deterministic analysis and contextual diagnostics.
+- Keep structural graph topology separate from semantic analysis results.
+- Do not perform constant propagation, branch prediction or custom optimization during analysis.
+- Do not introduce a generic dataflow analysis framework without demonstrated need.
+
+### A-40 — Shared instruction semantics
+
+- Maintain consistent instruction semantics between method analysis and LLVM translation.
+- Reuse focused semantic validation and type-resolution rules wherever practical.
+- Avoid independently maintaining equivalent opcode validation and evaluation type rules in multiple components.
+- Separate abstract semantic analysis from concrete LLVM instruction emission.
+- Progressively extract shared semantic rules from existing instruction handlers where justified.
+- Preserve existing diagnostics and supported instruction semantics.
+- Do not introduce a generalized instruction interpreter or independent instruction object hierarchy without demonstrated need.
+- Preserve A-02, A-07, A-16 and A-36.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

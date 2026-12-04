@@ -21,8 +21,7 @@ public sealed partial class CilTranslator
         CilStackValue left = stack.Pop();
         bool integer = (left.Type == CilStackType.Int32 && left.Value.Type == LlvmType.I32)
             || (left.Type == CilStackType.Int64 && left.Value.Type == LlvmType.I64);
-        bool floating = left.Type == CilStackType.Float && (left.Value.Type == LlvmType.Float || left.Value.Type == LlvmType.Double);
-        if (left.Type != right.Type || left.Value.Type != right.Value.Type || (!integer && !floating))
+        if (!CilInstructionSemantics.Compatible(CilInstructionSemantics.GetType(left), CilInstructionSemantics.GetType(right)))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires matching supported numeric evaluation values; implicit conversions are not supported.", instruction);
         }

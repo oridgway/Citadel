@@ -18,9 +18,7 @@ public sealed partial class CilTranslator
 
     private bool StoreEvaluationValue(MethodDefinition method, Instruction instruction, CilType declaredType, LlvmLocal storage, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
-        CilStackType category = CilTypeMapper.GetStackType(declaredType);
-        LlvmType evaluationType = category == CilStackType.Int32 ? LlvmType.I32 : storage.StorageType;
-        if (stack.Count == 0 || stack.Peek().Type != category || stack.Peek().Value.Type != evaluationType)
+        if (stack.Count == 0 || !CilInstructionSemantics.MatchesDeclared(CilInstructionSemantics.GetType(stack.Peek()), declaredType))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", "A storage assignment requires one evaluation stack value matching the declared category and precision.", instruction);
         }

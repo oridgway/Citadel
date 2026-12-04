@@ -1251,6 +1251,106 @@ Verification on 2026-12-04: Debug and Release builds passed with zero warnings/e
 
 Remaining limitations and technical debt: a structurally valid graph is not a semantically valid or compilable method. Evaluation stack/category/precision propagation, argument/local dataflow, cross-path initialization, stack merging, PHI construction, dominance, exception-handler graphs and production control-flow translation remain deferred. Topology snapshots require explicit rebuilding after Cecil edits. Method-shape eligibility checks currently parallel the unchanged translator checks; future shared validation should preserve both sets of restrictions without coupling graph analysis to LLVM or ABI concerns.
 
+## Milestone 5.4 — Evaluation stack and definite initialization analysis
+
+Citadel now analyzes evaluation stack types and definite local initialization over the CIL graph. This is target-independent semantic analysis infrastructure. Structural validity, semantic validity and actual lowering eligibility remain separate: no production CIL branch/loop/switch translation, PHI construction or concrete cross-block SSA resolution is enabled. The production compiler still rejects control-flow fixtures. Owner-approved A-37 through A-40 remain the governing decisions.
+
+A-37 introduces immutable `CilEvaluationType`, with exactly four valid combinations:
+
+| Category | Primitive representation |
+|---|---|
+| Int32 | I32 |
+| Int64 | I64 |
+| Float | Float (binary32) |
+| Float | Double (binary64) |
+
+The existing LlvmType enum is reused only as a primitive representation identifier. Abstract types contain no LLVM values, operand strings, ownership tokens, constants or numerical ranges. Equality includes category and representation; invalid combinations are rejected and default values cannot be consumed, compared or hashed. `CilTypeMapper.GetEvaluationType` maps narrow integers, Char and Boolean to Int32/I32, signed/unsigned 64-bit declarations to Int64/I64, and floating declarations to their exact requested precision. There is no Boolean evaluation category or declared integer signedness in an evaluation type.
+
+The analysis components are:
+
+- `CilAnalysisState`: read-only `Stack` and `InitializedLocals` snapshots. Stack order is **bottom-to-top**; local flags use original variable indexes. Construction copies inputs and rejects default evaluation types.
+- `CilMethodAnalysis`: the exact analyzed `Method`/`Graph`, indexed read-only `IncomingStates`/`OutgoingStates`, and block-owned `GetIncomingState`/`GetOutgoingState` lookups. Completed results use null only for unreachable blocks; a reachable empty stack is a non-null state with an empty Stack collection. Return consumes its value, so a valid return block's outgoing stack is empty.
+- `CilMethodAnalyzer`: two Try-style APIs, either constructing the graph or accepting a supplied graph:
+
+```csharp
+public bool TryAnalyze(MethodDefinition method,
+    out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
+
+public bool TryAnalyze(MethodDefinition method, CilControlFlowGraph graph,
+    out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
+```
+
+A supplied graph must belong to the exact MethodDefinition. It is checked against a freshly validated structural graph for instruction reference identity/order, block boundaries, ordered transfer destinations and fall-through relationships. Coincident indexes/offsets do not establish ownership. Snapshot edits require rebuilding the graph and rerunning analysis; Cecil instructions remain mutable. Failure publishes no completed analysis result.
+
+Method validation retains ordinary static/non-generic managed method restrictions, supported primitive parameter/return/local declarations, no exception-handler regions, and a nonnegative MaxStackSize. ABI mapping is not part of analysis. Numerical result accuracy, A-25 native code generation eligibility and target-specific conversion restrictions remain enforced by the unchanged target guards in the translator. In particular, semantically valid Int64-to-floating and floating-to-Int64 conversions may still be rejected on Cortex-M7 for requiring unsupported helpers. Analysis success is not permission to bypass these guards.
+
+A-40 is implemented through focused `CilInstructionSemantics` helpers, shared with the existing straight-line translator. These cover method eligibility, operandless and primitive constant encoding, implicit/explicit argument identity/ranges, local identity/ranges, valid evaluation representations, declared-to-evaluation mapping, exact numeric/bitwise/comparison compatibility, unary and shift requirements, division eligibility, integer/floating conversion result types, storage/return compatibility and A-26 adjacent-pair recognition. The graph builder shares method eligibility while retaining CFG diagnostic IDs. The translator preserves its switch dispatch, dedicated lowering handlers, native ABI decisions, numerical operations and established diagnostics; it does not invoke the control-flow analyzer yet.
+
+The analyzer checks support and structural operand encoding across the **entire method**, including unreachable code. This pass also checks A-26 sequence shape. Reachable-state checks then validate underflow, operand type/precision compatibility, local reads, return contents and stack depth. Unreachable instructions have no fabricated incoming stack or initialization state: unsupported opcodes and malformed encodings are rejected, while checks requiring actual input stack types or local flags apply only to reachable paths. For example, an unreachable pop does not require an invented value, but an unreachable malformed local operand or unsupported call still fails.
+
+Supported abstract instruction effects cover the existing straight-line subset: argument/local loads and stores; all supported constants; arithmetic, bitwise and shifts; integer, signed/unsigned integer-to-floating and precision conversions; A-25 saturating conversions; all comparisons; dup/pop; nop and ret. No numerical values are evaluated. Value-producing comparisons push Int32/I32. Boolean/narrow storage and returns accept Int32/I32 while preserving floating precision requirements.
+
+Control-transfer analysis preserves nonempty stacks across unconditional branches. brtrue/brfalse consume one Int32 or Int64 condition; floating conditions are rejected. All comparison branch encodings consume two matching numeric values and push no result. The original opcode retains signed/unsigned integer or ordered/unordered floating meaning for future lowering. switch consumes exactly one Int32 selector and propagates to each unique successor, including default. Repeated destinations do not generate duplicate contributions. Valid return-free infinite cycles are accepted by analysis and are never executed by these tests.
+
+A-38/A-39 use a deterministic iterative worklist:
+
+1. Establish entry with an empty stack and local flags equal to InitLocals. Incoming arguments are always initialized; storing an argument does not alter its declared evaluation type.
+2. Keep other incoming/outgoing states unknown (null), rather than assuming empty stacks or uninitialized locals for unprocessed predecessors.
+3. Analyze a queued block from a copied incoming state, in original instruction order. A valid stloc establishes initialization; a reachable ldloc requires its flag. Check maximum stack depth on entry and after every abstract instruction effect.
+4. Propagate the outgoing state to structural successors in block-index order. First arrival establishes a state. Subsequent arrivals require exactly equal stack depth, categories and representations, including floating precision. Nonempty compatible incoming stacks are valid even though their concrete values cannot yet be lowered across paths.
+5. Intersect initialization flags with every established reachable contribution. Queue a successor only when its incoming state changes; avoid duplicate queue entries and stop propagation when outgoing state is unchanged.
+6. Continue until the queue is empty or validation fails, then publish immutable snapshots. Unreachable predecessors never contribute.
+
+The original entry state remains a permanent incoming contribution, including on a backedge to the first CIL block. A nonempty backedge stack conflicts with entry's empty stack. Initialization acquired later in a loop cannot overwrite the original entry boundary. With a fixed stack shape, each established incoming local flag can only change from true to false; stores may establish flags within a block. Each finite block/local combination therefore loses a guarantee at most once, ensuring convergence without recursion or a generic lattice framework. A read accepted on a provisional first path is rechecked if a later predecessor removes its initialization guarantee. A currently false flag already represents a reachable counterexample path, so rejecting that read does not depend on waiting for unprocessed predecessors; no separate final validation pass is required.
+
+Representative analysis results use `S` for the bottom-to-top stack and `L` for local initialization flags. For a diamond with InitLocals=false and one Int32 local:
+
+| Block | Incoming | Outgoing |
+|---|---|---|
+| B0: condition and branch | S=[], L=[false] | S=[], L=[false] |
+| B1: first-path store | S=[], L=[false] | S=[], L=[true] |
+| B2: second-path store | S=[], L=[false] | S=[], L=[true] |
+| B3: join, load, return | S=[], L=[true] | S=[], L=[true] |
+
+Omitting B2's store leaves B3's incoming flag false and rejects its load. A dedicated delayed-predecessor fixture runs the join with provisional initialization before a longer path arrives; both the valid two-store variant and the later-invalidated one-store variant are tested. Different narrow integer declarations can merge as Int32/I32; I32/I64, integer/float and binary32/binary64 merges cannot.
+
+For a loop with initialization before its test, InitLocals=false:
+
+```mermaid
+flowchart TD
+    B0["B0: store local; branch to test"] --> B2["B2: test; incoming L=true"]
+    B2 -->|taken| B1["B1: store/reassign; outgoing L=true"]
+    B1 --> B2
+    B2 -->|fall-through| B3["B3: load local; return"]
+```
+
+B0 has incoming L=false and outgoing L=true; the test, body and exit have incoming L=true. Removing the pre-loop store makes the test's incoming flag false, even though the body stores on its backedge; the zero-iteration exit read is rejected. A do/while store before the first test can establish the exit guarantee. A separate loop carries S=[Int32/I32] between blocks and is semantically valid; changing the backedge representation to I64 is rejected. Backedges to method entry retain the original boundary rather than creating initialization guarantees.
+
+Actual optimized Roslyn IfElseAssignment and For fixtures retain the decoded graphs described in Milestone 5.3. Their InitLocals flags are true, giving L=[true] and L=[true,true], respectively, on every reachable block; their block entry/exit stacks are empty. The new optimized ConditionalExpression fixture decodes to `ldarg.0; ldc.i4.0; bgt.s IL_0006; ldarg.2; ret; ldarg.1; ret`: three blocks, empty boundary stacks and no locals. Tests inspect actual decoded CIL and publish per-block snapshots rather than assuming source-level layout.
+
+A-26 requires operandless conv.r.un followed immediately by operandless conv.r4 or conv.r8 **in the same basic block**. The pair consumes one integer evaluation value and produces the requested Float precision. Both original instructions remain in Cecil. A leader at the second instruction splits the pair and is rejected, including in unreachable code. No unsigned conversion combination is broadened; target-specific eligibility remains a separate lowering check.
+
+New diagnostics are **CIL020** for a foreign/stale supplied graph and **CIL021** for incompatible incoming stack depths or representations at a merge. Existing CIL diagnostic IDs are reused for unsupported declarations/opcodes/encodings, stack/type errors, return errors, maximum depth, A-26 sequence errors and uninitialized local reads. Existing CFG diagnostics still identify malformed structural control flow. Diagnostics retain assembly/method identity and original IL offsets where applicable; processing order is deterministic.
+
+New semantic coverage includes the four abstract types, invalid/default type handling, frozen result collections, primitive storage and returns, all arithmetic/comparison and conversion families, every conditional encoding, switch selectors/repeated destinations, exact merges, provisional and unreachable predecessor handling, entry backedges, loop-carried stacks, and A-26/target boundaries. An independent bounded path-state oracle enumerates (block, initialization-mask) pairs for 80 reproducible graphs with two locals (seed `0xC540`), rather than reproducing the analyzer's intersection worklist. A 5,001-block cyclic fixture verifies iterative convergence. Infinite fixtures are analyzed only.
+
+Serialized coverage analyzes 135 existing straight-line fixture methods. A separate test confirms analysis does not change deterministic IR for 240 already-supported optimized Roslyn methods. Ten Roslyn control-flow sources are analyzed from ordinary runner fixtures and optimized fixtures: if, if/else assignment, conditional expression, multiple returns, for/while/do-while, nested conditionals, nested loops and switch. Their production compilation rejection remains tested. No semantic assertions are counted as native numerical comparisons, and no native comparison totals are added.
+
+Remaining duplication and technical debt are explicit: abstract and concrete switches still sequence their own stack pushes/pops, underflow/depth checks and family diagnostic wording. Signature/local declaration loops share type mapping but retain separate orchestration; saturation's concrete width/signedness/target decisions remain in lowering. Unsupported opcode inventories remain in abstract support validation and concrete dispatch. When analysis is integrated into translation, completed validated states should become the source of cross-path semantic guarantees, permitting incremental removal of redundant concrete validation while retaining standalone API safety and target/ABI checks. This milestone does not replace all handlers or introduce a generalized instruction interpreter. No confirmed discrepancy requiring changed CIL semantics was found.
+
+Verification on 2026-12-04: Debug and Release builds passed with zero warnings/errors. Debug passed all 3,451 tests in 2m29s; Release passed all 3,451 tests in 2m25s, with zero failures or skips. This preserves the 3,197-test baseline and adds 254 cases (248 analyzer and six abstract-type cases). In each runner, all 1,066 existing Native-namespace tests and all 1,081 Cortex-M7 code-generation cases passed. Native-namespace counts include test-infrastructure unit tests and are not numerical comparison totals. `git diff --check` passed.
+
+Files created for this milestone:
+
+- Compiler representations: `CilEvaluationType.cs`, `CilAnalysisState.cs`, `CilMethodAnalysis.cs`.
+- Compiler analysis: `CilMethodAnalyzer.cs`, `CilMethodAnalyzer.Blocks.cs`.
+- Shared validation: `CilInstructionSemantics.cs`, `CilInstructionSemantics.Encoding.cs`, `CilInstructionSemantics.Types.cs`.
+- Tests: `CilEvaluationTypeTests.cs`, `CilMethodAnalyzerTests.cs`, `CilMethodAnalyzerTests.Cycles.cs`, `CilMethodAnalyzerTests.Instructions.cs`, `CilMethodAnalyzerTests.Validation.cs`, `CilMethodAnalyzerTests.Fixtures.cs`.
+
+Existing files modified: `CilControlFlowGraph.cs`, `CilControlFlowGraphBuilder.cs`, `CilStackValue.cs`, `CilTypeMapper.cs`, `CilTranslator.cs`, `CilTranslator.Arguments.cs`, `CilTranslator.Comparisons.cs`, `CilTranslator.Locals.cs`, `CilTranslator.Storage.cs`, the test assembly's `ControlFlow.cs`, and `README.md`. The owner's pre-existing AGENTS.md changes were preserved.
+
+No production control-flow lowering, PHI construction, dominance, concrete cross-block value selection, constant/range analysis, exception analysis or reference/pointer evaluation types are implemented. Graph/analysis snapshots must be rebuilt after relevant Cecil edits. No runtime libraries or package dependencies were added; all pre-existing native and Cortex-M7 regressions remain required.
+
 ## Output file safety
 
 File output is rejected if normalized input and output paths match, including symbolic links in file or directory components. Windows and macOS comparisons conservatively ignore case; other hosts use ordinal case-sensitive comparison. This can reject distinct case-sensitive paths on macOS or Windows. Unusual case-insensitive mounts on other hosts, Windows short-name/device aliases, and hard-link identity are not detected portably. Paths are lexically normalized before resolving links; this is not a complete filesystem identity check.

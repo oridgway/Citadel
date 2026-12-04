@@ -202,28 +202,16 @@ public sealed class CilControlFlowGraphBuilder
             }
         }
 
-        graph = new CilControlFlowGraph(blocks.ToArray(), membership, reachable);
+        graph = new CilControlFlowGraph(method, blocks.ToArray(), membership, reachable);
         return true;
     }
 
     private static bool ValidateMethod(MethodDefinition method, DiagnosticCollection diagnostics)
     {
-        bool eligible = method.IsStatic && !method.HasThis && !method.ExplicitThis && !method.HasGenericParameters
-            && method.CallingConvention == MethodCallingConvention.Default && !method.IsConstructor
-            && !method.IsSynchronized && !method.IsUnmanagedExport;
-        for (TypeDefinition? type = method.DeclaringType; type != null; type = type.DeclaringType)
+        DiagnosticCollection eligibility = new DiagnosticCollection();
+        if (!CilInstructionSemantics.ValidateMethod(method, eligibility))
         {
-            eligible &= !type.HasGenericParameters;
-        }
-
-        if (!eligible || (method.DeclaringType != null && method.DeclaringType.Methods.Any(candidate => candidate.IsStatic && candidate.IsConstructor)))
-        {
-            return CilControlFlowGraphBuilder.Fail(method, diagnostics, "CFG001", "Only static, non-generic, ordinary methods without implicit runtime or type initialization behavior are eligible.");
-        }
-
-        if (!method.IsIL || !method.IsManaged || method.IsAbstract || method.IsPInvokeImpl || method.IsInternalCall || method.IsForwardRef || !method.HasBody)
-        {
-            return CilControlFlowGraphBuilder.Fail(method, diagnostics, "CFG001", "An ordinary managed CIL body is required.");
+            return CilControlFlowGraphBuilder.Fail(method, diagnostics, "CFG001", eligibility[0].Message);
         }
 
         if (method.Body.HasExceptionHandlers || method.Body.Instructions.Count == 0)

@@ -107,6 +107,11 @@ public static class ControlFlow
         return result;
     }
 
+    public static int ConditionalExpression(int condition, int first, int second)
+    {
+        return condition > 0 ? first : second;
+    }
+
     public static int Switch(int value)
     {
         switch (value)

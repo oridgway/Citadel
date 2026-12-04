@@ -1,0 +1,83 @@
+# Citadel — Architectural decision index
+
+These eight documents contain the approved architectural decisions formerly in AGENTS.md. Their full text remains authoritative and binding. Read relevant documents and follow cross-references before changing affected components. Preserve stable identifiers; record supersession explicitly rather than deleting historical decisions.
+
+All decisions are active unless noted. Initial-stage wording is retained as historical context, not a restriction on subsequently approved milestones. Historical references to README milestone reports now refer to the corresponding documents under [milestones](../milestones/); in particular, A-25’s Milestone 3.5.3c evidence is in [03-primitive-operations.md](../milestones/03-primitive-operations.md).
+
+| Document | Scope |
+|---|---|
+| [FOUNDATIONS.md](FOUNDATIONS.md) | Diagnostics, responsibilities, dispatch, optimization philosophy and scope |
+| [NUMERICS.md](NUMERICS.md) | Arithmetic, exceptions, floating point, shifts, conversions and comparisons |
+| [TYPE-SYSTEM.md](TYPE-SYSTEM.md) | Types, evaluation values, storage and initialization |
+| [LLVM-EMISSION.md](LLVM-EMISSION.md) | Typed emission, blocks, SSA and switch API |
+| [CONTROL-FLOW.md](CONTROL-FLOW.md) | Graph construction, analysis, branches, transport, switches and loops |
+| [RUNTIME.md](RUNTIME.md) | Allocation, ownership, optional diagnostics and runtime independence |
+| [TOOLCHAIN.md](TOOLCHAIN.md) | Selection, symbols, targets, native ABI and optimization configurations |
+| [TESTING.md](TESTING.md) | Unit, differential and target verification |
+
+## Decision catalogue
+
+| ID | Decision | Status | Document |
+|---|---|---|---|
+| A-01 | [Diagnostics](FOUNDATIONS.md#a-01--diagnostics) | Active | [FOUNDATIONS.md](FOUNDATIONS.md) |
+| A-02 | [Component responsibilities](FOUNDATIONS.md#a-02--component-responsibilities) | Active | [FOUNDATIONS.md](FOUNDATIONS.md) |
+| A-03 | [Testing](TESTING.md#a-03--testing) | Active | [TESTING.md](TESTING.md) |
+| A-04 | [LLVM types](TYPE-SYSTEM.md#a-04--llvm-types) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-05 | [Values and evaluation stack](TYPE-SYSTEM.md#a-05--values-and-evaluation-stack) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-06 | [LLVM emission](LLVM-EMISSION.md#a-06--llvm-emission) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-07 | [CIL dispatch](FOUNDATIONS.md#a-07--cil-dispatch) | Active | [FOUNDATIONS.md](FOUNDATIONS.md) |
+| A-08 | [Method selection and symbols](TOOLCHAIN.md#a-08--method-selection-and-symbols) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-09 | [Target configuration and priorities](TOOLCHAIN.md#a-09--target-configuration-and-priorities) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-10 | [Readable symbol mangling](TOOLCHAIN.md#a-10--readable-symbol-mangling) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-11 | [Initial floating-point evaluation policy](NUMERICS.md#a-11--initial-floating-point-evaluation-policy) | Active | [NUMERICS.md](NUMERICS.md) |
+| A-12 | [Native differential execution](TESTING.md#a-12--native-differential-execution) | Active | [TESTING.md](TESTING.md) |
+| A-13 | [Floating-point comparison](TESTING.md#a-13--floating-point-comparison) | Active | [TESTING.md](TESTING.md) |
+| A-14 | [External toolchain orchestration](TOOLCHAIN.md#a-14--external-toolchain-orchestration) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-15 | [Optimization configurations](TOOLCHAIN.md#a-15--optimization-configurations) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-16 | [Optimization philosophy](FOUNDATIONS.md#a-16--optimization-philosophy) | Active | [FOUNDATIONS.md](FOUNDATIONS.md) |
+| A-17 | [Exception semantics and arithmetic faults](NUMERICS.md#a-17--exception-semantics-and-arithmetic-faults) | Active | [NUMERICS.md](NUMERICS.md) |
+| A-18 | [Type system architecture](TYPE-SYSTEM.md#a-18--type-system-architecture) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-19 | [Primitive type representation](TYPE-SYSTEM.md#a-19--primitive-type-representation) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-20 | [Native-sized integers](TYPE-SYSTEM.md#a-20--native-sized-integers) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-21 | [Floating-point evaluation types](NUMERICS.md#a-21--floating-point-evaluation-types) | Active | [NUMERICS.md](NUMERICS.md) |
+| A-22 | [Native calling conventions](TOOLCHAIN.md#a-22--native-calling-conventions) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-23 | [Feature scope and development priorities](FOUNDATIONS.md#a-23--feature-scope-and-development-priorities) | Active | [FOUNDATIONS.md](FOUNDATIONS.md) |
+| A-24 | [Shift-count semantics](NUMERICS.md#a-24--shift-count-semantics) | Active | [NUMERICS.md](NUMERICS.md) |
+| A-25 | [Unchecked floating-point-to-integer conversions](NUMERICS.md#a-25--unchecked-floating-point-to-integer-conversions) | Active | [NUMERICS.md](NUMERICS.md) |
+| A-26 | [Floating-point conversion precision](NUMERICS.md#a-26--floating-point-conversion-precision) | Active | [NUMERICS.md](NUMERICS.md) |
+| A-27 | [Local variable storage](TYPE-SYSTEM.md#a-27--local-variable-storage) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-28 | [Local variable initialization](TYPE-SYSTEM.md#a-28--local-variable-initialization) | Active — extended by A-38 | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-29 | [Comparison semantics and evaluation representation](NUMERICS.md#a-29--comparison-semantics-and-evaluation-representation) | Active | [NUMERICS.md](NUMERICS.md) |
+| A-30 | [Typed comparison emission](LLVM-EMISSION.md#a-30--typed-comparison-emission) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-31 | [LLVM basic-block representation](LLVM-EMISSION.md#a-31--llvm-basic-block-representation) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-32 | [Function entry and initialization](LLVM-EMISSION.md#a-32--function-entry-and-initialization) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-33 | [Cross-block SSA validation](LLVM-EMISSION.md#a-33--cross-block-ssa-validation) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-34 | [CIL control-flow graph representation](CONTROL-FLOW.md#a-34--cil-control-flow-graph-representation) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-35 | [Control-flow reachability](CONTROL-FLOW.md#a-35--control-flow-reachability) | Active — emission policy completed by A-42 | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-36 | [Analysis and emission separation](CONTROL-FLOW.md#a-36--analysis-and-emission-separation) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-37 | [Abstract evaluation stack analysis](CONTROL-FLOW.md#a-37--abstract-evaluation-stack-analysis) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-38 | [Definite initialization across control flow](CONTROL-FLOW.md#a-38--definite-initialization-across-control-flow) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-39 | [Iterative method dataflow analysis](CONTROL-FLOW.md#a-39--iterative-method-dataflow-analysis) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-40 | [Shared instruction semantics](CONTROL-FLOW.md#a-40--shared-instruction-semantics) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-41 | [Production method analysis integration](CONTROL-FLOW.md#a-41--production-method-analysis-integration) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-42 | [Unreachable block translation](CONTROL-FLOW.md#a-42--unreachable-block-translation) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-43 | [Progressive cross-block evaluation value support](CONTROL-FLOW.md#a-43--progressive-cross-block-evaluation-value-support) | Historical — temporary empty-stack restriction superseded by A-45; remaining principles retained | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-44 | [Conditional branch lowering](CONTROL-FLOW.md#a-44--conditional-branch-lowering) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-45 | [Cross-block evaluation value transport](CONTROL-FLOW.md#a-45--cross-block-evaluation-value-transport) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-46 | [Evaluation transport storage allocation](CONTROL-FLOW.md#a-46--evaluation-transport-storage-allocation) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-47 | [Evaluation transport correctness](CONTROL-FLOW.md#a-47--evaluation-transport-correctness) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-48 | [Switch instruction lowering](CONTROL-FLOW.md#a-48--switch-instruction-lowering) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-49 | [Typed LLVM switch emission](LLVM-EMISSION.md#a-49--typed-llvm-switch-emission) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-50 | [Loop representation and optimization](CONTROL-FLOW.md#a-50--loop-representation-and-optimization) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-51 | [Memory management philosophy](RUNTIME.md#a-51--memory-management-philosophy) | Active | [RUNTIME.md](RUNTIME.md) |
+| A-52 | [Object ownership and explicit destruction](RUNTIME.md#a-52--object-ownership-and-explicit-destruction) | Active | [RUNTIME.md](RUNTIME.md) |
+| A-53 | [Optional memory safety and allocation diagnostics](RUNTIME.md#a-53--optional-memory-safety-and-allocation-diagnostics) | Active | [RUNTIME.md](RUNTIME.md) |
+| A-54 | [Language and runtime independence](RUNTIME.md#a-54--language-and-runtime-independence) | Active | [RUNTIME.md](RUNTIME.md) |
+
+## Historical initial milestone scope
+
+The following original AGENTS.md section is retained for historical reference only. Subsequent approved milestones have progressed beyond these initial restrictions.
+
+### Initial milestone
+
+Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

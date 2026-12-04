@@ -1,0 +1,211 @@
+# Citadel — Control flow decisions
+
+Approved architectural decisions. See [INDEX.md](INDEX.md) for status and navigation. Historical wording is retained; later approved decisions govern where earlier temporary policies have been superseded.
+
+### A-34 — CIL control-flow graph representation
+
+- Represent CIL method control flow using explicit basic-block and control-flow graph types.
+- Retain Mono.Cecil instructions as the underlying instruction representation.
+- Do not introduce an independent instruction hierarchy without demonstrated need.
+- Discover basic-block boundaries from method entry, branch destinations, switch destinations and instructions following control-flow terminators.
+- Represent explicit control transfers and implicit CIL fall-through relationships.
+- Maintain deterministic block identities and ordering.
+- Validate branch destination identity and membership within the current method.
+- Maintain consistent predecessor and successor relationships.
+- Preserve sufficient control-transfer information to distinguish conditional destinations, fall-through paths and ordered switch cases.
+- Support cyclic graphs and backward edges without requiring an acyclic representation.
+- Keep graph structure read-only after successful construction.
+- Do not perform custom optimization or instruction rewriting during graph construction.
+
+### A-35 — Control-flow reachability
+
+- Construct the complete structural control-flow graph, including unreachable basic blocks.
+- Determine reachability from the method entry independently of graph construction.
+- Preserve unreachable blocks in the graph representation.
+- Validate structural integrity throughout the method, including unreachable blocks.
+- Do not silently accept malformed branch destinations or malformed control-flow structures.
+- Initially retain explicit rejection of unsupported instructions regardless of reachability.
+- Use reachability information when establishing evaluation stack and definite initialization states.
+- Defer decisions concerning unreachable block emission until control-flow translation is introduced.
+- Leave general dead-code elimination to LLVM.
+
+### A-36 — Analysis and emission separation
+
+- Keep CIL control-flow graph construction independent of LLVM emission and target-specific code generation.
+- Do not associate LLVM emitter handles directly with CIL basic-block representations.
+- Establish explicit mappings between CIL and LLVM blocks during translation.
+- Separate structural control-flow information from evaluation stack and definite initialization analysis results.
+- Perform required control-flow and semantic validation before publishing LLVM IR.
+- Reuse existing instruction translation handlers wherever practical.
+- Avoid separate implementations of straight-line and control-flow instruction semantics.
+- Introduce additional intermediate representations only where demonstrated semantic requirements justify them.
+- Preserve A-01, A-02, A-16, A-31, A-32 and A-33.
+
+### A-37 — Abstract evaluation stack analysis
+
+- Represent evaluation types independently of concrete LLVM SSA operands.
+- Preserve the existing CIL evaluation categories and explicit floating-point precision.
+- Do not introduce placeholder or artificial LLVM values for semantic analysis.
+- Require identical evaluation stack depths at control-flow merges.
+- Require compatible evaluation types at each corresponding stack position.
+- Initially require matching primitive representations, including floating-point precision.
+- Do not introduce implicit conversions to reconcile incompatible stack states.
+- Keep abstract type analysis separate from concrete incoming SSA value resolution.
+- Permit extension of type compatibility rules when additional language types are introduced.
+- Preserve A-18, A-19 and A-21.
+
+### A-38 — Definite initialization across control flow
+
+- Extend A-28 definite local initialization analysis across all reachable execution paths.
+- Initialize the method entry state according to MethodBody.InitLocals.
+- Treat incoming method arguments as initialized.
+- Establish local initialization after successful local stores.
+- Merge definite initialization states using intersection across reachable incoming paths.
+- Regard a local as definitely initialized only when every reachable incoming path guarantees initialization.
+- Reject reads that are not definitely initialized.
+- Distinguish unprocessed or unknown analysis states from established initialization states.
+- Preserve the initial method entry state when analyzing backward edges targeting the first CIL block.
+- Do not introduce runtime initialization flags or checks.
+
+### A-39 — Iterative method dataflow analysis
+
+- Analyze method state using the validated CIL control-flow graph.
+- Use an iterative worklist to propagate evaluation stack and definite initialization states.
+- Reconsider affected blocks when incoming analysis states change.
+- Continue analysis until states stabilize or semantic validation fails.
+- Support cyclic control-flow graphs without requiring acyclic block ordering or recursive traversal.
+- Distinguish unprocessed block states from valid empty evaluation stacks.
+- Preserve deterministic analysis and contextual diagnostics.
+- Keep structural graph topology separate from semantic analysis results.
+- Do not perform constant propagation, branch prediction or custom optimization during analysis.
+- Do not introduce a generic dataflow analysis framework without demonstrated need.
+
+### A-40 — Shared instruction semantics
+
+- Maintain consistent instruction semantics between method analysis and LLVM translation.
+- Reuse focused semantic validation and type-resolution rules wherever practical.
+- Avoid independently maintaining equivalent opcode validation and evaluation type rules in multiple components.
+- Separate abstract semantic analysis from concrete LLVM instruction emission.
+- Progressively extract shared semantic rules from existing instruction handlers where justified.
+- Preserve existing diagnostics and supported instruction semantics.
+- Do not introduce a generalized instruction interpreter or independent instruction object hierarchy without demonstrated need.
+- Preserve A-02, A-07, A-16 and A-36.
+
+### A-41 — Production method analysis integration
+
+- Perform structural control-flow graph construction and semantic method analysis before production LLVM translation.
+- Apply the same analysis pipeline to straight-line and control-flow methods.
+- Preserve the existing straight-line LLVM layout under A-32 where appropriate.
+- Use completed analysis results as the source of cross-path semantic guarantees.
+- Preserve target-specific lowering eligibility and native ABI validation.
+- Reuse existing concrete instruction translation handlers.
+- Progressively remove redundant semantic validation where equivalent guarantees have been established.
+- Preserve defensive emitter and API validation.
+- Do not maintain separate permanent implementations of straight-line and control-flow instruction semantics.
+- Preserve A-01, A-32, A-36 and A-40.
+
+### A-42 — Unreachable block translation
+
+- Preserve all structurally discovered blocks in the CIL control-flow graph.
+- Preserve instruction support and structural operand validation throughout the method under A-35.
+- Emit LLVM representations only for structurally reachable CIL blocks.
+- Do not fabricate evaluation stack or initialization states for unreachable blocks.
+- Exclude unreachable predecessors from concrete incoming-value resolution.
+- Do not perform constant-condition pruning or additional custom dead-code optimization.
+- Leave general dead-code elimination to LLVM.
+- Permit reconsideration of unreachable-block handling when exception-related control flow is introduced.
+
+### A-43 — Progressive cross-block evaluation value support
+
+- Distinguish valid semantic analysis results from currently supported lowering capabilities.
+- Initially require empty evaluation stacks at reachable control-flow block boundaries.
+- Explicitly diagnose semantically valid methods requiring unsupported cross-block evaluation value transport.
+- Preserve analysis support for compatible nonempty stack states.
+- Continue using existing memory-backed local and mutable argument storage across execution paths.
+- Introduce concrete evaluation value transport in a subsequent milestone.
+- Permit either verified PHI construction or another demonstrated-correct representation strategy.
+- Treat initial cross-block lowering restrictions as temporary implementation limitations.
+- Preserve A-27, A-33 and A-37.
+
+### A-44 — Conditional branch lowering
+
+- Preserve CIL unconditional and conditional branch semantics.
+- Lower explicit and implicit CIL control transfers using explicit LLVM terminators.
+- Preserve taken and fall-through destination identities.
+- Determine integer comparison signedness from the original CIL opcode.
+- Preserve ordered and unordered floating-point comparison semantics.
+- Use strongly typed LLVM comparison predicates.
+- Consume comparison-based branch operands without producing an evaluation stack result.
+- Use native I1 comparison results directly for LLVM conditional branches.
+- Interpret supported integer brtrue and brfalse conditions using nonzero and zero semantics.
+- Preserve long-form and short-form branch semantic equivalence.
+- Do not introduce implicit numerical conversions, custom branch optimizations or target-specific instruction selection.
+- Preserve A-16, A-29 and A-30.
+
+### A-45 — Cross-block evaluation value transport
+
+- Preserve concrete evaluation values across reachable CIL basic-block boundaries according to completed semantic analysis.
+- Initially implement cross-block evaluation value transport using explicitly typed compiler-generated storage.
+- Preserve evaluation stack ordering, categories and primitive representations.
+- Do not introduce implicit numerical conversions during transport.
+- Remove the temporary empty-boundary-stack lowering restriction established under A-43.
+- Preserve existing LLVM SSA ownership and defining-block validation.
+- Allow LLVM to perform memory-to-register promotion, PHI construction and subsequent optimization.
+- Do not introduce general dominance analysis or explicit SSA construction without demonstrated need.
+- Measure native code generation and unoptimized storage costs where appropriate.
+- Permit adoption of explicit PHI construction or alternative verified transport strategies if concrete requirements justify them.
+- Preserve A-16, A-27, A-31, A-33, A-37 and A-43.
+
+### A-46 — Evaluation transport storage allocation
+
+- Derive transport storage requirements from completed incoming evaluation stack states.
+- Initially allocate distinct typed storage for each incoming stack position of each reachable destination block.
+- Preserve the exact primitive evaluation representation of transported values.
+- Allocate transport storage in the LLVM function entry block alongside existing local and mutable argument storage.
+- Do not allocate transport storage for empty incoming evaluation stacks or unreachable blocks.
+- Preserve deterministic allocation ordering.
+- Keep compiler-generated transport storage separate from CIL-declared local variable semantics.
+- Do not expose transport storage addresses to CIL code.
+- Do not introduce custom storage reuse or lifetime optimization without demonstrated need.
+- Permit alternative allocation strategies when justified by correctness, maintainability or measured performance.
+
+### A-47 — Evaluation transport correctness
+
+- Ensure every reachable predecessor establishes all required incoming evaluation values before control transfers to a destination block.
+- Reconstruct each block's concrete incoming evaluation stack from its transport storage in the analyzed order.
+- Preserve concrete value snapshot semantics across storage updates and backward branches.
+- Validate transported stack depth and representations against completed analysis results.
+- Do not fabricate incoming values or silently discard evaluation values.
+- Do not implicitly initialize compiler-generated evaluation transport storage under MethodBody.InitLocals.
+- Establish transport initialization through validated incoming control-flow paths.
+- Permit stores to multiple possible successor transport locations when they are private, nonobservable and semantically safe.
+- Preserve explicit control-transfer destination semantics.
+- Support forward edges, backward edges, self-loops and compatible loop-carried evaluation values.
+- Preserve A-28, A-32, A-38, A-42 and A-44.
+
+### A-48 — Switch instruction lowering
+
+- Lower supported CIL switch instructions using LLVM's native switch terminator.
+- Preserve the ordered CIL case table and captured default fall-through destination.
+- Interpret each CIL case position as its corresponding zero-based integer selector value.
+- Preserve repeated case destinations and destinations shared with the default path.
+- Support structurally valid empty case tables.
+- Preserve Int32 selector semantics, including negative and out-of-range values selecting the default destination.
+- Preserve outgoing evaluation values using the existing transport infrastructure.
+- Populate each unique reachable successor's transport storage before emitting the switch terminator.
+- Allow LLVM to select jump tables, comparison trees or other equivalent implementations.
+- Do not introduce custom switch optimization or target-specific instruction selection.
+- Preserve A-16, A-34, A-44 and A-45 through A-47.
+
+### A-50 — Loop representation and optimization
+
+- Represent CIL loops using existing basic blocks, control-flow relationships and branch instructions.
+- Preserve loop-carried evaluation values and definite initialization guarantees.
+- Support valid cyclic graphs independently of their original source-language loop constructs.
+- Do not require recognition of for, while, do/while or other source-language loop forms.
+- Do not introduce a dedicated loop instruction hierarchy or loop-specific intermediate representation without demonstrated need.
+- Allow LLVM to discover and optimize loop structures.
+- Do not implement custom loop unrolling, induction variable optimization, loop invariant motion or strength reduction.
+- Preserve valid nonterminating control-flow structures.
+- Do not execute deliberately nonterminating verification fixtures.
+- Preserve A-16, A-34, A-39 and A-45 through A-47.

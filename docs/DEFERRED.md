@@ -1,6 +1,6 @@
 # Citadel — Deferred Work
 
-**Baseline:** Milestone 5.6 completed; Milestone 5.7 pending.
+**Baseline:** Milestone 5.7 completed; Milestone 5.8 pending.
 
 ## Purpose
 
@@ -168,32 +168,8 @@ References: A-26.
 
 | ID | Category | Deferred work |
 |---|---|---|
-| D-011 | Planned | Switch lowering |
-| D-012 | Verification | Comprehensive loop and switch verification |
 | D-013 | Verification | Integrated control-flow verification |
 | D-014 | Planned | Exceptional control-flow graphs |
-
-### D-011 — Switch lowering
-
-Implement production CIL `switch` translation using typed LLVM switch terminators.
-
-Preserve ordered case destinations, default selection, repeated destinations and evaluation value transport.
-
-Target milestone: 5.7.
-
-References: A-48, A-49.
-
-### D-012 — Comprehensive loop and switch verification
-
-Extend verification of nested loops, loop exits, break/continue structures, backward edges, loop-carried values, switch statements and combinations of these constructs.
-
-Existing cyclic graph and evaluation transport infrastructure is already implemented.
-
-Do not introduce separate loop recognition or loop-specific optimization.
-
-Target milestone: 5.7.
-
-References: A-50.
 
 ### D-013 — Integrated control-flow verification
 
@@ -667,6 +643,8 @@ Establish production Debug, Release and ReleaseSmall configurations.
 
 Distinguish IR optimization, backend optimization, function attributes and target configuration.
 
+Milestone 5.7's serialized switch-controlled Loop accumulator generates 40 bytes/18 instructions after default<O2> and default<Os>, versus Clang's 12-byte/four-instruction arithmetic form. All transport allocations are removed. The [report](milestones/05-control-flow.md#milestone-57--loops-and-switch-statements) preserves exact CIL, generated/optimized IR and disassembly. Treat this as a measured future review input, not authorization for custom optimization or a requirement to match Clang.
+
 References: A-15.
 
 ### D-067 — ReleaseSmall attributes
@@ -872,6 +850,8 @@ Observed Cortex-M7 Debug stack-pointer adjustments from Milestone 5.6:
 - LoopSwapI32: 40 bytes.
 - MixedLoop: 128 bytes.
 
+Milestone 5.7's four-value MixedDouble switch retains 21 allocations and a 200-byte identifiable Debug SP adjustment, versus Clang's 32 bytes. Optimized generated code eliminates those allocations and matches the reference function size. SP observations are not exact worst-case stack measurements.
+
 Representative optimized fixtures eliminate all transport allocations.
 
 Revisit only if actual embedded Debug stack requirements, compile-time costs or optimized workloads demonstrate a material problem.
@@ -1049,7 +1029,16 @@ This register is not an exhaustive catalogue of unsupported C# or ECMA-335 featu
 
 ## 12. Resolved historical limitations
 
-The following previously deferred work has already been addressed by the end of Milestone 5.6:
+### D-011 — Switch lowering
+
+**Resolved: Milestone 5.7.** Production CIL switch now uses a typed LLVM terminator, preserving ordered indexes, default, repeated destinations, backwards/self edges and existing value transport. See the [implementation and verification report](milestones/05-control-flow.md#milestone-57--loops-and-switch-statements). References: A-48, A-49.
+
+### D-012 — Comprehensive loop and switch verification
+
+**Resolved: Milestone 5.7.** Representative bounded native loops, exits, break/continue, nested loops/switches, backwards/self edges and loop-carried values are verified without introducing loop recognition or custom optimization. Detailed coverage and limitations remain in the [report](milestones/05-control-flow.md#milestone-57--loops-and-switch-statements). Integrated Milestone 5.8 verification remains D-013. Reference: A-50.
+
+
+The following previously deferred work has been addressed through Milestone 5.7:
 
 | Work | Resolving milestone |
 |---|---|
@@ -1070,5 +1059,7 @@ The following previously deferred work has already been addressed by the end of 
 | Reachable-only ordinary block emission | 5.5 |
 | Nonempty cross-block evaluation value transport | 5.6 |
 | Compatible stack merging and loop-carried values | 5.6 |
+| D-011 — Production switch lowering | 5.7 |
+| D-012 — Comprehensive loop and switch verification | 5.7 |
 
 Explicit PHI construction was not required to resolve cross-block value transport. It remains a conditional architectural alternative rather than an unfinished correctness requirement.

@@ -10,8 +10,8 @@ Significant user-facing changes are recorded here. Detailed implementation and v
 - Structural control-flow graph construction, cross-path stack validation and definite local initialization analysis.
 - Typed cross-block evaluation value transport, including loop-carried values.
 - Separate public documentation, living capability/architecture/roadmap documents and preserved milestone reports.
-
-Switch lowering remains pending.
+- Integral switch lowering, including shared/default destinations and loop-carried evaluation values.
+- Broader native and Cortex-M7 verification of bounded loops, switches, exits and nested control flow.
 
 ## v0.3.0
 

@@ -96,7 +96,7 @@ public sealed class BranchTranslationTests
         // to use independent returns and keep switch analysis semantically valid.
         method.Body.Instructions[1].Operand = new Instruction[] { method.Body.Instructions[2] };
         Assert.True(new CilMethodAnalyzer().TryAnalyze(method, out analysis, new DiagnosticCollection()));
-        BranchTranslationTests.RejectBeforeEmission(method, "CIL023");
+        BranchTranslationTests.VerifyIr(BranchTranslationTests.Translate(method));
     }
 
     [Fact]
@@ -269,6 +269,12 @@ public sealed class BranchTranslationTests
             }
             else if (line.StartsWith("    ", StringComparison.Ordinal))
             {
+                if (line.StartsWith("        i32 ", StringComparison.Ordinal) || line.Trim() == "]")
+                {
+                    Assert.Equal(1, terminators);
+                    continue;
+                }
+
                 Assert.Equal(0, terminators);
                 foreach (Match operand in Regex.Matches(line, @"%tmp\d+"))
                 {
@@ -283,7 +289,7 @@ public sealed class BranchTranslationTests
                     }
                 }
 
-                if (line.TrimStart().StartsWith("br ", StringComparison.Ordinal) || line.TrimStart().StartsWith("ret ", StringComparison.Ordinal))
+                if (line.TrimStart().StartsWith("br ", StringComparison.Ordinal) || line.TrimStart().StartsWith("ret ", StringComparison.Ordinal) || line.TrimStart().StartsWith("switch ", StringComparison.Ordinal))
                 {
                     terminators++;
                 }

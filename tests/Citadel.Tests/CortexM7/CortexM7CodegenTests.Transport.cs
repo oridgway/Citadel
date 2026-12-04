@@ -36,7 +36,7 @@ public sealed partial class CortexM7CodegenTests
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         MethodDefinition method = Citadel.Tests.TransportCases.Add(fixture.Assembly.MainModule, name);
-        this.VerifyTransportObject(fixture.Save(), "Example.Transport::" + method.Name, TransportReference.Synthetic(name), optimization);
+        this.VerifyControlFlowObject(fixture.Save(), "Example.Transport::" + method.Name, TransportReference.Synthetic(name), optimization);
     }
 
     [Theory]
@@ -44,13 +44,13 @@ public sealed partial class CortexM7CodegenTests
     public void RoslynExpressionsUseVerifiedArmTransportAndAbi(string name, NativeOptimization optimization)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "NativeFixture", "Citadel.TestAssembly.dll");
-        this.VerifyTransportObject(path, "Citadel.TestAssembly.TransportExpressions::" + name, TransportReference.Roslyn(name), optimization);
+        this.VerifyControlFlowObject(path, "Citadel.TestAssembly.TransportExpressions::" + name, TransportReference.Roslyn(name), optimization);
     }
 
-    private void VerifyTransportObject(string path, string selector, string reference, NativeOptimization optimization)
+    private void VerifyControlFlowObject(string path, string selector, string reference, NativeOptimization optimization)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
-        string directory = Path.Combine(Path.GetTempPath(), "Citadel ARM transport " + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(Path.GetTempPath(), "Citadel ARM control flow " + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
@@ -78,6 +78,11 @@ public sealed partial class CortexM7CodegenTests
             ArmObjectReport citadel = CortexM7CodegenTests.Inspect(tools, directory, "method.o", symbol);
             ArmObjectReport clang = CortexM7CodegenTests.Inspect(tools, directory, "reference.o", "Reference");
             this.Report(selector, optimization, citadel, clang, elapsed.Elapsed);
+            if (selection[0] == "Example.Switches" || selection[0] == "Citadel.TestAssembly.LoopSwitch")
+            {
+                this.output.WriteLine("Citadel ELF attributes, symbols and relocations:\n" + citadel.Elf);
+                this.output.WriteLine("Clang ELF attributes, symbols and relocations:\n" + clang.Elf);
+            }
             CortexM7CodegenTests.VerifyArchitecture(citadel);
             CortexM7CodegenTests.VerifyArchitecture(clang);
             CortexM7CodegenTests.VerifyDependencies(citadel, optimization, true);

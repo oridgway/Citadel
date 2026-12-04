@@ -5,6 +5,19 @@ namespace Citadel.Compiler;
 
 public sealed partial class CilTranslator
 {
+    private void TranslateSwitch(CilBasicBlock block, IReadOnlyDictionary<CilBasicBlock, LlvmBlock> mapping, CilMethodAnalysis analysis, IReadOnlyDictionary<CilBasicBlock, LlvmLocal[]> transportStorage, Stack<CilStackValue> stack, LlvmEmitter emitter)
+    {
+        CilStackValue selector = stack.Pop();
+        LlvmSwitchCase[] cases = new LlvmSwitchCase[block.BranchTargets.Count];
+        for (int index = 0; index < cases.Length; index++)
+        {
+            cases[index] = new LlvmSwitchCase(new LlvmValue(LlvmType.I32, index.ToString(System.Globalization.CultureInfo.InvariantCulture)), mapping[block.BranchTargets[index]]);
+        }
+
+        CilTranslator.StoreOutgoingTransport(block, analysis, transportStorage, stack, emitter);
+        emitter.Switch(selector.Value, mapping[block.FallThrough!], cases);
+    }
+
     private bool TranslateBranch(MethodDefinition method, Instruction instruction, CilBasicBlock block, IReadOnlyDictionary<CilBasicBlock, LlvmBlock> mapping, CilMethodAnalysis analysis, IReadOnlyDictionary<CilBasicBlock, LlvmLocal[]> transportStorage, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         LlvmBlock taken = mapping[block.BranchTargets[0]];

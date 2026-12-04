@@ -40,18 +40,10 @@ public sealed partial class CilMethodAnalyzerTests
         Assert.Equal(Enumerable.Repeat(method.Body.InitLocals, method.Body.Variables.Count), result.IncomingStates[0]!.InitializedLocals);
         DiagnosticCollection diagnostics = new DiagnosticCollection();
         bool accepted = new Citadel.Compiler.Compiler().TryCompile(path, "Citadel.TestAssembly.ControlFlow::" + name, new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics);
-        Assert.Equal(name != "Switch", accepted);
-        if (accepted)
-        {
-            Assert.NotNull(ir);
-            Assert.Empty(diagnostics);
-            Assert.Contains("br ", ir);
-        }
-        else
-        {
-            Assert.Null(ir);
-            Assert.Equal("CIL023", Assert.Single(diagnostics).Id);
-        }
+        Assert.True(accepted, string.Join("\n", diagnostics));
+        Assert.NotNull(ir);
+        Assert.Empty(diagnostics);
+        Assert.Contains("br ", ir);
     }
 
     [Fact]

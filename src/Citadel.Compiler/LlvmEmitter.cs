@@ -280,6 +280,41 @@ public sealed class LlvmEmitter
         this.terminated = true;
     }
 
+    public void Switch(LlvmValue selector, LlvmBlock defaultDestination, IReadOnlyList<LlvmSwitchCase> cases)
+    {
+        this.RequireInstructionState();
+        this.ValidateOperand(selector, LlvmType.I32);
+        this.ValidateBlock(defaultDestination);
+        ArgumentNullException.ThrowIfNull(cases);
+        LlvmSwitchCase[] validated = cases.ToArray();
+        HashSet<uint> values = new HashSet<uint>();
+        foreach (LlvmSwitchCase item in validated)
+        {
+            this.ValidateOperand(item.Value, LlvmType.I32);
+            if (item.Value.Operand.StartsWith('%'))
+            {
+                throw new ArgumentException("Switch cases must be integer constants.", nameof(cases));
+            }
+
+            uint bits = unchecked((uint)long.Parse(item.Value.Operand, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+            if (!values.Add(bits))
+            {
+                throw new ArgumentException("Switch case integer bit patterns must be unique.", nameof(cases));
+            }
+
+            this.ValidateBlock(item.Destination);
+        }
+
+        this.BeginInstruction().Append("switch i32 ").Append(selector.Operand).Append(", label %").Append(defaultDestination.Name).Append(" [\n");
+        foreach (LlvmSwitchCase item in validated)
+        {
+            this.output.Append("        i32 ").Append(item.Value.Operand).Append(", label %").Append(item.Destination.Name).Append('\n');
+        }
+
+        this.output.Append("    ]\n");
+        this.terminated = true;
+    }
+
     private void RequireFunctionState()
     {
         if (!this.functionOpen)

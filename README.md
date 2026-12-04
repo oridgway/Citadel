@@ -43,7 +43,7 @@ bx lr
 
 Citadel is in early development and currently supports a growing subset of C# and ECMA-335 CIL.
 
-The compiler already supports primitive integer and floating-point operations, local variables, mutable arguments, comparisons, conditional branches, loops within the supported instruction subset, and evaluation value transport across control-flow boundaries.
+The compiler already supports primitive integer and floating-point operations, local variables, mutable arguments, comparisons, conditional branches, integral switches, loops within the supported instruction subset, and evaluation value transport across control-flow boundaries.
 
 Citadel is not yet a complete production firmware toolchain. See the [supported features](docs/SUPPORTED.md) and [development roadmap](docs/ROADMAP.md) for current capabilities and planned functionality.
 

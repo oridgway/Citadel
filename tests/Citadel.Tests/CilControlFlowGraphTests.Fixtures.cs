@@ -84,18 +84,10 @@ public sealed partial class CilControlFlowGraphTests
         DiagnosticCollection diagnostics = new DiagnosticCollection();
         Assert.True(new CilMethodAnalyzer().TryAnalyze(method, out CilMethodAnalysis? loweringAnalysis, new DiagnosticCollection()));
         bool accepted = new Citadel.Compiler.Compiler().TryCompile(path, "Citadel.TestAssembly.ControlFlow::" + name, new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics);
-        Assert.Equal(name != "Switch", accepted);
-        if (accepted)
-        {
-            Assert.NotNull(ir);
-            Assert.Empty(diagnostics);
-            Assert.Contains("br ", ir);
-        }
-        else
-        {
-            Assert.Null(ir);
-            Assert.Equal("CIL023", Assert.Single(diagnostics).Id);
-        }
+        Assert.True(accepted, string.Join("\n", diagnostics));
+        Assert.NotNull(ir);
+        Assert.Empty(diagnostics);
+        Assert.Contains("br ", ir);
     }
 
     [Theory]

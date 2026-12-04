@@ -811,3 +811,455 @@ Files modified (7):
 
 The owner's pre-existing AGENTS.md modifications are preserved. Existing CIL022 tests now assert successful transport while retaining their analysis assertions. No package dependencies or runtime libraries were added. Remaining debt includes destination-specific Debug storage growth, the documented size-optimization configuration difference, and existing defensive translator checks alongside semantic analysis. Switch lowering, comprehensive loop feature work, exceptions, pointer/reference/native-sized evaluation types and physical ARM execution remain deferred. Milestone 5.6 stops here.
 
+
+## Milestone 5.7 — Loops and switch statements
+
+A-48, A-49 and A-50 are implemented through native LLVM switch emission and comprehensive verification of the existing cyclic graph architecture. CIL023 is the former temporary switch-lowering restriction and is no longer produced. CIL022 likewise remains historical. Structural validation, CIL021 merge errors, CIL019 definite initialization errors, ABI restrictions, A-26 same-block unsigned conversion sequences and target-specific conversion restrictions remain intact. No architectural policy, production optimization configuration, runtime library or package dependency changed.
+
+### Typed emission and production translation
+
+`LlvmSwitchCase` is an immutable LlvmValue/LlvmBlock pair. The emitter exposes:
+
+```csharp
+public void Switch(
+    LlvmValue selector,
+    LlvmBlock defaultDestination,
+    IReadOnlyList<LlvmSwitchCase> cases)
+```
+
+Initially selectors and case values must be I32. The emitter first checks active/unterminated function state, selector type/SSA availability and default block ownership. It snapshots the case list, validates every constant and destination, and rejects duplicate uint bit patterns before writing output or ending the block. Existing decimal literal syntax/range validation is reused. SSA case operands, malformed/default values, foreign/stale handles and cross-block ordinary SSA selectors are rejected. Parsing validated literals as invariant Int64 and unchecked-casting to UInt32 makes -1 and 4294967295 identical, and likewise -2147483648 and 2147483648. Empty tables, negative explicit constants, repeated destinations and cases sharing default are valid. Caller order is preserved. Validation failure leaves instruction/allocation state usable; no partial switch text is written. No raw public switch string API or general terminator hierarchy was introduced.
+
+CIL translation consumes exactly one analyzed Int32 selector. It maps each ordered BranchTargets entry to its LLVM handle and an invariant zero-based I32 constant, obtains default from captured FallThrough, then calls the existing outgoing transport operation before emitting switch. BranchTargets preserves repeated entries; unique Successors is used only for transport. Thus selector N-1 selects the last of N cases, negative/out-of-range bit patterns select default, and an empty table selects default without a custom unsigned range check.
+
+All remaining stack operands are captured as immutable SSA snapshots and stored once per unique successor. Consumed selectors are not transported. Multiple/mixed stack positions, case/default sharing, backward destinations and self-switches use the existing typed destination slots. Allocation remains analysis-driven, never case-count-driven. InitLocals affects only declared locals; every predecessor establishes transport. No edge blocks, PHIs, artificial incoming values, slot reuse or conversion changes were added.
+
+The isolated switch eligibility guard was removed. Target conversion checks still precede emission, using completed analysis snapshots. Unreachable switches retain structural operand validation; unreachable blocks receive neither LLVM handles nor transport storage. Method-entry analysis remains an empty-stack permanent contribution, and backward transfers cannot repeat the LLVM initialization block.
+
+### Loop and initialization verification
+
+Loops remain ordinary blocks/branches. No loop recognizer, loop IR, custom unrolling, induction transformation or target instruction selection was introduced. Tests cover forward/backward edges, direct self-switches carrying a live accumulator, switches targeting the first CIL instruction with an empty stack, default paths branching backward, and valid return-free infinite cycles. Infinite fixtures are verified/generated but never executed.
+
+Serialized switch fixtures cover empty/single/8-entry/64-entry tables, ordered and repeated destinations, default sharing, joins, multiple returns, exact I32/I64/Single/Double transport and four-position mixed stacks. Both InitLocals settings are exercised. Structural tests assert zero-based mappings and exact unique-successor transport stores. Initialization tests intersect cases and default, reject missing stores, permit early-return paths without an unnecessary local guarantee and exclude unreachable predecessors. Existing regressions continue to cover initialization before loops, zero-iteration paths, at-least-once stores, backward entry boundaries, malformed/unreachable operands, incompatible merges, A-26 splits, Cortex-M7 helper rejection and no partial output.
+
+Sixteen Roslyn methods cover dense/sparse/grouped/nested switches, switch expressions with defaults, switch-in-loop, loop-in-case, for/while/do-while, nested loops, break/continue, early exits, mutable argument counters, unsigned loop comparisons and conditional expressions interacting with switch selection. Ordinary and optimized fixture CIL is inspected and logged independently. Sparse/small source switches may use comparisons rather than switch; serialized fixtures guarantee direct opcode coverage. Native iteration counts are explicitly bounded to 0–7 (do/while executes at least once), including random inputs; payload arithmetic wraps. No unsupported string/object patterns, calls or exception-producing exhaustiveness behavior was added.
+
+### Representative CIL and LLVM
+
+The following serialized Shared fixture has eight case positions but only three distinct case destinations; the default is separate. Numeric offsets are taken from serialized Cecil input. LLVM symbols are left intact in the retained output below.
+
+```text
+IL_0000: ldarg.0
+IL_0001: switch IL_002e,IL_0036,IL_003e,IL_002e,IL_0036,IL_003e,IL_002e,IL_0036
+IL_0026: ldarg.1
+IL_0027: ldc.i4 7
+IL_002c: xor
+IL_002d: ret
+IL_002e: ldarg.1
+IL_002f: ldc.i4 -99
+IL_0034: xor
+IL_0035: ret
+IL_0036: ldarg.1
+IL_0037: ldc.i4 21
+IL_003c: xor
+IL_003d: ret
+IL_003e: ldarg.1
+IL_003f: ldc.i4 367
+IL_0044: xor
+IL_0045: ret
+```
+
+Pre-optimization IR:
+
+```llvm
+target triple = "thumbv7em-none-eabihf"
+
+define i32 @Switches_Shared__Int32_Int32_A950FC8ED58900CD(i32 %arg0, i32 %arg1) {
+entry:
+    br label %block0
+block0:
+    switch i32 %arg0, label %block1 [
+        i32 0, label %block2
+        i32 1, label %block3
+        i32 2, label %block4
+        i32 3, label %block2
+        i32 4, label %block3
+        i32 5, label %block4
+        i32 6, label %block2
+        i32 7, label %block3
+    ]
+block1:
+    %tmp0 = xor i32 %arg1, 7
+    ret i32 %tmp0
+block2:
+    %tmp1 = xor i32 %arg1, -99
+    ret i32 %tmp1
+block3:
+    %tmp2 = xor i32 %arg1, 21
+    ret i32 %tmp2
+block4:
+    %tmp3 = xor i32 %arg1, 367
+    ret i32 %tmp3
+}
+```
+
+LLVM default<O2> optimizes the same module to:
+
+```llvm
+; ModuleID = 'optimized.bc'
+source_filename = "method.ll"
+target datalayout = "e-m:e-p:32:32-Fi8-i64:64-v128:64:128-a:0:32-n32-S64"
+target triple = "thumbv7em-none-eabihf"
+
+@switch.table.Switches_Shared__Int32_Int32_A950FC8ED58900CD = private unnamed_addr constant [8 x i32] [i32 -99, i32 21, i32 367, i32 -99, i32 21, i32 367, i32 -99, i32 21], align 4
+
+; Function Attrs: mustprogress nofree norecurse nosync nounwind willreturn memory(none)
+define i32 @Switches_Shared__Int32_Int32_A950FC8ED58900CD(i32 %arg0, i32 %arg1) local_unnamed_addr #0 {
+entry:
+  %0 = icmp ult i32 %arg0, 8
+  br i1 %0, label %switch.lookup, label %common.ret
+
+switch.lookup:                                    ; preds = %entry
+  %switch.gep = getelementptr inbounds nuw [8 x i32], ptr @switch.table.Switches_Shared__Int32_Int32_A950FC8ED58900CD, i32 0, i32 %arg0
+  %switch.load = load i32, ptr %switch.gep, align 4
+  br label %common.ret
+
+common.ret:                                       ; preds = %switch.lookup, %entry
+  %.sink = phi i32 [ 7, %entry ], [ %switch.load, %switch.lookup ]
+  %tmp3 = xor i32 %arg1, %.sink
+  ret i32 %tmp3
+}
+
+attributes #0 = { mustprogress nofree norecurse nosync nounwind willreturn memory(none) }
+```
+
+Actual optimized Roslyn Dense CIL (the ordinary Debug fixture is independently inspected by tests):
+
+```text
+IL_0000: ldarg.0
+IL_0001: switch IL_0028,IL_002d,IL_0032,IL_0037,IL_003b,IL_003e,IL_0046,IL_004e
+IL_0026: br.s IL_0052
+IL_0028: ldarg.1
+IL_0029: ldc.i4.s 17
+IL_002b: add
+IL_002c: ret
+IL_002d: ldarg.1
+IL_002e: ldc.i4.s 123
+IL_0030: xor
+IL_0031: ret
+IL_0032: ldarg.1
+IL_0033: ldc.i4.s 31
+IL_0035: sub
+IL_0036: ret
+IL_0037: ldarg.1
+IL_0038: ldc.i4.7
+IL_0039: mul
+IL_003a: ret
+IL_003b: ldarg.1
+IL_003c: not
+IL_003d: ret
+IL_003e: ldarg.1
+IL_003f: ldc.i4 255
+IL_0044: and
+IL_0045: ret
+IL_0046: ldarg.1
+IL_0047: ldc.i4 1234
+IL_004c: or
+IL_004d: ret
+IL_004e: ldarg.1
+IL_004f: ldc.i4.3
+IL_0050: shr
+IL_0051: ret
+IL_0052: ldarg.2
+IL_0053: ret
+```
+
+### Native numerical verification
+
+Serialized fixtures use strongly typed unmanaged delegates and independent reference expressions. Each finite method/configuration receives 1,024 reproducible random full-width payloads/selectors plus deterministic selector × payload boundaries. Deterministic selectors include every valid case position, N and N+1, negative values and both Int32 extrema; high-bit-set values therefore explicitly select default. Finite loop selectors are constrained to bounded counts instead of executing arbitrary random counts. Pure floating transport compares exact returned bits, including signed zeros, subnormals, infinities and signed quiet/signaling NaN payloads, with no tolerance or NaN-equivalence relaxation. Mixed signatures preserve the selected primitive representation. The seeds are `0xC5700000 + fixture index` in SwitchCases.Names order.
+
+Roslyn tests execute each of 16 methods in both ordinary and optimized fixture forms under all three native configurations. Each case receives 16 deterministic selectors × 8 bounded counts × 5 payload boundaries, plus 1,024 full-width randomized triples: 1,664 results. Managed C# is the semantic reference; independent C functions support ARM code-generation comparisons. Sparse selectors -1000, 100 and 100000, every dense case, unsigned high-bit selectors, zero/one/multiple iterations and wrapping integer boundaries receive deterministic coverage. Seeds are `0xC57A0000 + method index` in LoopSwitchRoslynTests.Names order. Failures identify fixture/configuration, seed, case index and original inputs/results.
+
+Per runner build, TRX result counters record:
+
+| New execution suite | Cases/configurations | Numerical result checks |
+|---|---:|---:|
+| Serialized switch/transport/cycle fixtures | 18 × 3 | 65,820 |
+| Ordinary/optimized Roslyn loops and switches | 16 × 2 × 3 | 159,744 |
+| **Total** | **150** | **225,564** |
+
+Debug and Release runners together add **451,128** numerical checks. LLVM assembly, emitter/unit assertions, parser tests and ARM structural checks are excluded from these totals. Existing branch predicate matrices and earlier native comparisons remain enabled without duplicating them solely to increase counts.
+
+### Cortex-M7 and table observations
+
+All 19 serialized fixtures (including nonexecuted Spin) and 16 optimized Roslyn fixtures are generated in Debug, Release and ReleaseSmall: 105 new ARM cases. Modules are assembled/verified before optimization and verified again afterward. Pre-optimization checks retain same-block ordinary SSA ownership, no PHIs, explicit valid targets/terminators, ordered I32 cases and transport stores preceding switch. LLVM may remove switch entirely, introduce PHIs/selects or restructure loops.
+
+The target remains thumbv7em-none-eabihf, Cortex-M7, FPv5-D16 hard float, with no NEON/D32 and floating contraction disabled. Clang uses an independent freestanding C reference with -fwrapv, -ffp-contract=off and -O0/-O2/-Os. Architecture/ABI attributes, complete function decoding, precision and runtime dependency checks remain mandatory. LLVM-generated TBB/TBH tables require no production compiler special cases.
+
+The existing object parser already honors section-local $t/$d mapping symbols, reconstructs every function byte including embedded .byte/.short/.word data, resumes executable decoding after data and excludes data from instruction counts. New TBB/TBH regression tests explicitly require correct data mappings, contiguous bytes and executable resumption; unknown data, missing table bytes and treating data as instructions are rejected. No parser relaxation was needed. ELF symbols and relocations are retained in switch test output for inspection.
+
+Representative function bytes/instructions (function size includes embedded table data, but excludes separate data sections):
+
+| Fixture | Configuration | Citadel | Clang | Citadel retained allocas |
+|---|---|---:|---:|---:|
+| Large, 64 cases | Debug | 1086/373 | 1088/374 | 0 |
+| Large, 64 cases | Release | 26/10 | 26/10 | 0 |
+| Large, 64 cases | ReleaseSmall | 26/10 | 24/9 | 0 |
+| Loop | Debug | 74/37 | 36/18 | 5 |
+| Loop | Release | 40/18 | 12/4 | 0 |
+| Loop | ReleaseSmall | 40/18 | 12/4 | 0 |
+| MixedDouble, four carried values | Debug | 272/113 | 26/10 | 21 |
+| MixedDouble, four carried values | Release / ReleaseSmall | 6/2 | 6/2 | 0 |
+
+Debug Dense uses TBB with eight embedded case-offset bytes. Debug Large uses TBH with 64 halfword offsets (128 embedded bytes), and a range check before the table branch:
+
+```asm
+cmp r0, #0x3f
+bhi.w default
+ldr r1, [sp]
+tbh [pc, r1, lsl #1]
+; mapped data: 64 halfword offsets
+; mapped Thumb case bodies follow
+```
+
+The optimized Large switch instead becomes a constant lookup table and XOR. It has a separate local 256-byte OBJECT symbol `.Lswitch.table.Switches_Large__Int32_Int32_64CCA4D661213A72`. The paired R_ARM_THM_MOVW_ABS_NC/R_ARM_THM_MOVT_ABS relocations refer to this local object, not an external runtime helper. Its 256 bytes are additional to the 26-byte function. The optimized function is:
+
+```asm
+cmp r0, #0x3f
+bhi default
+movw r2, #0       ; relocated table address, low half
+movt r2, #0       ; relocated table address, high half
+ldr.w r0, [r2, r0, lsl #2]
+eors r0, r1
+bx lr
+default:
+movs r0, #7      ; Constant(-1) = 7
+eors r0, r1
+bx lr
+```
+
+Other methods show comparison/conditional simplifications, eliminated switches, PHIs and pure returns; no test requires a particular lowering strategy. Exact raw bytes, attributes and relocations are emitted in test logs. No unexpected runtime dependencies were observed. Debug Citadel objects retain only the previously allowed exact __aeabi_unwind_cpp_pr0 EHABI metadata dependency; optimized Citadel and Clang objects introduce no unexpected undefined helpers. The relocation R_ARM_PREL31 to .text is unwind metadata rather than a runtime call.
+
+Identifiable Debug prologue SP allocations are 12 bytes for Large (Clang 16), 28 for Loop (Clang 8), and 200 for MixedDouble (Clang 32). The inspected optimized versions have no local-frame SP adjustment. Optimized MixedDouble is `vmov.f64 d0, d1; bx lr`, returning the double register argument without memory operations. These local prologue observations do not establish exact worst-case stack consumption. Debug mixed transport is intentionally larger because destination slots are distinct and unoptimized; LLVM removes all 21 allocations in the inspected optimized case. There is no physical Cortex-M7 execution claim.
+
+### Material optimization observation: switch-controlled accumulator
+
+The serialized Loop fixture's exact CIL is:
+
+```text
+IL_0000: ldarg.1
+IL_0001: ldarg.0
+IL_0002: ldc.i4.0
+IL_0003: ble IL_0028
+IL_0008: ldarg.0
+IL_0009: ldc.i4.1
+IL_000a: sub
+IL_000b: starg selector
+IL_000f: ldc.i4.3
+IL_0010: add
+IL_0011: ldarg.0
+IL_0012: switch IL_0028,IL_0001,IL_0001
+IL_0023: br IL_0001
+IL_0028: ret
+```
+
+Its unoptimized module is:
+
+```llvm
+target triple = "thumbv7em-none-eabihf"
+
+define i32 @Switches_Loop__Int32_Int32_E04CBBC040659C54(i32 %arg0, i32 %arg1) {
+entry:
+    %local0 = alloca i32
+    %local1 = alloca i32
+    %local2 = alloca i32
+    %local3 = alloca i32
+    %local4 = alloca i32
+    store i32 %arg0, ptr %local0
+    br label %block0
+block0:
+    store i32 %arg1, ptr %local1
+    br label %block1
+block1:
+    %tmp0 = load i32, ptr %local1
+    %tmp1 = load i32, ptr %local0
+    %tmp2 = icmp sle i32 %tmp1, 0
+    store i32 %tmp0, ptr %local2
+    store i32 %tmp0, ptr %local4
+    br i1 %tmp2, label %block4, label %block2
+block2:
+    %tmp3 = load i32, ptr %local2
+    %tmp4 = load i32, ptr %local0
+    %tmp5 = sub i32 %tmp4, 1
+    store i32 %tmp5, ptr %local0
+    %tmp6 = add i32 %tmp3, 3
+    %tmp7 = load i32, ptr %local0
+    store i32 %tmp6, ptr %local1
+    store i32 %tmp6, ptr %local3
+    store i32 %tmp6, ptr %local4
+    switch i32 %tmp7, label %block3 [
+        i32 0, label %block4
+        i32 1, label %block1
+        i32 2, label %block1
+    ]
+block3:
+    %tmp8 = load i32, ptr %local3
+    store i32 %tmp8, ptr %local1
+    br label %block1
+block4:
+    %tmp9 = load i32, ptr %local4
+    ret i32 %tmp9
+}
+```
+
+LLVM default<O2> produces the following promoted/unrolled IR; default<Os> also retains a 40-byte loop in this fixture:
+
+```llvm
+; ModuleID = 'optimized.bc'
+source_filename = "method.ll"
+target datalayout = "e-m:e-p:32:32-Fi8-i64:64-v128:64:128-a:0:32-n32-S64"
+target triple = "thumbv7em-none-eabihf"
+
+; Function Attrs: nofree norecurse nosync nounwind memory(none)
+define i32 @Switches_Loop__Int32_Int32_E04CBBC040659C54(i32 %arg0, i32 %arg1) local_unnamed_addr #0 {
+entry:
+  br label %block1
+
+block1:                                           ; preds = %block2.3, %entry
+  %local1.0 = phi i32 [ %arg1, %entry ], [ %tmp6.3, %block2.3 ]
+  %local0.0 = phi i32 [ %arg0, %entry ], [ %tmp5.3, %block2.3 ]
+  %tmp2 = icmp slt i32 %local0.0, 1
+  br i1 %tmp2, label %block4, label %block2
+
+block2:                                           ; preds = %block1
+  %cond = icmp eq i32 %local0.0, 1
+  br i1 %cond, label %block4.split.loop.exit11, label %block2.1
+
+block2.1:                                         ; preds = %block2
+  %tmp2.2 = icmp slt i32 %local0.0, 3
+  br i1 %tmp2.2, label %block4.split.loop.exit7, label %block2.2
+
+block2.2:                                         ; preds = %block2.1
+  %cond.2 = icmp eq i32 %local0.0, 3
+  br i1 %cond.2, label %block4.split.loop.exit5, label %block2.3
+
+block2.3:                                         ; preds = %block2.2
+  %tmp5.3 = add nsw i32 %local0.0, -4
+  %tmp6.3 = add i32 %local1.0, 12
+  %cond.3 = icmp eq i32 %local0.0, 4
+  br i1 %cond.3, label %block4, label %block1
+
+block4.split.loop.exit5:                          ; preds = %block2.2
+  %tmp6.2.le = add i32 %local1.0, 9
+  br label %block4
+
+block4.split.loop.exit7:                          ; preds = %block2.1
+  %tmp6.1.le = add i32 %local1.0, 6
+  br label %block4
+
+block4.split.loop.exit11:                         ; preds = %block2
+  %tmp6.le = add i32 %local1.0, 3
+  br label %block4
+
+block4:                                           ; preds = %block1, %block2.3, %block4.split.loop.exit11, %block4.split.loop.exit7, %block4.split.loop.exit5
+  %local4.0 = phi i32 [ %tmp6.2.le, %block4.split.loop.exit5 ], [ %tmp6.1.le, %block4.split.loop.exit7 ], [ %tmp6.le, %block4.split.loop.exit11 ], [ %tmp6.3, %block2.3 ], [ %local1.0, %block1 ]
+  ret i32 %local4.0
+}
+
+attributes #0 = { nofree norecurse nosync nounwind memory(none) }
+```
+
+The independent C reference is `int Reference(int n,int a) { while(n>0) { a+=3; --n; } return a; }`, compiled with -fwrapv. The observed LLVM 21.1.8 pipeline is default<O2> or default<Os>, followed by `llc -mtriple=thumbv7em-none-eabihf -mcpu=cortex-m7 -mattr=+fp-armv8d16,-neon,-d32 -float-abi=hard -fp-contract=off -O2`. Citadel's 40-byte/18-instruction function is:
+
+```asm
+loop:
+    cmp r0, #1
+    blt done
+    beq plus3
+    cmp r0, #3
+    blt plus6
+    beq plus9
+    subs r0, #4
+    add.w r1, r1, #12
+    bne loop
+done:
+    mov r0, r1
+    bx lr
+plus3:
+    adds r1, #3
+    mov r0, r1
+    bx lr
+plus6:
+    adds r0, r1, #6
+    bx lr
+plus9:
+    add.w r0, r1, #9
+    bx lr
+```
+
+Clang's equivalent 12-byte/four-instruction function is:
+
+```asm
+bic.w r0, r0, r0, asr #31
+add.w r0, r0, r0, lsl #1
+add r0, r1
+bx lr
+```
+
+All transport allocations are eliminated, so retained spills are not the explanation. This is a measured optimization limitation of the current expression/pipeline combination, not a correctness failure or a mandate to match Clang. No universal root cause is claimed. The separate 5.6 optsize experiment remains deferred; no optsize/minsize attributes or custom transformations were added. D-066 records this further configuration/optimization observation for later review, and D-087 retains the Debug storage concern.
+
+### Files and documentation responsibilities
+
+Files created (9):
+
+- `src/Citadel.Compiler/LlvmSwitchCase.cs`
+- `tests/Citadel.TestAssembly/LoopSwitch.cs`
+- `tests/Citadel.Tests/LlvmSwitchTests.cs`
+- `tests/Citadel.Tests/SwitchCases.cs`
+- `tests/Citadel.Tests/SwitchTranslationTests.cs`
+- `tests/Citadel.Tests/SwitchReference.cs`
+- `tests/Citadel.Tests/Native/SwitchDifferentialTests.cs`
+- `tests/Citadel.Tests/Native/LoopSwitchRoslynTests.cs`
+- `tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.Switch.cs`
+
+Existing files modified (16):
+
+- `src/Citadel.Compiler/LlvmEmitter.cs`
+- `src/Citadel.Compiler/CilTranslator.cs`
+- `src/Citadel.Compiler/CilTranslator.Branches.cs`
+- `src/Citadel.Compiler/CilTranslator.Eligibility.cs`
+- `tests/Citadel.Tests/BranchTranslationTests.cs`
+- `tests/Citadel.Tests/CilControlFlowGraphTests.Fixtures.cs`
+- `tests/Citadel.Tests/CilMethodAnalyzerTests.Fixtures.cs`
+- `tests/Citadel.Tests/CortexM7/ArmObjectReportTests.cs`
+- `tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.Transport.cs`
+- `README.md`
+- `CHANGELOG.md`
+- `docs/ARCHITECTURE.md`
+- `docs/SUPPORTED.md`
+- `docs/ROADMAP.md`
+- `docs/DEFERRED.md`
+- `docs/milestones/05-control-flow.md`
+
+The existing ARM transport verifier is shared with new switch fixtures rather than duplicated. Its switch runs additionally retain ELF symbols/relocations. The common pre-optimization IR checker recognizes multiline switch terminators while retaining single-terminator, target and SSA checks. Previous CIL023 assertions now verify successful translation without removing original topology or semantic assertions. No build files, package versions, emitter optimization attributes or architectural decisions changed.
+
+Living support/architecture documents describe current switch capabilities and restrictions. The roadmap records completion only after final verification, leaving 5.8 pending. D-011 and D-012 are resolved by 5.7 with stable identifiers preserved; D-013 remains outstanding. Existing D-066 and D-087 entries record the new optimization/storage observations instead of introducing duplicate debt IDs. D-067's 5.6 optsize work remains deferred. README receives only a small integral-switch capability update, and the changelog updates Unreleased without inventing releases. All earlier milestone text is preserved.
+
+### Verification results and remaining scope
+
+The final focused suite passed 341 cases, including ten retained earlier switch-related cases. The milestone adds **331** tests: 20 typed emitter cases, 54 serialized production translation/initialization cases, two ARM parser cases, 54 serialized native cases, 96 Roslyn native cases and 105 Cortex-M7 cases. Eight emitter cases also invoke LLVM assembly/verification. The 4,507-case baseline remains enabled. Test failure during initial development exposed a fixture naming collision (the Single-entry table was accidentally given floating type by a suffix rule); the fixture rule was corrected, without weakening compiler validation.
+
+Verification on 2026-12-04:
+
+| Command | Result | Duration |
+|---|---|---|
+| `dotnet build -m:1` | Passed, zero warnings/errors | 00:00:03.59 |
+| `dotnet test -m:1 --no-build` | 4,838 passed, zero failures/skips | 3m44s |
+| `dotnet build -c Release -m:1` | Passed, zero warnings/errors | 00:00:03.58 |
+| `dotnet test -c Release -m:1 --no-build` | 4,838 passed, zero failures/skips | 3m40s |
+| `git diff --check` | Passed | — |
+
+Build and test are separate commands; --no-build uses the already built corresponding runner and native fixture. The final full suites preserve all 4,507 baseline tests and add 331. Before adding the final eight self-switch cases, preliminary complete runs also passed 4,830 tests in Debug/Release. Final focused verification passed 341 cases. After a final correction to synthetic table offsets/TBH encoding in the parser fixtures, their two cases were additionally rerun and passed in each runner (24ms Debug, 21ms Release); compiler and execution fixture code did not change after the final full runs started. Both final TRX reports independently sum to 65,820 serialized and 159,744 Roslyn numerical results per runner.
+
+Reports are `milestone57-final-debug.trx`, `milestone57-final-release.trx`, `milestone57-final-focused.trx`, `milestone57-parser-debug.trx` and `milestone57-parser-release.trx` in the ignored test TestResults directory. An initial default parallel `dotnet build --no-restore` attempt reported failure without a compiler diagnostic; subsequent documented single-process builds succeeded. All required LLVM/Clang tooling was available. AGENTS.md remains byte-identical, the pre-5.7 report prefix is unchanged, all 104 deferred identifiers remain uniquely defined, and local documentation links/code fences were validated.
+
+Remaining limitations: only I32 LLVM switch selectors/cases and CIL Int32 selectors are supported. Advanced C# pattern/string/object switches remain outside the supported subset. Comprehensive representative coverage is not exhaustive C#/ECMA-335 compliance. Integrated control-flow verification is pending in 5.8. Existing Debug transport costs, the measured LLVM optimization differences, FPU environment/hardware execution, exact worst-case stack analysis, production optimization configuration, linking/runtime helper policies and future type/call functionality remain deferred. No static method calls or Milestone 5.8 work began.

@@ -1,6 +1,6 @@
 # Citadel — Supported features
 
-This is the authoritative production capability description through Milestone 5.6. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
+This is the authoritative production capability description through Milestone 5.7. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
 
 ## Method forms and types
 
@@ -39,9 +39,9 @@ Long/short and dedicated forms are included where listed. Instruction recognitio
 | Integer truth branches | brtrue, brtrue.s, brfalse, brfalse.s |
 | Comparison branches | beq, bne.un, bgt/bgt.un, bge/bge.un, blt/blt.un, ble/ble.un, including .s forms |
 | Returns | ret for supported scalar/void signatures |
-| Switch | Structural graph and semantic analysis only; reachable production lowering rejected with CIL023 |
+| Switch | switch with an Int32 selector, ordered indexed cases and explicit default fall-through |
 
-Unsupported opcodes and malformed operands are rejected even in unreachable blocks. Structurally unreachable blocks are not emitted and receive no invented evaluation values. Reachability is structural; constant conditions do not prune paths. Only reachable switch requires the lowering rejection, after whole-body structural/support checks and reachable semantic analysis.
+Unsupported opcodes and malformed operands are rejected even in unreachable blocks. Structurally unreachable blocks are not emitted and receive no invented evaluation values. Reachability is structural; constant conditions do not prune paths. Unreachable switch operands still undergo structural validation; no LLVM handles or storage are allocated for unreachable blocks.
 
 ## Integer semantics
 
@@ -63,9 +63,11 @@ Locals and mutable arguments use typed entry allocations and loads/stores. Narro
 
 Comparisons take compatible matching operands. Integer signedness follows the opcode. Floating comparisons preserve ordered/unordered NaN behavior, infinities and signed zero. Value comparisons push I32 zero/one via an I1 result; comparison branches consume operands and branch directly on I1. Truth branches consume an I32/I64 integer and test full-width nonzero; floating truth conditions are unsupported (A-29, A-44).
 
-Forward/backward branches, explicit/implicit fall-through, multiple returns, merges, self-loops and compatible cyclic control flow are lowered. Loop support follows CIL graphs rather than recognition of C# for/while syntax. Valid nonterminating graphs can compile, but are never executed by deliberate infinite-loop tests. Comprehensive loop/switch verification remains pending.
+Forward/backward branches, explicit/implicit fall-through, multiple returns, merges, self-loops and compatible cyclic control flow are lowered. Loop support follows CIL graphs rather than recognition of C# for/while syntax. Valid nonterminating graphs can compile, but are never executed by deliberate infinite-loop tests. Milestone 5.7 verifies representative for/while/do-while loops, nesting, break/continue, early exits, signed/unsigned conditions, mutable counters, switch-controlled cycles and loops inside switch cases. Integrated control-flow verification remains pending in 5.8.
 
 Nonempty stacks cross reachable edges through destination-specific typed slots, preserving I32/I64/binary32/binary64, stack order and exact snapshots. Conditional branches transport only values beneath consumed operands. InitLocals does not initialize these compiler-generated slots; every reachable predecessor establishes them. Entry's initial stack remains empty even with backedges. Incompatible merges receive CIL021; the former CIL022 restriction no longer applies. LLVM constructs optimized SSA/PHIs; Citadel does not.
+
+Integral switches consume one I32 selector: indexes 0 through N-1 select ordered case entries, while negative and out-of-range bit patterns select the default. Empty tables always select default. Repeated destinations, shared case/default destinations, backward/self edges and remaining evaluation values are supported. CIL023 is the former temporary switch-lowering limitation and is no longer emitted. Structural recognition, reachable semantic analysis and production lowering now all support this CIL instruction. Roslyn may instead emit comparison branches for sparse/small source switches. General pattern matching, string switches and switch expressions requiring unsupported exception operations remain unsupported.
 
 ## Targets and ABI restrictions
 
@@ -85,7 +87,7 @@ Nonidentity floating conversions and saturating floating-to-integer conversions 
 
 ## Unsupported functionality
 
-Production lowering does not yet support switch, calls/whole-program reachability, integer division/remainder, floating remainder, checked arithmetic/conversions, exceptions, native integers, address-taking, indirect memory, fields, structures, objects/allocation, arrays, strings, generics, virtual dispatch, interfaces, hardware intrinsics or volatile/atomic memory access. Native exports, linking, firmware startup and runtime-library provisioning are not integrated. These limitations are tracked with stable identifiers in [DEFERRED.md](DEFERRED.md), not permanently excluded language features.
+Production lowering does not yet support calls/whole-program reachability, integer division/remainder, floating remainder, checked arithmetic/conversions, exceptions, native integers, address-taking, indirect memory, fields, structures, objects/allocation, arrays, strings, generics, virtual dispatch, interfaces, hardware intrinsics or volatile/atomic memory access. Native exports, linking, firmware startup and runtime-library provisioning are not integrated. These limitations are tracked with stable identifiers in [DEFERRED.md](DEFERRED.md), not permanently excluded language features.
 
 ## CLI
 
@@ -102,7 +104,9 @@ Without --output, IR goes to stdout. Diagnostics go to stderr and failures retur
 
 Ordinary unit tests run without hardware. Native differential execution requires Linux x86-64, .NET 10, LLVM/Clang and a working C/linker toolchain; external tools are never installed or invoked automatically by the compiler. Tests exercise unoptimized, production-optimized and size-optimized IR/backend combinations. Cortex-M7 tests verify generated objects, ABI/architecture attributes, complete decoding and dependencies; physical execution, FPU configuration and exact worst-case stack usage remain outstanding.
 
-Milestone 5.6 recorded 4,507 passing tests in each Debug/Release runner and 445,908 new exact transport result checks across both. These are historical recorded results, not a new test run during documentation restructuring. [Detailed evidence](milestones/05-control-flow.md#milestone-56--cross-block-evaluation-value-transport) includes the ReleaseSmall swap-loop size limitation. Agreement does not establish exhaustive ECMA-335 compliance.
+Milestone 5.6 recorded 4,507 passing tests in each Debug/Release runner and 445,908 new exact transport result checks across both. These are historical recorded results. [Detailed evidence](milestones/05-control-flow.md#milestone-56--cross-block-evaluation-value-transport) includes the ReleaseSmall swap-loop size limitation. Agreement does not establish exhaustive ECMA-335 compliance.
+
+Milestone 5.7 recorded 4,838 passing tests per Debug/Release runner, including 331 added cases and 451,128 new native result checks across both. The [5.7 report](milestones/05-control-flow.md#milestone-57--loops-and-switch-statements) includes TBB/TBH and lookup-table observations, and a retained switch-controlled accumulator optimization difference. Integrated control-flow verification remains pending in 5.8.
 
 Useful test selections:
 

@@ -1,6 +1,6 @@
 # Citadel — Architecture
 
-This document describes the implementation through Milestone 5.6. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. Approved future decisions, including A-48 through A-50, do not imply implemented features.
+This document describes the implementation through Milestone 5.7. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
 
 ## Purpose and philosophy
 
@@ -72,7 +72,7 @@ For example, Boolean uses I8 storage, I32 evaluation and I1 ABI signatures; Byte
 
 The graph retains Cecil instructions and read-only, deterministic blocks rather than introducing a new instruction IR (A-34 through A-36). Leaders include entry, explicit branch/switch destinations and instructions after terminators. Branch target identity/membership, encoding and fall-through integrity are validated throughout the body. Ordered switch targets are distinct from deduplicated successor adjacency.
 
-Reachability is computed independently from topology; unreachable blocks remain in the graph. Whole-body support/encoding validation still applies, but unreachable blocks have no fabricated semantic state and are not emitted. No constant-condition pruning occurs (A-35, A-42). Structural switch recognition is implemented independently of production lowering.
+Reachability is computed independently from topology; unreachable blocks remain in the graph. Whole-body support/encoding validation still applies, but unreachable blocks have no fabricated semantic state and are not emitted. No constant-condition pruning occurs (A-35, A-42). Ordered structural switch targets feed semantic analysis and production switch lowering.
 
 ## Semantic method analysis
 
@@ -82,11 +82,15 @@ The method-entry contribution is permanent: an empty stack and InitLocals-derive
 
 ## Target eligibility and concrete translation
 
-After analysis, lowering eligibility rejects reachable switch with CIL023. The former CIL022 empty-boundary restriction was removed in 5.6. Conversion checks use analyzed inputs and explicit target identity; native ABI mapping validates supported signatures before emission. A-26 unsigned conversion pairs remain adjacent within one CIL block.
+After analysis, target conversion and ABI eligibility are checked before emission. The temporary CIL022 empty-boundary restriction was removed in 5.6, and the CIL023 switch restriction in 5.7. Conversion checks use analyzed inputs and explicit target identity; native ABI mapping validates supported signatures before emission. A-26 unsigned conversion pairs remain adjacent within one CIL block.
 
 Translation uses traditional switch dispatch and focused handlers shared by straight-line and control-flow methods (A-07, A-41, A-44). Straight-line layout is retained where appropriate. Control-flow methods have a dedicated entry for allocation/initialization and executable CIL blocks; no branch targets initialization. Defensive outgoing stack/local-state checks compare concrete translation with analysis.
 
 Declared locals use natural-width typed entry allocations. Mutable arguments receive storage only when reachable starg requires it, initialized from parameters once. Storage boundaries perform evaluation widening, narrowing and Boolean normalization (A-27, A-28).
+
+Switch translation consumes its analyzed Int32 selector, maps the ordered BranchTargets to explicit zero-based I32 constants using invariant formatting, captures the recorded default FallThrough, transports remaining values to unique successors and emits LLVM switch. Ordered cases retain repeated destinations; only transport adjacency is deduplicated. Negative/out-of-range selector behavior follows LLVM's native switch semantics without a custom range check (A-48).
+
+Loops remain ordinary blocks and branches, including switch backedges and multiple-entry cycles. No source-language loop recognizer or loop-specific IR exists. LLVM performs loop discovery and optimization (A-50).
 
 ## Cross-block evaluation transport
 
@@ -98,7 +102,9 @@ Each predecessor establishes all destination values. Snapshot capture before sto
 
 ## Typed LLVM emission
 
-The emitter accepts typed arithmetic, conversion, comparison, load/store and branch operations, with separate integer/floating predicate enums (A-04, A-06, A-30 through A-33). It validates operand types, syntax, ownership, defining-block SSA scope, immutable block handles and terminator state. Every created block must be emitted exactly once and terminated. Invalid, foreign and stale handles are rejected. No public raw predicate/branch strings encode CIL semantics. Textual IR remains the output representation.
+The emitter accepts typed arithmetic, conversion, comparison, load/store, branch and switch operations, with separate integer/floating predicate enums (A-04, A-06, A-30 through A-33). It validates operand types, syntax, ownership, defining-block SSA scope, immutable block handles and terminator state. Every created block must be emitted exactly once and terminated. Invalid, foreign and stale handles are rejected. No public raw predicate/branch strings encode CIL semantics. Textual IR remains the output representation.
+
+`LlvmSwitchCase` is an immutable constant/destination pair. `Switch(LlvmValue, LlvmBlock, IReadOnlyList<LlvmSwitchCase>)` initially accepts I32 selectors and constants. It snapshots the case list and validates selector availability, current-function block ownership, constant syntax/types and unique uint bit patterns before modifying output or terminator state. Thus -1 and 4294967295 collide. Empty tables, negative explicit constants and shared destinations are valid; failed validation leaves the emitter usable. LLVM receives a native switch terminator (A-49).
 
 ## Native verification
 
@@ -106,4 +112,4 @@ Tests own all external tool execution (A-12 through A-15). LLVM assembly and ver
 
 Linux x86-64 differential tests load generated shared libraries through NativeLibrary/Marshal and typed unmanaged delegates. Managed references and independent synthetic references use deterministic boundaries/random seeds. Basic floating arithmetic uses exact bits with NaN equivalence; pure transport tests preserve exact NaN bits too. Native execution is in-process and faults can terminate the runner.
 
-Cortex-M7 tests verify hard-float ABI attributes, complete object decoding, runtime dependencies and numerical precision, and compare informational size/instruction measurements with Clang. Debug EHABI metadata has an explicit existing allowance. Tests do not claim physical Cortex-M7 execution, exact worst-case stack use or Cortex-M33 verification. Full evidence remains in [historical reports](ROADMAP.md#implementation-and-verification-history); outstanding work remains in [DEFERRED.md](DEFERRED.md).
+Cortex-M7 tests verify hard-float ABI attributes, complete object decoding, runtime dependencies and numerical precision, and compare informational size/instruction measurements with Clang. Debug EHABI metadata has an explicit existing allowance. Tests do not claim physical Cortex-M7 execution, exact worst-case stack use or Cortex-M33 verification. Switch verification exercises mapped TBB/TBH embedded tables and inspects local lookup-table relocations; function byte counts exclude separate read-only data objects. Full evidence remains in [historical reports](ROADMAP.md#implementation-and-verification-history); outstanding work remains in [DEFERRED.md](DEFERRED.md).

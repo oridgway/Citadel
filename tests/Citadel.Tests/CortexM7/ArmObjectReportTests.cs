@@ -46,4 +46,22 @@ public sealed class ArmObjectReportTests
         Assert.Equal(3, report.Instructions.Count);
         Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Constant", text.Replace(" 8: 00000000 .word 0x00000000\n c: 00000000 .word 0x00000000", "\t\t...", StringComparison.Ordinal), elf, string.Empty));
     }
+    [Theory]
+    [InlineData("tbb [pc, r0]", "01", ".byte", "0x01")]
+    [InlineData("tbh [pc, r0, lsl #1]", "0001", ".short", "0x0001")]
+    public void TableBranchEmbeddedDataIsDecodedBetweenExecutableRegions(string branch, string encoding, string directive, string value)
+    {
+        int width = encoding.Length / 2;
+        int next = 6;
+        string elf = $"4: 00000001 {next + 2} FUNC GLOBAL DEFAULT 2 Table\n1: 00000000 0 NOTYPE LOCAL DEFAULT 2 $t\n2: 00000004 0 NOTYPE LOCAL DEFAULT 2 $d.1\n3: {next:X8} 0 NOTYPE LOCAL DEFAULT 2 $t.2\n";
+        string padding = width == 1 ? " 5: 01 .byte 0x01\n" : string.Empty;
+        string opcode = width == 1 ? "e8df f000" : "e8df f010";
+        string text = $"00000000 <Table>:\n 0: {opcode} {branch}\n 4: {encoding} {directive} {value}\n{padding} {next:x}: 4770 bx lr\n";
+        ArmObjectReport report = ArmObjectReport.Parse("Table", text, elf, string.Empty);
+        Assert.Equal(next + 2, report.Bytes.Length);
+        Assert.Equal(new string[] { branch, "bx lr" }, report.Instructions);
+        Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Table", text.Replace(directive, "<unknown>", StringComparison.Ordinal), elf, string.Empty));
+        Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Table", text, elf.Replace("$d.1", "$t.1", StringComparison.Ordinal), string.Empty));
+        Assert.Throws<InvalidDataException>(() => ArmObjectReport.Parse("Table", text.Replace($" 4: {encoding} {directive} {value}\n", string.Empty, StringComparison.Ordinal), elf, string.Empty));
+    }
 }

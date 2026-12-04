@@ -5,19 +5,6 @@ namespace Citadel.Compiler;
 
 public sealed partial class CilTranslator
 {
-    private static bool ValidateLoweringEligibility(CilMethodAnalysis analysis, DiagnosticCollection diagnostics)
-    {
-        foreach (CilBasicBlock block in analysis.Graph.Blocks)
-        {
-            if (analysis.Graph.IsReachable(block) && block.LastInstruction.OpCode.Code == Code.Switch)
-            {
-                return CilTranslator.Fail(analysis.Method, diagnostics, "CIL023", "Semantic switch analysis succeeded, but switch lowering is not supported yet.", block.LastInstruction);
-            }
-        }
-
-        return true;
-    }
-
     private static bool ValidateTargetConversions(CilMethodAnalysis analysis, TargetConfiguration target, DiagnosticCollection diagnostics)
     {
         foreach (CilBasicBlock block in analysis.Graph.Blocks)

@@ -40,7 +40,6 @@ public sealed partial class CilTranslator
     private bool Translate(MethodDefinition method, string symbolName, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (!new CilMethodAnalyzer().TryAnalyze(method, out CilMethodAnalysis? analysis, diagnostics)
-            || !CilTranslator.ValidateLoweringEligibility(analysis!, diagnostics)
             || !CilTranslator.ValidateTargetConversions(analysis!, emitter.Target, diagnostics))
         {
             return false;
@@ -375,6 +374,11 @@ public sealed partial class CilTranslator
                 case Code.Ble_Un_S:
                     success = this.TranslateBranch(method, instruction, block, mapping, analysis, transportStorage, stack, emitter, diagnostics);
                     terminated = success;
+                    break;
+                case Code.Switch:
+                    this.TranslateSwitch(block, mapping, analysis, transportStorage, stack, emitter);
+                    success = true;
+                    terminated = true;
                     break;
                 case Code.Ret:
                     success = this.TranslateReturn(method, instruction, returnType, stack, emitter, diagnostics);

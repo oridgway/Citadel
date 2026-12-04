@@ -2,6 +2,20 @@ namespace Citadel.TestAssembly;
 
 public static class Arithmetic
 {
+    public static uint MutableRegister(uint value, uint mask)
+    {
+        value = (value & ~mask) | 1U;
+        mask = (value >> 3) ^ mask;
+        return unchecked(value + mask);
+    }
+
+    public static float MutableProcess(float input, float gain)
+    {
+        input = input * gain;
+        gain = input + gain;
+        return input * gain + input;
+    }
+
     public static int LocalRegister(int value, int mask)
     {
         int masked = value & mask;

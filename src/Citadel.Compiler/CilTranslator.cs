@@ -93,6 +93,20 @@ public sealed partial class CilTranslator
             }
         }
 
+        bool[] mutableArguments = new bool[declaredParameters.Length];
+        foreach (Instruction instruction in body.Instructions)
+        {
+            if (instruction.OpCode.Code == Code.Starg || instruction.OpCode.Code == Code.Starg_S)
+            {
+                if (!CilTranslator.ValidateParameterOperand(method, instruction, diagnostics, out int index))
+                {
+                    return false;
+                }
+
+                mutableArguments[index] = true;
+            }
+        }
+
         Stack<CilStackValue> stack = new Stack<CilStackValue>();
         bool terminated = false;
         emitter.BeginFunction(symbolName, returnSignature, parameterTypes);
@@ -100,6 +114,13 @@ public sealed partial class CilTranslator
         for (int index = 0; index < locals.Length; index++)
         {
             locals[index] = new CilLocal(localTypes[index], emitter.AllocateLocal(CilTypeMapper.GetStorageType(localTypes[index])));
+        }
+
+        CilArgument[] arguments = new CilArgument[declaredParameters.Length];
+        for (int index = 0; index < arguments.Length; index++)
+        {
+            LlvmLocal? storage = mutableArguments[index] ? emitter.AllocateLocal(CilTypeMapper.GetStorageType(declaredParameters[index])) : null;
+            arguments[index] = new CilArgument(declaredParameters[index], storage);
         }
 
         if (body.InitLocals)
@@ -110,6 +131,21 @@ public sealed partial class CilTranslator
                 local.IsInitialized = true;
             }
         }
+
+        for (int index = 0; index < arguments.Length; index++)
+        {
+            if (arguments[index].Storage is LlvmLocal storage)
+            {
+                LlvmValue incoming = emitter.GetParameter(index);
+                if (arguments[index].DeclaredType == CilType.Boolean)
+                {
+                    incoming = emitter.ZeroExtend(incoming, LlvmType.I8);
+                }
+
+                emitter.StoreLocal(storage, incoming);
+            }
+        }
+
         for (int instructionIndex = 0; instructionIndex < body.Instructions.Count; instructionIndex++)
         {
             Instruction instruction = body.Instructions[instructionIndex];
@@ -125,20 +161,24 @@ public sealed partial class CilTranslator
                     success = this.TranslateNop(method, instruction, diagnostics);
                     break;
                 case Code.Ldarg_0:
-                    success = this.TranslateShortArgument(method, instruction, 0, declaredParameters, stack, emitter, diagnostics);
+                    success = this.TranslateShortArgument(method, instruction, 0, arguments, stack, emitter, diagnostics);
                     break;
                 case Code.Ldarg_1:
-                    success = this.TranslateShortArgument(method, instruction, 1, declaredParameters, stack, emitter, diagnostics);
+                    success = this.TranslateShortArgument(method, instruction, 1, arguments, stack, emitter, diagnostics);
                     break;
                 case Code.Ldarg_2:
-                    success = this.TranslateShortArgument(method, instruction, 2, declaredParameters, stack, emitter, diagnostics);
+                    success = this.TranslateShortArgument(method, instruction, 2, arguments, stack, emitter, diagnostics);
                     break;
                 case Code.Ldarg_3:
-                    success = this.TranslateShortArgument(method, instruction, 3, declaredParameters, stack, emitter, diagnostics);
+                    success = this.TranslateShortArgument(method, instruction, 3, arguments, stack, emitter, diagnostics);
                     break;
                 case Code.Ldarg:
                 case Code.Ldarg_S:
-                    success = this.TranslateParameterArgument(method, instruction, declaredParameters, stack, emitter, diagnostics);
+                    success = this.TranslateParameterArgument(method, instruction, arguments, stack, emitter, diagnostics);
+                    break;
+                case Code.Starg:
+                case Code.Starg_S:
+                    success = this.TranslateArgumentStore(method, instruction, arguments, stack, emitter, diagnostics);
                     break;
                 case Code.Ldloc_0:
                 case Code.Ldloc_1:
@@ -370,48 +410,6 @@ public sealed partial class CilTranslator
     private bool TranslateNop(MethodDefinition method, Instruction instruction, DiagnosticCollection diagnostics)
     {
         return CilTranslator.ValidateNoOperand(method, instruction, diagnostics);
-    }
-
-    private bool TranslateShortArgument(MethodDefinition method, Instruction instruction, int index, CilType[] declaredParameters, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
-    {
-        if (instruction.Operand != null)
-        {
-            return CilTranslator.Fail(method, diagnostics, "CIL005", "A short-form argument instruction must not have an operand.", instruction);
-        }
-
-        return this.LoadArgument(method, instruction, index, declaredParameters, stack, emitter, diagnostics);
-    }
-
-    private bool TranslateParameterArgument(MethodDefinition method, Instruction instruction, CilType[] declaredParameters, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
-    {
-        if (!(instruction.Operand is ParameterDefinition parameter)
-            || parameter.Index < 0 || parameter.Index >= method.Parameters.Count
-            || !object.ReferenceEquals(method.Parameters[parameter.Index], parameter)
-            || (instruction.OpCode.Code == Code.Ldarg_S && parameter.Index > byte.MaxValue)
-            || parameter.Index > ushort.MaxValue)
-        {
-            return CilTranslator.Fail(method, diagnostics, "CIL005", "The argument operand must reference a parameter of this method within the opcode's index range.", instruction);
-        }
-
-        return this.LoadArgument(method, instruction, parameter.Index, declaredParameters, stack, emitter, diagnostics);
-    }
-
-    private bool LoadArgument(MethodDefinition method, Instruction instruction, int index, CilType[] declaredParameters, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
-    {
-        if (index < 0 || index >= method.Parameters.Count)
-        {
-            return CilTranslator.Fail(method, diagnostics, "CIL005", $"Argument index {index} is outside the method signature.", instruction);
-        }
-
-        LlvmValue value = emitter.GetParameter(index);
-        if (value.Type == LlvmType.I1 || value.Type == LlvmType.I8 || value.Type == LlvmType.I16)
-        {
-            value = declaredParameters[index] == CilType.Int8 || declaredParameters[index] == CilType.Int16
-                ? emitter.SignExtend(value, LlvmType.I32) : emitter.ZeroExtend(value, LlvmType.I32);
-        }
-
-        stack.Push(new CilStackValue(CilTypeMapper.GetStackType(declaredParameters[index]), value));
-        return true;
     }
 
     private bool TranslateUnsignedFloatingConversion(MethodDefinition method, Instruction instruction, Instruction? next, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)

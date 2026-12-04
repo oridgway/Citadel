@@ -67,37 +67,17 @@ public sealed partial class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL019", "Cannot read an uninitialized local (A-28).", instruction);
         }
 
-        LlvmValue value = emitter.LoadLocal(local.Storage);
-        if (value.Type == LlvmType.I8 || value.Type == LlvmType.I16)
-        {
-            value = local.DeclaredType == CilType.Int8 || local.DeclaredType == CilType.Int16
-                ? emitter.SignExtend(value, LlvmType.I32) : emitter.ZeroExtend(value, LlvmType.I32);
-        }
-
-        stack.Push(new CilStackValue(CilTypeMapper.GetStackType(local.DeclaredType), value));
+        stack.Push(this.WidenStorageValue(local.DeclaredType, emitter.LoadLocal(local.Storage), emitter));
         return true;
     }
 
     private bool StoreLocal(MethodDefinition method, Instruction instruction, CilLocal local, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
-        CilStackType category = CilTypeMapper.GetStackType(local.DeclaredType);
-        LlvmType evaluationType = category == CilStackType.Int32 ? LlvmType.I32 : local.Storage.StorageType;
-        if (stack.Count == 0 || stack.Peek().Type != category || stack.Peek().Value.Type != evaluationType)
+        if (!this.StoreEvaluationValue(method, instruction, local.DeclaredType, local.Storage, stack, emitter, diagnostics))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL006", "A local store requires one evaluation stack value matching the declared local category and precision.", instruction);
+            return false;
         }
 
-        LlvmValue value = stack.Pop().Value;
-        if (local.DeclaredType == CilType.Boolean)
-        {
-            value = emitter.ZeroExtend(emitter.IntegerNonzero(value), LlvmType.I8);
-        }
-        else if (local.Storage.StorageType == LlvmType.I8 || local.Storage.StorageType == LlvmType.I16)
-        {
-            value = emitter.Truncate(value, local.Storage.StorageType);
-        }
-
-        emitter.StoreLocal(local.Storage, value);
         local.IsInitialized = true;
         return true;
     }

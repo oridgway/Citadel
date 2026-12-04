@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, mutable argument stores (`starg`, `starg.s`), `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -658,10 +658,119 @@ Cortex-M7 execution and target FPU configuration remain separate objectives.
 
 References, managed references, pointers, pinned locals, arrays, structs, generics,
 native-sized integers and other unsupported local specifications are rejected.
-`starg`, `starg.s`, `ldloca`, `ldarga`, `dup`, `pop`, indirect/volatile memory,
+`ldloca`, `ldarga`, `dup`, `pop`, indirect/volatile memory,
 comparisons, branches/loops, general calls and exception infrastructure remain
 unsupported. Local support does not introduce control-flow analysis or expand the
 existing numerical conversion/target support matrix.
+
+## Milestone 4.3 — Mutable arguments
+
+`starg` and `starg.s` now update supported primitive parameters in straight-line
+static methods. Every `ldarg` encoding subsequently reads the latest stored value;
+a load before the first assignment reads the incoming argument. Immutable arguments
+retain their direct LLVM parameter representation and acquire no storage or
+initialization stores.
+
+A preliminary instruction scan validates every `starg`/`starg.s` operand and marks
+its parameter as mutable. This discovers storage requirements without liveness
+analysis or a custom optimization pass. Explicit argument loads and stores share
+Cecil parameter identity, index and encoding validation: short operands fit a byte,
+full operands fit an unsigned 16-bit index, and foreign/unbound/malformed parameters
+produce contextual CIL005 diagnostics at the relevant instruction's IL offset.
+
+All storage allocations precede ordinary instructions. Declared locals come first
+in metadata order, followed by mutable arguments in parameter index order, regardless
+of store order or frequency. Per-method `CilArgument` values associate a declared
+type with optional `LlvmLocal` storage, independently of local indexing.
+
+Each mutable argument is initialized from its incoming ABI value, independently of
+`InitLocals`. Boolean initialization explicitly zero-extends the canonical I1 ABI
+parameter to I8 storage. Narrow integers retain their incoming I8/I16 representation
+without widening and narrowing; wider integers, Single and Double store directly.
+The existing `InitLocals` and definite-initialization policy continues to apply only
+to declared locals.
+
+Focused private storage helpers are shared with locals: signed narrow loads extend
+with sign, unsigned/Char/Boolean loads extend with zeros, and narrow integer stores
+truncate I32. Boolean stores normalize nonzero I32 to I1 and then zero-extend to
+canonical I8 0/1. Stores require the correct evaluation category and actual LLVM
+precision, consume exactly one stack value, and introduce no implicit numerical
+conversions. Immutable Boolean argument loads keep their explicit I1-to-I32 ABI
+path; ABI conversion remains separate from natural storage conversion. The LLVM
+emitter remains independent of CIL semantics.
+
+The serialized MutateInt32 example saves the incoming argument in a declared local,
+reassigns the argument twice, then adds its latest value to the saved value:
+
+```llvm
+entry:
+    %local0 = alloca i32
+    %local1 = alloca i32
+    store i32 %arg0, ptr %local1
+    %tmp0 = load i32, ptr %local1
+    store i32 %tmp0, ptr %local0
+    store i32 %arg1, ptr %local1
+    %tmp1 = load i32, ptr %local1
+    %tmp2 = add i32 %tmp1, 1
+    store i32 %tmp2, ptr %local1
+    %tmp3 = load i32, ptr %local1
+    %tmp4 = load i32, ptr %local0
+    %tmp5 = add i32 %tmp3, %tmp4
+    ret i32 %tmp5
+```
+
+Representative LLVM O2 output removes the eligible storage and reorders the
+wrapping integer additions:
+
+```llvm
+entry:
+    %tmp2 = add i32 %arg0, 1
+    %tmp5 = add i32 %tmp2, %arg1
+    ret i32 %tmp5
+```
+
+The corresponding Cortex-M7 output is informational:
+
+```asm
+add r0, r1
+adds r0, #0x1
+bx lr
+```
+
+Serialized Cecil fixtures cover both store encodings, every argument-load encoding,
+all twelve primitive parameter types, incoming-value reads, repeated stores,
+argument transfers, mutable/immutable mixtures, declared locals, initialization
+flags, Boolean normalization, register masks/shifts and numerical conversions.
+Unit tests cover malformed/foreign parameters, byte/full-width limits, exact stack
+effects, stack depth, signed zero, incompatible categories/precision, deterministic
+allocation/output, intrinsic declarations and per-method isolation.
+
+Optimized Roslyn `MutableRegister` and `MutableProcess` retain actual `starg.s`
+instructions for both modified parameters, followed by ordinary argument loads.
+Tests inspect the actual CIL before compilation and reject accidental `dup`, `pop`
+or branch fixtures. Synthetic cases use independent references; Roslyn cases compare
+to their managed methods. Correctly typed unmanaged delegates preserve narrow,
+Boolean and floating-point ABI representations (Char uses the UInt16 ABI).
+
+The new native suite performs **1,132,359 comparisons per build** across Debug,
+Release and ReleaseSmall native optimization configurations. Every parameterized
+case receives 10,000 reproducible random input sets per configuration plus boundary
+cases; narrow types additionally exhaust byte or 16-bit domains. Integers compare
+exactly; floating-point comparisons retain exact signed-zero/bit-pattern and NaN
+equivalence policies. Counts and seeds are reported per case in test output.
+
+The comprehensive Cortex-M7 suite adds 54 mutable-argument cases across the same
+three configurations. It checks architecture/ABI attributes against Clang, incoming
+representations, retained natural-width accesses and signed/unsigned narrow loads,
+Boolean normalization, FP precision, complete instruction/literal-pool decoding,
+LLVM storage elimination in representative functions and unexpected dependencies.
+No new packages or runtime helpers are introduced. The existing unoptimized EHABI
+metadata reference is checked by exact symbol and relocation. Physical Cortex-M7
+execution and FPU configuration remain separate verification objectives.
+
+General control flow, comparisons, calls, exceptions, native-sized integers,
+`ldarga`/`ldloca`, pointers, indirect/volatile memory, `dup` and `pop` remain
+unsupported. Existing numerical conversion and target restrictions remain in force.
 
 ## Cortex-M7 code generation verification
 

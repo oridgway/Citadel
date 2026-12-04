@@ -2115,3 +2115,151 @@ float LocalProcess(float input, float gain)
     float scaled = input * gain;
     return input + scaled * gain + scaled;
 }
+
+int32_t MutateInt32(int32_t first, int32_t replacement)
+{
+    int32_t saved = first;
+    first = (int32_t)replacement;
+    first = (int32_t)(first + 1);
+    return first + saved;
+}
+
+uint32_t MutateUInt32(uint32_t first, uint32_t replacement)
+{
+    uint32_t saved = first;
+    first = (uint32_t)replacement;
+    first = (uint32_t)(first + 1);
+    return first + saved;
+}
+
+int64_t MutateInt64(int64_t first, int64_t replacement)
+{
+    int64_t saved = first;
+    first = (int64_t)replacement;
+    first = (int64_t)(first + 1);
+    return first + saved;
+}
+
+uint64_t MutateUInt64(uint64_t first, uint64_t replacement)
+{
+    uint64_t saved = first;
+    first = (uint64_t)replacement;
+    first = (uint64_t)(first + 1);
+    return first + saved;
+}
+
+float MutateFloat32(float first, float replacement)
+{
+    float saved = first;
+    first = (float)replacement;
+    first = (float)(first * 2.0f);
+    return first + saved;
+}
+
+double MutateFloat64(double first, double replacement)
+{
+    double saved = first;
+    first = (double)replacement;
+    first = (double)(first * 2.0);
+    return first + saved;
+}
+
+int32_t MutateInt8(int8_t first, int32_t replacement)
+{
+    int8_t saved = first;
+    first = (int8_t)replacement;
+    first = (int8_t)(first + 1);
+    return first + saved;
+}
+
+int32_t MutateUInt8(uint8_t first, int32_t replacement)
+{
+    uint8_t saved = first;
+    first = (uint8_t)replacement;
+    first = (uint8_t)(first + 1);
+    return first + saved;
+}
+
+int32_t MutateInt16(int16_t first, int32_t replacement)
+{
+    int16_t saved = first;
+    first = (int16_t)replacement;
+    first = (int16_t)(first + 1);
+    return first + saved;
+}
+
+int32_t MutateUInt16(uint16_t first, int32_t replacement)
+{
+    uint16_t saved = first;
+    first = (uint16_t)replacement;
+    first = (uint16_t)(first + 1);
+    return first + saved;
+}
+
+int32_t MutateChar(uint16_t first, int32_t replacement)
+{
+    uint16_t saved = first;
+    first = (uint16_t)replacement;
+    first = (uint16_t)(first + 1);
+    return first + saved;
+}
+
+int32_t MutateBoolean(_Bool first, int32_t replacement)
+{
+    _Bool saved = first;
+    first = (_Bool)replacement;
+    first = first;
+    return first + saved;
+}
+
+int32_t MutateTransfer(int32_t first, int32_t second, int32_t replacement)
+{
+    second = first;
+    first = replacement;
+    return first - second;
+}
+
+uint32_t MutateMask(uint32_t value, uint32_t mask)
+{
+    value = (value & ~mask) | 1U;
+    mask = value >> 3;
+    return mask ^ value;
+}
+
+int32_t MutateConvert(float first, int32_t replacement)
+{
+    first = (float)replacement;
+    if (first >= 0x1p31f)
+    {
+        return INT32_MAX;
+    }
+
+    if (first <= -0x1p31f)
+    {
+        return INT32_MIN;
+    }
+
+    replacement = (int32_t)first;
+    return replacement;
+}
+
+uint32_t MutateUnsigned(uint32_t value)
+{
+    float converted = (float)value;
+    value = converted >= 0x1p32f ? UINT32_MAX : (uint32_t)converted;
+    return value;
+}
+
+uint32_t MutableRegister(uint32_t value, uint32_t mask)
+{
+    value = (value & ~mask) | 1U;
+    mask = (value >> 3) ^ mask;
+    return value + mask;
+}
+
+float MutableProcess(float input, float gain)
+{
+    input = input * gain;
+    gain = input + gain;
+    return input * gain + input;
+}

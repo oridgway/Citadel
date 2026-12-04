@@ -5,7 +5,7 @@ namespace Citadel.Compiler;
 
 public sealed partial class CilMethodAnalyzer
 {
-    private bool AnalyzeBlock(MethodDefinition method, CilBasicBlock block, CilAnalysisState incoming, CilType[] parameters, CilType[] locals, CilType result, out CilAnalysisState? outgoing, DiagnosticCollection diagnostics)
+    private bool AnalyzeBlock(MethodDefinition method, CilBasicBlock block, CilAnalysisState incoming, CilType[] parameters, CilType[] locals, CilType result, Dictionary<Instruction, CilEvaluationType> conversionInputs, out CilAnalysisState? outgoing, DiagnosticCollection diagnostics)
     {
         outgoing = null;
         List<CilEvaluationType> stack = new List<CilEvaluationType>(incoming.Stack);
@@ -228,6 +228,7 @@ public sealed partial class CilMethodAnalyzer
                     }
 
                     CilEvaluationType input = CilMethodAnalyzer.Pop(stack);
+                    conversionInputs[instruction] = input;
                     if (code == Code.Conv_R_Un || code == Code.Conv_R4 || code == Code.Conv_R8)
                     {
                         if (!CilInstructionSemantics.CanConvertToFloat(input, code == Code.Conv_R_Un))

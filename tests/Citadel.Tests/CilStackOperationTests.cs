@@ -228,20 +228,36 @@ public sealed class CilStackOperationTests
 
     private static void Failure(MethodDefinition method, string id, Instruction instruction)
     {
-        int offset = 0;
-        foreach (Instruction item in method.Body.Instructions)
+        bool addedReturn = method.Body.Instructions.Count == 0 || method.Body.Instructions[^1].OpCode.FlowControl != FlowControl.Return;
+        if (addedReturn)
         {
-            item.Offset = offset;
-            offset += item.GetSize();
+            method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
         }
 
-        DiagnosticCollection diagnostics = new DiagnosticCollection();
-        LlvmEmitter emitter = new LlvmEmitter(new TargetConfiguration("thumbv7em-none-eabihf", "cortex-m7"));
-        Assert.False(new CilTranslator().TryTranslate(method, "Invalid", emitter, diagnostics));
-        Diagnostic diagnostic = Assert.Single(diagnostics);
-        Assert.Equal(id, diagnostic.Id);
-        Assert.Equal(method.FullName, diagnostic.MethodIdentity);
-        Assert.Equal(method.Module.Assembly.Name.FullName, diagnostic.AssemblyIdentity);
-        Assert.Equal(instruction.Offset, diagnostic.IlOffset);
+        try
+        {
+            int offset = 0;
+            foreach (Instruction item in method.Body.Instructions)
+            {
+                item.Offset = offset;
+                offset += item.GetSize();
+            }
+
+            DiagnosticCollection diagnostics = new DiagnosticCollection();
+            LlvmEmitter emitter = new LlvmEmitter(new TargetConfiguration("thumbv7em-none-eabihf", "cortex-m7"));
+            Assert.False(new CilTranslator().TryTranslate(method, "Invalid", emitter, diagnostics));
+            Diagnostic diagnostic = Assert.Single(diagnostics);
+            Assert.Equal(id, diagnostic.Id);
+            Assert.Equal(method.FullName, diagnostic.MethodIdentity);
+            Assert.Equal(method.Module.Assembly.Name.FullName, diagnostic.AssemblyIdentity);
+            Assert.Equal(instruction.Offset, diagnostic.IlOffset);
+        }
+        finally
+        {
+            if (addedReturn)
+            {
+                method.Body.Instructions.RemoveAt(method.Body.Instructions.Count - 1);
+            }
+        }
     }
 }

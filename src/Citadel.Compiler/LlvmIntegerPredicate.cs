@@ -7,5 +7,9 @@ public enum LlvmIntegerPredicate
     SignedGreaterThan,
     SignedLessThan,
     UnsignedGreaterThan,
-    UnsignedLessThan
+    UnsignedLessThan,
+    SignedGreaterThanOrEqual,
+    SignedLessThanOrEqual,
+    UnsignedGreaterThanOrEqual,
+    UnsignedLessThanOrEqual
 }

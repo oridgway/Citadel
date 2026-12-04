@@ -242,14 +242,30 @@ public sealed class ShiftTests
 
     private static void Failure(MethodDefinition method, string id, bool ilContext = true)
     {
-        DiagnosticCollection diagnostics = new DiagnosticCollection();
-        Assert.False(new CilTranslator().TryTranslate(method, "Shift", ShiftTests.Emitter(), diagnostics));
-        Diagnostic diagnostic = Assert.Single(diagnostics);
-        Assert.Equal(id, diagnostic.Id);
-        Assert.Equal(method.FullName, diagnostic.MethodIdentity);
-        if (ilContext)
+        bool addedReturn = method.Body.Instructions.Count == 0 || method.Body.Instructions[^1].OpCode.FlowControl != FlowControl.Return;
+        if (addedReturn)
         {
-            Assert.NotNull(diagnostic.IlOffset);
+            method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+        }
+
+        try
+        {
+            DiagnosticCollection diagnostics = new DiagnosticCollection();
+            Assert.False(new CilTranslator().TryTranslate(method, "Shift", ShiftTests.Emitter(), diagnostics));
+            Diagnostic diagnostic = Assert.Single(diagnostics);
+            Assert.Equal(id, diagnostic.Id);
+            Assert.Equal(method.FullName, diagnostic.MethodIdentity);
+            if (ilContext)
+            {
+                Assert.NotNull(diagnostic.IlOffset);
+            }
+        }
+        finally
+        {
+            if (addedReturn)
+            {
+                method.Body.Instructions.RemoveAt(method.Body.Instructions.Count - 1);
+            }
         }
     }
 }

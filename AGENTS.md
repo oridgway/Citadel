@@ -497,6 +497,57 @@ A-25 is implemented for the verified target/conversion combinations documented i
 - Do not introduce a generalized instruction interpreter or independent instruction object hierarchy without demonstrated need.
 - Preserve A-02, A-07, A-16 and A-36.
 
+### A-41 — Production method analysis integration
+
+- Perform structural control-flow graph construction and semantic method analysis before production LLVM translation.
+- Apply the same analysis pipeline to straight-line and control-flow methods.
+- Preserve the existing straight-line LLVM layout under A-32 where appropriate.
+- Use completed analysis results as the source of cross-path semantic guarantees.
+- Preserve target-specific lowering eligibility and native ABI validation.
+- Reuse existing concrete instruction translation handlers.
+- Progressively remove redundant semantic validation where equivalent guarantees have been established.
+- Preserve defensive emitter and API validation.
+- Do not maintain separate permanent implementations of straight-line and control-flow instruction semantics.
+- Preserve A-01, A-32, A-36 and A-40.
+
+### A-42 — Unreachable block translation
+
+- Preserve all structurally discovered blocks in the CIL control-flow graph.
+- Preserve instruction support and structural operand validation throughout the method under A-35.
+- Emit LLVM representations only for structurally reachable CIL blocks.
+- Do not fabricate evaluation stack or initialization states for unreachable blocks.
+- Exclude unreachable predecessors from concrete incoming-value resolution.
+- Do not perform constant-condition pruning or additional custom dead-code optimization.
+- Leave general dead-code elimination to LLVM.
+- Permit reconsideration of unreachable-block handling when exception-related control flow is introduced.
+
+### A-43 — Progressive cross-block evaluation value support
+
+- Distinguish valid semantic analysis results from currently supported lowering capabilities.
+- Initially require empty evaluation stacks at reachable control-flow block boundaries.
+- Explicitly diagnose semantically valid methods requiring unsupported cross-block evaluation value transport.
+- Preserve analysis support for compatible nonempty stack states.
+- Continue using existing memory-backed local and mutable argument storage across execution paths.
+- Introduce concrete evaluation value transport in a subsequent milestone.
+- Permit either verified PHI construction or another demonstrated-correct representation strategy.
+- Treat initial cross-block lowering restrictions as temporary implementation limitations.
+- Preserve A-27, A-33 and A-37.
+
+### A-44 — Conditional branch lowering
+
+- Preserve CIL unconditional and conditional branch semantics.
+- Lower explicit and implicit CIL control transfers using explicit LLVM terminators.
+- Preserve taken and fall-through destination identities.
+- Determine integer comparison signedness from the original CIL opcode.
+- Preserve ordered and unordered floating-point comparison semantics.
+- Use strongly typed LLVM comparison predicates.
+- Consume comparison-based branch operands without producing an evaluation stack result.
+- Use native I1 comparison results directly for LLVM conditional branches.
+- Interpret supported integer brtrue and brfalse conditions using nonzero and zero semantics.
+- Preserve long-form and short-form branch semantic equivalence.
+- Do not introduce implicit numerical conversions, custom branch optimizations or target-specific instruction selection.
+- Preserve A-16, A-29 and A-30.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

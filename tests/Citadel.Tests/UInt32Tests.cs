@@ -150,13 +150,29 @@ public sealed class UInt32Tests
 
     private static Diagnostic Failure(MethodDefinition method, string id)
     {
-        DiagnosticCollection diagnostics = new DiagnosticCollection();
-        LlvmEmitter emitter = new LlvmEmitter(new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"));
-        Assert.False(new CilTranslator().TryTranslate(method, "Unsigned", emitter, diagnostics));
-        Diagnostic error = Assert.Single(diagnostics);
-        Assert.Equal(id, error.Id);
-        Assert.Throws<InvalidOperationException>(() => emitter.GetIr());
-        return error;
+        bool addedReturn = method.Body.Instructions.Count == 0 || method.Body.Instructions[^1].OpCode.FlowControl != FlowControl.Return;
+        if (addedReturn)
+        {
+            method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+        }
+
+        try
+        {
+            DiagnosticCollection diagnostics = new DiagnosticCollection();
+            LlvmEmitter emitter = new LlvmEmitter(new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"));
+            Assert.False(new CilTranslator().TryTranslate(method, "Unsigned", emitter, diagnostics));
+            Diagnostic error = Assert.Single(diagnostics);
+            Assert.Equal(id, error.Id);
+            Assert.DoesNotContain("define ", emitter.GetIr());
+            return error;
+        }
+        finally
+        {
+            if (addedReturn)
+            {
+                method.Body.Instructions.RemoveAt(method.Body.Instructions.Count - 1);
+            }
+        }
     }
 
     private static OpCode Opcode(Code code)

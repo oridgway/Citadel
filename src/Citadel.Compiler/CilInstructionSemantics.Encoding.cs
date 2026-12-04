@@ -142,7 +142,23 @@ internal static partial class CilInstructionSemantics
             case Code.Switch:
                 // Destination encodings and identity are validated by the CFG builder.
                 return true;
+            case Code.Div_Un:
+            case Code.Add_Ovf:
+            case Code.Add_Ovf_Un:
+            case Code.Sub_Ovf:
+            case Code.Sub_Ovf_Un:
+            case Code.Mul_Ovf:
+            case Code.Mul_Ovf_Un:
+                return CilInstructionSemantics.Fail(method, diagnostics, "CIL004", $"Instruction '{instruction.OpCode.Name}' requires unsupported exception semantics (A-17).", instruction);
+            case Code.Rem:
+            case Code.Rem_Un:
+                return CilInstructionSemantics.Fail(method, diagnostics, "CIL004", $"Instruction '{instruction.OpCode.Name}' is unsupported: integer remainder requires exception semantics (A-17); floating-point remainder requires a mathematical runtime support policy.", instruction);
             default:
+                if (instruction.OpCode.Name.StartsWith("conv.ovf.", StringComparison.Ordinal))
+                {
+                    return CilInstructionSemantics.Fail(method, diagnostics, "CIL004", "Checked conversions require unsupported exception semantics (A-17).", instruction);
+                }
+
                 return CilInstructionSemantics.Fail(method, diagnostics, "CIL004", $"Unsupported CIL instruction '{instruction.OpCode.Name}'.", instruction);
         }
     }

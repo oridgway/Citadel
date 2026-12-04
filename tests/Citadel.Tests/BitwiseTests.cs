@@ -280,11 +280,27 @@ public sealed class BitwiseTests
 
     private static void Failure(MethodDefinition method, string id)
     {
-        DiagnosticCollection diagnostics = new DiagnosticCollection();
-        Assert.False(new CilTranslator().TryTranslate(method, "Bitwise", BitwiseTests.Emitter(), diagnostics));
-        Diagnostic error = Assert.Single(diagnostics);
-        Assert.Equal(id, error.Id);
-        Assert.Equal(method.FullName, error.MethodIdentity);
-        Assert.NotNull(error.IlOffset);
+        bool addedReturn = method.Body.Instructions.Count == 0 || method.Body.Instructions[^1].OpCode.FlowControl != FlowControl.Return;
+        if (addedReturn)
+        {
+            method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+        }
+
+        try
+        {
+            DiagnosticCollection diagnostics = new DiagnosticCollection();
+            Assert.False(new CilTranslator().TryTranslate(method, "Bitwise", BitwiseTests.Emitter(), diagnostics));
+            Diagnostic error = Assert.Single(diagnostics);
+            Assert.Equal(id, error.Id);
+            Assert.Equal(method.FullName, error.MethodIdentity);
+            Assert.NotNull(error.IlOffset);
+        }
+        finally
+        {
+            if (addedReturn)
+            {
+                method.Body.Instructions.RemoveAt(method.Body.Instructions.Count - 1);
+            }
+        }
     }
 }

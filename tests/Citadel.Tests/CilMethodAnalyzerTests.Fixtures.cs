@@ -18,7 +18,7 @@ public sealed partial class CilMethodAnalyzerTests
 
     [Theory]
     [MemberData(nameof(CilMethodAnalyzerTests.RoslynAnalysisCases))]
-    public void DecodedRoslynControlFlowHasStableAbstractStatesWithoutEnablingLowering(string name, bool optimized)
+    public void DecodedRoslynControlFlowHasStableAbstractStatesWithCurrentLoweringEligibility(string name, bool optimized)
     {
         string path = optimized ? Path.Combine(AppContext.BaseDirectory, "NativeFixture", "Citadel.TestAssembly.dll") : typeof(ControlFlow).Assembly.Location;
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path);
@@ -39,8 +39,20 @@ public sealed partial class CilMethodAnalyzerTests
 
         Assert.Equal(Enumerable.Repeat(method.Body.InitLocals, method.Body.Variables.Count), result.IncomingStates[0]!.InitializedLocals);
         DiagnosticCollection diagnostics = new DiagnosticCollection();
-        Assert.False(new Citadel.Compiler.Compiler().TryCompile(path, "Citadel.TestAssembly.ControlFlow::" + name, new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics));
-        Assert.Null(ir);
+        bool accepted = new Citadel.Compiler.Compiler().TryCompile(path, "Citadel.TestAssembly.ControlFlow::" + name, new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics);
+        bool emptyBoundaries = result.IncomingStates.Concat(result.OutgoingStates).Where(state => state != null).All(state => state!.Stack.Count == 0);
+        Assert.Equal(name != "Switch" && emptyBoundaries, accepted);
+        if (accepted)
+        {
+            Assert.NotNull(ir);
+            Assert.Empty(diagnostics);
+            Assert.Contains("br ", ir);
+        }
+        else
+        {
+            Assert.Null(ir);
+            Assert.Equal(name == "Switch" ? "CIL023" : "CIL022", Assert.Single(diagnostics).Id);
+        }
     }
 
     [Fact]

@@ -182,10 +182,26 @@ public sealed class SmallIntegerTests
 
     private static void Failure(MethodDefinition method, string id)
     {
-        DiagnosticCollection diagnostics = new DiagnosticCollection();
-        LlvmEmitter emitter = new LlvmEmitter(new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"));
-        Assert.False(new CilTranslator().TryTranslate(method, "Small", emitter, diagnostics));
-        Assert.Equal(id, Assert.Single(diagnostics).Id);
+        bool addedReturn = method.Body.Instructions.Count == 0 || method.Body.Instructions[^1].OpCode.FlowControl != FlowControl.Return;
+        if (addedReturn)
+        {
+            method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+        }
+
+        try
+        {
+            DiagnosticCollection diagnostics = new DiagnosticCollection();
+            LlvmEmitter emitter = new LlvmEmitter(new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"));
+            Assert.False(new CilTranslator().TryTranslate(method, "Small", emitter, diagnostics));
+            Assert.Equal(id, Assert.Single(diagnostics).Id);
+        }
+        finally
+        {
+            if (addedReturn)
+            {
+                method.Body.Instructions.RemoveAt(method.Body.Instructions.Count - 1);
+            }
+        }
     }
 
     private static OpCode Opcode(Code code)

@@ -617,6 +617,18 @@ public sealed class LlvmEmitter
             case LlvmIntegerPredicate.UnsignedLessThan:
                 spelling = "ult";
                 break;
+            case LlvmIntegerPredicate.SignedGreaterThanOrEqual:
+                spelling = "sge";
+                break;
+            case LlvmIntegerPredicate.SignedLessThanOrEqual:
+                spelling = "sle";
+                break;
+            case LlvmIntegerPredicate.UnsignedGreaterThanOrEqual:
+                spelling = "uge";
+                break;
+            case LlvmIntegerPredicate.UnsignedLessThanOrEqual:
+                spelling = "ule";
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(predicate));
         }
@@ -645,6 +657,21 @@ public sealed class LlvmEmitter
                 break;
             case LlvmFloatPredicate.UnorderedLessThan:
                 spelling = "ult";
+                break;
+            case LlvmFloatPredicate.OrderedGreaterThanOrEqual:
+                spelling = "oge";
+                break;
+            case LlvmFloatPredicate.OrderedLessThanOrEqual:
+                spelling = "ole";
+                break;
+            case LlvmFloatPredicate.UnorderedGreaterThanOrEqual:
+                spelling = "uge";
+                break;
+            case LlvmFloatPredicate.UnorderedLessThanOrEqual:
+                spelling = "ule";
+                break;
+            case LlvmFloatPredicate.UnorderedNotEqual:
+                spelling = "une";
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(predicate));

@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, mutable argument stores (`starg`, `starg.s`), evaluation stack duplication/discard (`dup`, `pop`), value-producing comparisons (`ceq`, `cgt`, `cgt.un`, `clt`, `clt.un`), `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset includes static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, mutable argument stores (`starg`, `starg.s`), evaluation stack duplication/discard (`dup`, `pop`), value-producing comparisons (`ceq`, `cgt`, `cgt.un`, `clt`, `clt.un`), `nop`, unconditional/conditional branches with empty evaluation stacks at reachable block boundaries, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Switch lowering, nonempty cross-block evaluation value transport, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Supported branches allow storage-based loops; this does not establish unrestricted C# control-flow support. Both Debug and Release inputs are subject to their actual decoded CIL and current lowering eligibility. LLVM tools are never invoked automatically. See Milestone 5.5 for branch coverage and limitations; earlier milestone sections describe their historical implementation scope.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -1350,6 +1350,188 @@ Files created for this milestone:
 Existing files modified: `CilControlFlowGraph.cs`, `CilControlFlowGraphBuilder.cs`, `CilStackValue.cs`, `CilTypeMapper.cs`, `CilTranslator.cs`, `CilTranslator.Arguments.cs`, `CilTranslator.Comparisons.cs`, `CilTranslator.Locals.cs`, `CilTranslator.Storage.cs`, the test assembly's `ControlFlow.cs`, and `README.md`. The owner's pre-existing AGENTS.md changes were preserved.
 
 No production control-flow lowering, PHI construction, dominance, concrete cross-block value selection, constant/range analysis, exception analysis or reference/pointer evaluation types are implemented. Graph/analysis snapshots must be rebuilt after relevant Cecil edits. No runtime libraries or package dependencies were added; all pre-existing native and Cortex-M7 regressions remain required.
+
+## Milestone 5.5 — Unconditional and conditional branches
+
+Production CIL translation now integrates the CFG, semantic analyzer and LLVM block emitter under A-41 through A-44. Every public CilTranslator.TryTranslate call constructs/analyzes the method once through the analyzer's graph-construction entry point, validates current lowering eligibility, validates target-specific numerical conversions and native ABI signatures, then emits LLVM. Compiler.TryCompile uses the same path. Structural, semantic and lowering failures return no successful IR; validation now normally fails before any function is emitted.
+
+The analyzer retains target-independent conversion input types in an internal read-only map. Target guards can therefore validate every reachable numerical conversion before emission without constructing artificial LLVM values, replaying a second semantic interpreter, or rerunning graph construction. Existing conversion guards are shared with the defensive concrete handlers. The analysis itself remains independent of target configuration and ABI lowering.
+
+A-43 lowering eligibility is isolated in CilTranslator.Eligibility.cs. All reachable incoming **and outgoing** block stacks must be empty. Compatible nonempty states remain valid in semantic analysis but receive **CIL022**, identifying unsupported cross-block evaluation value transport rather than an invalid merge. There are no evaluation-stack spill slots, Citadel PHI nodes or discarded values. Reachable switch receives **CIL023** after successful semantic analysis and remains unlowered; switch is checked before the boundary-stack restriction. Nonempty transport is the next implementation objective, not part of this milestone.
+
+Straight-line methods with a single return-terminated CIL block keep the existing LLVM entry layout and deterministic instruction output. Control-flow methods use a dedicated LLVM `entry` for declared local allocations, required InitLocals stores, mutable argument allocations and initialization from native parameters. All allocations precede initialization. The prologue then explicitly branches to the first executable CIL block. A backward CIL branch to the first instruction targets that executable block, never LLVM entry, so initialization occurs once per invocation.
+
+The translator reserves LlvmBlock handles for every reachable CIL block in original block-index order before emitting executable instructions. A translation-local dictionary maps block identity to handles; no LLVM objects are attached to CIL graphs or analysis results. Unreachable CIL blocks receive no LLVM handles or labels. Their support/encoding and structural validity are still checked across the whole body. Stack-type/local-state checks and target-specific numerical restrictions apply to reachable instructions with established states. No constant-condition pruning is performed, so both structural paths remain emitted even for constant conditions.
+
+A single shared TranslateBlock switch invokes the existing arithmetic, constant, comparison, conversion, storage, argument, stack and return handlers for both layouts. Each block begins with its analyzed empty stack and resets compiler-side local initialization flags from the analyzed incoming snapshot. Local/argument storage handles remain shared, but concrete SSA evaluation values are not carried between blocks. Concrete outgoing stack types and initialization flags must agree with analysis; disagreement is an internal consistency failure. Ordinary CIL fall-through is emitted as an explicit LLVM branch to the graph's captured successor. Existing terminators receive no additional branch.
+
+Production branch support comprises all 26 encodings: br/br.s, brtrue/brtrue.s, brfalse/brfalse.s and long/short forms of the ten comparison families below. Forward, backward, self-loop and identical conditional destinations are supported. Storage-based finite loops and semantically valid return-free cycles are allowed under the boundary restriction; deliberately nonterminating fixtures are verified, never executed. Comprehensive loop/switch functionality remains deferred.
+
+| CIL family (long and `.s`) | I32 / I64 predicate | Single / Double predicate |
+|---|---|---|
+| beq | eq | oeq |
+| bne.un | ne | une |
+| bgt | sgt | ogt |
+| bgt.un | ugt | ugt |
+| bge | sge | oge |
+| bge.un | uge | uge |
+| blt | slt | olt |
+| blt.un | ult | ult |
+| ble | sle | ole |
+| ble.un | ule | ule |
+
+Comparison branches pop right then left, use a typed LLVM I1 comparison directly and push no Int32 comparison result. Integer signedness follows the opcode independently of declarations. Floating ordinary predicates are ordered; `.un` includes unordered operands. In particular bne.un branches for unequal **or NaN** operands. Signed zeros compare equal; equal infinities compare equal. No implicit precision conversion, approximate comparison, fast-math flag or custom predicate inversion is introduced. Existing ceq/cgt/cgt.un/clt/clt.un value-producing I32 behavior remains unchanged.
+
+brtrue/brfalse consume an Int32 or Int64 condition and compare its entire representation with zero through IntegerNonzero. brfalse swaps taken/fall-through selection for the resulting nonzero predicate. Inputs need not be normalized: negative and high-bit-only values are nonzero. Floating, reference, pointer and native-integer conditions remain unsupported. No truncation to I1 is used.
+
+Typed emitter predicates add integer SignedGreaterThanOrEqual (`sge`), SignedLessThanOrEqual (`sle`), UnsignedGreaterThanOrEqual (`uge`) and UnsignedLessThanOrEqual (`ule`); floating OrderedGreaterThanOrEqual (`oge`), OrderedLessThanOrEqual (`ole`), UnorderedGreaterThanOrEqual (`uge`), UnorderedLessThanOrEqual (`ule`) and UnorderedNotEqual (`une`). Prior enum values and operations are preserved. Invalid predicates and mismatched operands remain rejected; raw predicate spellings remain internal.
+
+Multiple returns reuse existing normalization and ABI attributes, including Boolean, signed/unsigned narrow integer and Char returns, and exact Single/Double precision. A-26 still requires adjacent conv.r.un plus conv.r4/conv.r8 within the same CIL block. Dispatch reads the follower only from that block's instruction list; analysis rejects split pairs and independently entered followers before emission. Existing Cortex-M7 helper restrictions remain mandatory.
+
+Representative C#:
+
+```csharp
+if (a > b)
+{
+    return a;
+}
+return b;
+```
+
+Actual optimized Roslyn Maximum CIL:
+
+```cil
+IL_0000: ldarg.0
+IL_0001: ldarg.1
+IL_0002: ble.s IL_0006
+IL_0004: ldarg.0
+IL_0005: ret
+IL_0006: ldarg.1
+IL_0007: ret
+```
+
+Generated pre-optimization LLVM (mangled symbol shortened here):
+
+```llvm
+define i32 @Maximum(i32 %arg0, i32 %arg1) {
+entry:
+    br label %block0
+block0:
+    %tmp0 = icmp sle i32 %arg0, %arg1
+    br i1 %tmp0, label %block2, label %block1
+block1:
+    ret i32 %arg0
+block2:
+    ret i32 %arg1
+}
+```
+
+Observed O2 body is `tail call i32 @llvm.smax.i32(i32 %arg0, i32 %arg1)` followed by its return. This intrinsic is introduced and lowered by LLVM, not a new runtime dependency. The source's if/else Assignment method uses a local initialized in entry and stored in both arms. Its observed optimized body is:
+
+```llvm
+entry:
+  %tmp0 = icmp slt i32 %arg0, 0
+  %arg1.arg0 = select i1 %tmp0, i32 %arg1, i32 %arg0
+  %tmp2 = mul i32 %arg1.arg0, 3
+  ret i32 %tmp2
+```
+
+For Double bne.un, pre-optimization output contains `fcmp une double %arg0, %arg1` and a direct I1 branch to separate returns of zero/one. LLVM may merge those returns into a zext of the comparison. Any PHI nodes, select instructions or cross-block references introduced by LLVM optimization are distinct from Citadel's generated IR, which constructs none of those cross-block evaluation transports.
+
+Actual Cortex-M7 Release disassembly:
+
+```asm
+; Roslyn Maximum — 8 bytes
+cmp r0, r1
+it le
+movle r0, r1
+bx lr
+
+; Roslyn Assignment — 12 bytes
+cmp r0, #0x0
+it pl
+movpl r1, r0
+add.w r0, r1, r1, lsl #1
+bx lr
+
+; Double bne.un selecting one or zero — 16 bytes
+movs r0, #0x0
+vcmp.f64 d0, d1
+vmrs APSR_nzcv, fpscr
+it ne
+movne r0, #0x1
+bx lr
+```
+
+Machine-code branches are not required for each CIL branch. LLVM may use conditional instructions, select, promoted storage or restructured loops. Sizes, instruction counts and Clang byte comparisons remain informational under A-16. ARM tests assemble and verify modules before/after optimization, inspect complete instruction/literal decoding, validate architecture/FPU/hard-float and return ABI attributes, check precision and reject unexpected dependencies. C references explicitly include NaN when modeling unordered-inclusive comparisons. Physical Cortex-M7 execution, FP exception status and trapping behavior remain unverified.
+
+Native verification uses serialized exact-opcode fixtures and typed unmanaged delegates. The fundamental ten-family/four-representation matrix receives 10,000 full-width random pairs, 5,000 identical pairs and 5,000 adjacent-bit pairs per family/representation/optimization, supplemented by full deterministic boundary cross-products. Both encoding forms execute; short encodings and UInt32/UInt64 declaration variants share comprehensive equivalent numerical coverage but independently execute all deterministic boundaries plus 64 random pairs. Seeds are `0xC5500000 + type*10 + family`, with type indexes Int32, Int64, Single, Double, UInt32, UInt64. Integer boundary sets have 12 entries; floating sets have 17, including zeros, adjacent finite values, signed subnormals, normal/subnormal boundaries, extrema, infinities and signed quiet/signaling NaN payloads in either/both operands.
+
+Eleven optimized Roslyn fixtures cover maximum/minimum, unchecked absolute value, integer/Single/Double clamp, if/else assignment, nested conditionals/multiple returns, Boolean short circuit, mutable arguments and local reassignment, and finite storage-based loops. Actual CIL is inspected before compilation. Unchecked negation of Int32.MinValue is expected to wrap; this is not System.Math.Abs semantics. The loop depends on sixteen possible low-bit counts, so focused distinct inputs replace redundant randomized executions. Additional synthetic fixtures check both unconditional encodings with forward/backward edges, initialization exactly once on entry backedges, full-width truth tests, and Boolean/SByte/Byte/Int16/UInt16/Char return ABIs.
+
+Actual new result checks per runner build, summed across Debug/Release/ReleaseSmall native optimization:
+
+| Coverage | Exact native result checks |
+|---|---:|
+| Comparison branch encodings and declaration variants | 2,484,600 |
+| Int32/Int64 Boolean-style branches, both forms | 288 |
+| Unconditional forward/backward branches | 72 |
+| Backedge to first CIL instruction, initialization once | 15 |
+| Integrated Roslyn methods | 301,398 |
+| Multiple narrow/Boolean/Char returns | 1,152 |
+| **Total** | **2,787,525** |
+
+Debug and Release runners together add 5,575,050 exact native result checks; no structural assertions are counted as numerical comparisons. Counts are emitted by each native test case for verification. Original native and Cortex-M7 regression coverage remains in place.
+
+Diagnostics now reflect analysis-first precedence. Malformed graph structure (including missing terminators, invalid return operands or exception regions) may produce CFG diagnostics before a former concrete handler error. Empty methods produce CFG001 and trailing fall-through produces CFG005. Whole-body support/encoding errors can precede reachable stack errors. CIL021 remains an invalid semantic stack merge, while CIL022 denotes a valid but currently unlowerable boundary stack. CIL023 denotes semantically analyzed but unsupported reachable switch lowering. Policy-specific A-17 explanations for checked arithmetic, division/remainder and checked conversions are preserved. Earlier negative unit fixtures that stopped at their invalid opcode now receive a temporary final ret so they continue testing the original semantic validation, not an unrelated structural error. Failed pre-emission validation leaves an emitter with no partial function; tests now check that stronger property instead of expecting an unfinished function.
+
+Debug Roslyn methods are no longer rejected merely for having branches. Some still require unsupported nonempty transport: the ordinary Debug ConditionalExpression fixture selects a value on each arm and joins before stloc, receiving CIL022, while its optimized multiple-return form compiles. This is determined from analyzed CIL rather than build-configuration assumptions. Output-file safety and no-successful-partial-IR behavior remain unchanged.
+
+Verification on 2026-12-04: Debug and Release builds passed with zero warnings/errors. The complete Debug suite passed 4,176 tests in 3m06s; Release passed 4,176 tests in 2m58s, with zero failures or skips. This preserves the 3,451-test baseline and adds 725 cases: 92 branch translation/predicate/eligibility cases, 444 native cases, and 189 Cortex-M7 cases. Both runners passed all 1,510 Native-namespace tests and all 1,270 Cortex-M7 code-generation cases; Native-namespace counts include infrastructure unit tests and are distinct from the numerical totals above. Result-check totals were independently summed from both TRX reports and equal 2,787,525 per runner. `git diff --check` passed.
+
+Files created (9):
+
+- `src/Citadel.Compiler/CilTranslator.Branches.cs`
+- `src/Citadel.Compiler/CilTranslator.Eligibility.cs`
+- `tests/Citadel.TestAssembly/Branching.cs`
+- `tests/Citadel.Tests/BranchCases.cs`
+- `tests/Citadel.Tests/BranchTranslationTests.cs`
+- `tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.Branches.cs`
+- `tests/Citadel.Tests/Native/BranchDifferentialTests.cs`
+- `tests/Citadel.Tests/Native/BranchIntegrationTests.cs`
+- `tests/Citadel.Tests/Native/BranchReturnTests.cs`
+
+Existing files modified (25):
+
+- `README.md`
+- `src/Citadel.Compiler/CilInstructionSemantics.Encoding.cs`
+- `src/Citadel.Compiler/CilMethodAnalysis.cs`
+- `src/Citadel.Compiler/CilMethodAnalyzer.Blocks.cs`
+- `src/Citadel.Compiler/CilMethodAnalyzer.cs`
+- `src/Citadel.Compiler/CilTranslator.cs`
+- `src/Citadel.Compiler/LlvmEmitter.cs`
+- `src/Citadel.Compiler/LlvmFloatPredicate.cs`
+- `src/Citadel.Compiler/LlvmIntegerPredicate.cs`
+- `tests/Citadel.Tests/BitwiseTests.cs`
+- `tests/Citadel.Tests/CilArgumentTests.cs`
+- `tests/Citadel.Tests/CilControlFlowGraphTests.Fixtures.cs`
+- `tests/Citadel.Tests/CilLocalTests.cs`
+- `tests/Citadel.Tests/CilMethodAnalyzerTests.Fixtures.cs`
+- `tests/Citadel.Tests/CilStackOperationTests.cs`
+- `tests/Citadel.Tests/CilTranslatorTests.cs`
+- `tests/Citadel.Tests/CompilerTests.cs`
+- `tests/Citadel.Tests/FloatingConversionTests.cs`
+- `tests/Citadel.Tests/Integer64Tests.cs`
+- `tests/Citadel.Tests/IntegerConversionTests.cs`
+- `tests/Citadel.Tests/PrimitiveArithmeticTests.cs`
+- `tests/Citadel.Tests/SaturationTests.cs`
+- `tests/Citadel.Tests/ShiftTests.cs`
+- `tests/Citadel.Tests/SmallIntegerTests.cs`
+- `tests/Citadel.Tests/UInt32Tests.cs`
+
+The owner's pre-existing AGENTS.md additions were preserved. The negative-test helper updates temporarily terminate malformed semantic fixtures and restore their original instruction collections afterward, retaining exact semantic diagnostic and IL-context assertions.
+
+Remaining duplication/technical debt: declaration orchestration and defensive per-instruction stack checks remain in the translator alongside completed analysis. A single concrete dispatcher is shared across layouts; no separate control-flow arithmetic implementation exists. Conversion input snapshots support pre-emission target checks without semantic replay. Future cross-block value transport must replace the isolated eligibility guard and extend block stack setup; it must not weaken analysis or target checks. Switch lowering, comprehensive loop/switch coverage, exception handling, pointer/reference/native-sized values, custom optimizations and physical ARM execution remain deferred. No runtime libraries or package dependencies were added. The existing Debug-only EHABI metadata dependency policy remains unchanged; optimized Citadel and Clang objects are checked for no unexpected undefined dependencies.
 
 ## Output file safety
 

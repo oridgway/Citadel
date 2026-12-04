@@ -173,11 +173,27 @@ public sealed class SaturationTests
 
     private static Diagnostic Failure(MethodDefinition method, string id, TargetConfiguration? target = null)
     {
-        DiagnosticCollection diagnostics = new DiagnosticCollection();
-        Assert.False(new CilTranslator().TryTranslate(method, "Saturate", new LlvmEmitter(target ?? new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64")), diagnostics));
-        Diagnostic error = Assert.Single(diagnostics);
-        Assert.Equal(id, error.Id);
-        Assert.Equal(method.FullName, error.MethodIdentity);
-        return error;
+        bool addedReturn = method.Body.Instructions.Count == 0 || method.Body.Instructions[^1].OpCode.FlowControl != FlowControl.Return;
+        if (addedReturn)
+        {
+            method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+        }
+
+        try
+        {
+            DiagnosticCollection diagnostics = new DiagnosticCollection();
+            Assert.False(new CilTranslator().TryTranslate(method, "Saturate", new LlvmEmitter(target ?? new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64")), diagnostics));
+            Diagnostic error = Assert.Single(diagnostics);
+            Assert.Equal(id, error.Id);
+            Assert.Equal(method.FullName, error.MethodIdentity);
+            return error;
+        }
+        finally
+        {
+            if (addedReturn)
+            {
+                method.Body.Instructions.RemoveAt(method.Body.Instructions.Count - 1);
+            }
+        }
     }
 }

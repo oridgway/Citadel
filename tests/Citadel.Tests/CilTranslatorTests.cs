@@ -20,29 +20,13 @@ public sealed class CilTranslatorTests
     }
 
     [Fact]
-    public void TranslatesRoslynAddWhenReleaseFormAndExplicitlyRejectsDebugBranches()
+    public void TranslatesRoslynAddAndProcessInDebugAndReleaseLayouts()
     {
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(typeof(Arithmetic).Assembly.Location);
         MethodDefinition method = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Add");
-        if (method.Body.Instructions.Any(instruction => instruction.OpCode.FlowControl == FlowControl.Branch))
-        {
-            CilTranslatorTests.AssertFailure(method, "CIL004", method.Body.Instructions.First(instruction => instruction.OpCode.FlowControl == FlowControl.Branch));
-        }
-        else
-        {
-            string output = CilTranslatorTests.Translate(method, "RoslynAdd");
-            Assert.Contains("%tmp0 = add i32 %arg0, %arg1\n    ret i32 %tmp0\n", output);
-        }
-
+        Assert.Contains(" = add i32", CilTranslatorTests.Translate(method, "RoslynAdd"));
         MethodDefinition process = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Process");
-        if (process.Body.Instructions.Any(instruction => instruction.OpCode.FlowControl == Mono.Cecil.Cil.FlowControl.Branch))
-        {
-            CilTranslatorTests.AssertFailure(process, "CIL004", process.Body.Instructions.First(instruction => instruction.OpCode.FlowControl == FlowControl.Branch));
-        }
-        else
-        {
-            Assert.Contains("fmul float %arg0, %arg1", CilTranslatorTests.Translate(process, "RoslynProcess"));
-        }
+        Assert.Contains(" = fmul float", CilTranslatorTests.Translate(process, "RoslynProcess"));
     }
 
     [Theory]
@@ -140,14 +124,14 @@ public sealed class CilTranslatorTests
     }
 
     [Fact]
-    public void RejectsControlFlow()
+    public void TranslatesValidatedUnconditionalControlFlow()
     {
         using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
         MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "Branch", true, 0);
         Instruction ret = Instruction.Create(OpCodes.Ret);
         method.Body.Instructions.Add(Instruction.Create(OpCodes.Br_S, ret));
         method.Body.Instructions.Add(ret);
-        CilTranslatorTests.AssertFailure(method, "CIL004", method.Body.Instructions[0]);
+        Assert.Contains("br label %block1", CilTranslatorTests.Translate(method));
     }
 
     [Theory]
@@ -317,7 +301,7 @@ public sealed class CilTranslatorTests
         MethodDefinition handlers = CilTranslatorTests.CreateMethod(assembly.MainModule, "Handlers", true, 0);
         CilTranslatorTests.Append(handlers, OpCodes.Ret);
         handlers.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Finally));
-        CilTranslatorTests.AssertFailure(handlers, "CIL003");
+        CilTranslatorTests.AssertFailure(handlers, "CFG001");
     }
 
     [Fact]
@@ -411,7 +395,12 @@ public sealed class CilTranslatorTests
         Instruction instruction = Instruction.Create(opcode);
         instruction.Operand = 1;
         method.Body.Instructions.Add(instruction);
-        CilTranslatorTests.AssertFailure(method, code == Code.Ldarg_0 ? "CIL005" : "CIL004", instruction);
+        if (code != Code.Ret)
+        {
+            CilTranslatorTests.Append(method, OpCodes.Ret);
+        }
+
+        CilTranslatorTests.AssertFailure(method, code == Code.Ldarg_0 ? "CIL005" : code == Code.Ret ? "CFG004" : "CIL004", instruction);
     }
 
     [Theory]
@@ -467,16 +456,16 @@ public sealed class CilTranslatorTests
             CilTranslatorTests.Append(method, OpCodes.Nop);
         }
 
-        CilTranslatorTests.AssertFailure(method, "CIL008");
+        CilTranslatorTests.AssertFailure(method, hasInstructions ? "CFG005" : "CFG001", hasInstructions ? method.Body.Instructions[0] : null);
     }
 
     [Fact]
-    public void RejectsInstructionsAfterReturn()
+    public void RejectsUnterminatedUnreachableInstructionsAfterReturn()
     {
         using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
         MethodDefinition method = CilTranslatorTests.CreateMethod(assembly.MainModule, "AfterReturn", true, 0);
         CilTranslatorTests.Append(method, OpCodes.Ret, OpCodes.Nop);
-        CilTranslatorTests.AssertFailure(method, "CIL009", method.Body.Instructions[1]);
+        CilTranslatorTests.AssertFailure(method, "CFG005", method.Body.Instructions[1]);
     }
 
     [Fact]
@@ -489,7 +478,7 @@ public sealed class CilTranslatorTests
         LlvmEmitter discarded = CilTranslatorTests.CreateEmitter();
         DiagnosticCollection diagnostics = new DiagnosticCollection();
         Assert.False(translator.TryTranslate(invalid, "Invalid", discarded, diagnostics));
-        Assert.Throws<InvalidOperationException>(() => discarded.GetIr());
+        Assert.DoesNotContain("define ", discarded.GetIr());
         MethodDefinition valid = CilTranslatorTests.CreateMethod(assembly.MainModule, "Valid", true, 0);
         CilTranslatorTests.Append(valid, OpCodes.Ret);
         LlvmEmitter fresh = CilTranslatorTests.CreateEmitter();

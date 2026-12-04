@@ -82,9 +82,21 @@ public sealed partial class CilControlFlowGraphTests
 
         // Structural recognition must never broaden production compilation.
         DiagnosticCollection diagnostics = new DiagnosticCollection();
-        Assert.False(new Citadel.Compiler.Compiler().TryCompile(path, "Citadel.TestAssembly.ControlFlow::" + name, new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics));
-        Assert.Null(ir);
-        Assert.NotEmpty(diagnostics);
+        Assert.True(new CilMethodAnalyzer().TryAnalyze(method, out CilMethodAnalysis? loweringAnalysis, new DiagnosticCollection()));
+        bool accepted = new Citadel.Compiler.Compiler().TryCompile(path, "Citadel.TestAssembly.ControlFlow::" + name, new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics);
+        bool emptyBoundaries = loweringAnalysis!.IncomingStates.Concat(loweringAnalysis!.OutgoingStates).Where(state => state != null).All(state => state!.Stack.Count == 0);
+        Assert.Equal(name != "Switch" && emptyBoundaries, accepted);
+        if (accepted)
+        {
+            Assert.NotNull(ir);
+            Assert.Empty(diagnostics);
+            Assert.Contains("br ", ir);
+        }
+        else
+        {
+            Assert.Null(ir);
+            Assert.Equal(name == "Switch" ? "CIL023" : "CIL022", Assert.Single(diagnostics).Id);
+        }
     }
 
     [Theory]

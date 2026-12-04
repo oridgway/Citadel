@@ -39,7 +39,9 @@ public sealed partial class CilTranslator
 
     private bool Translate(MethodDefinition method, string symbolName, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
-        if (!CilInstructionSemantics.ValidateMethod(method, diagnostics))
+        if (!new CilMethodAnalyzer().TryAnalyze(method, out CilMethodAnalysis? analysis, diagnostics)
+            || !CilTranslator.ValidateLoweringEligibility(analysis!, diagnostics)
+            || !CilTranslator.ValidateTargetConversions(analysis!, emitter.Target, diagnostics))
         {
             return false;
         }
@@ -94,7 +96,7 @@ public sealed partial class CilTranslator
         }
 
         bool[] mutableArguments = new bool[declaredParameters.Length];
-        foreach (Instruction instruction in body.Instructions)
+        foreach (Instruction instruction in analysis!.Graph.Blocks.Where(block => analysis.Graph.IsReachable(block)).SelectMany(block => block.Instructions))
         {
             if (instruction.OpCode.Code == Code.Starg || instruction.OpCode.Code == Code.Starg_S)
             {
@@ -108,7 +110,6 @@ public sealed partial class CilTranslator
         }
 
         Stack<CilStackValue> stack = new Stack<CilStackValue>();
-        bool terminated = false;
         emitter.BeginFunction(symbolName, returnSignature, parameterTypes);
         CilLocal[] locals = new CilLocal[localTypes.Length];
         for (int index = 0; index < locals.Length; index++)
@@ -146,9 +147,64 @@ public sealed partial class CilTranslator
             }
         }
 
-        for (int instructionIndex = 0; instructionIndex < body.Instructions.Count; instructionIndex++)
+        CilControlFlowGraph graph = analysis!.Graph;
+        bool controlFlow = graph.Blocks.Count != 1 || graph.Entry.LastInstruction.OpCode.Code != Code.Ret;
+        Dictionary<CilBasicBlock, LlvmBlock> mapping = new Dictionary<CilBasicBlock, LlvmBlock>(ReferenceEqualityComparer.Instance);
+        if (controlFlow)
         {
-            Instruction instruction = body.Instructions[instructionIndex];
+            foreach (CilBasicBlock block in graph.Blocks)
+            {
+                if (graph.IsReachable(block))
+                {
+                    mapping.Add(block, emitter.CreateBlock());
+                }
+            }
+
+            emitter.Branch(mapping[graph.Entry]);
+        }
+
+        foreach (CilBasicBlock block in graph.Blocks)
+        {
+            CilAnalysisState? incoming = analysis.IncomingStates[block.Index];
+            if (incoming == null)
+            {
+                continue;
+            }
+
+            if (controlFlow)
+            {
+                emitter.BeginBlock(mapping[block]);
+            }
+
+            stack.Clear();
+            for (int index = 0; index < locals.Length; index++)
+            {
+                locals[index].IsInitialized = incoming.InitializedLocals[index];
+            }
+
+            if (!this.TranslateBlock(method, block, mapping, returnType, locals, arguments, stack, emitter, diagnostics))
+            {
+                throw new InvalidOperationException("Concrete instruction validation disagrees with completed analysis and lowering validation: " + string.Join("\n", diagnostics));
+            }
+
+            CilAnalysisState outgoing = analysis.OutgoingStates[block.Index]!;
+            if (!stack.Reverse().Select(CilInstructionSemantics.GetType).SequenceEqual(outgoing.Stack)
+                || !locals.Select(local => local.IsInitialized).SequenceEqual(outgoing.InitializedLocals))
+            {
+                throw new InvalidOperationException("Concrete block state disagrees with analyzed outgoing state.");
+            }
+        }
+
+        emitter.EndFunction();
+        return true;
+    }
+
+    private bool TranslateBlock(MethodDefinition method, CilBasicBlock block, IReadOnlyDictionary<CilBasicBlock, LlvmBlock> mapping, CilType returnType, CilLocal[] locals, CilArgument[] arguments, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        bool terminated = false;
+        for (int instructionIndex = 0; instructionIndex < block.Instructions.Count; instructionIndex++)
+        {
+            Instruction instruction = block.Instructions[instructionIndex];
             if (terminated)
             {
                 return CilTranslator.Fail(method, diagnostics, "CIL009", "Instructions after ret are not supported.", instruction);
@@ -256,7 +312,7 @@ public sealed partial class CilTranslator
                     success = this.TranslateFloatingConversion(method, instruction, instruction.OpCode.Code, false, stack, emitter, diagnostics);
                     break;
                 case Code.Conv_R_Un:
-                    Instruction? next = instructionIndex + 1 < body.Instructions.Count ? body.Instructions[instructionIndex + 1] : null;
+                    Instruction? next = instructionIndex + 1 < block.Instructions.Count ? block.Instructions[instructionIndex + 1] : null;
                     success = this.TranslateUnsignedFloatingConversion(method, instruction, next, stack, emitter, diagnostics);
                     if (success)
                     {
@@ -288,6 +344,35 @@ public sealed partial class CilTranslator
                 case Code.Rem:
                 case Code.Rem_Un:
                     return CilTranslator.Fail(method, diagnostics, "CIL004", $"Instruction '{instruction.OpCode.Name}' is unsupported: integer remainder requires exception semantics (A-17); floating-point remainder requires a mathematical runtime support policy.", instruction);
+                case Code.Br:
+                case Code.Br_S:
+                case Code.Brtrue:
+                case Code.Brtrue_S:
+                case Code.Brfalse:
+                case Code.Brfalse_S:
+                case Code.Beq:
+                case Code.Beq_S:
+                case Code.Bne_Un:
+                case Code.Bne_Un_S:
+                case Code.Bgt:
+                case Code.Bgt_S:
+                case Code.Bgt_Un:
+                case Code.Bgt_Un_S:
+                case Code.Bge:
+                case Code.Bge_S:
+                case Code.Bge_Un:
+                case Code.Bge_Un_S:
+                case Code.Blt:
+                case Code.Blt_S:
+                case Code.Blt_Un:
+                case Code.Blt_Un_S:
+                case Code.Ble:
+                case Code.Ble_S:
+                case Code.Ble_Un:
+                case Code.Ble_Un_S:
+                    success = this.TranslateBranch(method, instruction, block, mapping, stack, emitter, diagnostics);
+                    terminated = success;
+                    break;
                 case Code.Ret:
                     success = this.TranslateReturn(method, instruction, returnType, stack, emitter, diagnostics);
                     terminated = success;
@@ -306,18 +391,22 @@ public sealed partial class CilTranslator
                 return false;
             }
 
-            if (stack.Count > body.MaxStackSize)
+            if (stack.Count > method.Body.MaxStackSize)
             {
-                return CilTranslator.Fail(method, diagnostics, "CIL013", $"Evaluation stack depth {stack.Count} exceeds the declared maximum stack depth {body.MaxStackSize}.", instruction);
+                return CilTranslator.Fail(method, diagnostics, "CIL013", $"Evaluation stack depth {stack.Count} exceeds the declared maximum stack depth {method.Body.MaxStackSize}.", instruction);
             }
         }
 
         if (!terminated)
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL008", "The method has no terminating ret instruction.");
+            if (block.FallThrough == null)
+            {
+                throw new InvalidOperationException("Analyzed block requires an explicit terminator or fall-through.");
+            }
+
+            emitter.Branch(mapping[block.FallThrough]);
         }
 
-        emitter.EndFunction();
         return true;
     }
 
@@ -422,18 +511,9 @@ public sealed partial class CilTranslator
 
         LlvmType destination = CilInstructionSemantics.FloatingConversionResult(destinationCode).Representation;
         bool identity = floating && input.Value.Type == destination;
-        bool x64 = emitter.Target.TargetTriple == "x86_64-unknown-linux-gnu";
-        bool cortexM7 = emitter.Target.TargetTriple == "thumbv7em-none-eabihf" && emitter.Target.CpuName == "cortex-m7";
-        if (!identity && (!x64 && !cortexM7))
+        if (!CilTranslator.ValidateFloatingTarget(method, instruction, CilInstructionSemantics.GetType(input), destination, unsigned, emitter.Target, diagnostics))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL015", "Floating-point conversion is not verified for this target.", instruction);
-        }
-
-        if (integer && input.Type == CilStackType.Int64 && !x64)
-        {
-            string helper = unsigned ? "__aeabi_ul2" : "__aeabi_l2";
-            helper += destination == LlvmType.Float ? "f" : "d";
-            return CilTranslator.Fail(method, diagnostics, "CIL015", $"Int64-to-{LlvmEmitter.FormatType(destination)} conversion requires unsupported runtime helper '{helper}' on Cortex-M7.", instruction);
+            return false;
         }
 
         LlvmValue result = stack.Pop().Value;
@@ -543,17 +623,9 @@ public sealed partial class CilTranslator
                 throw new InvalidOperationException("Unexpected saturating conversion opcode.");
         }
 
-        bool x64 = emitter.Target.TargetTriple == "x86_64-unknown-linux-gnu";
-        bool cortexM7 = emitter.Target.TargetTriple == "thumbv7em-none-eabihf" && emitter.Target.CpuName == "cortex-m7";
-        if (!x64 && !cortexM7)
+        if (!CilTranslator.ValidateSaturatingTarget(method, instruction, CilInstructionSemantics.GetType(input), destination, signed, emitter.Target, diagnostics))
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL015", "Saturating floating-point-to-integer conversion is not verified for this target.", instruction);
-        }
-
-        if (cortexM7 && destination == LlvmType.I64)
-        {
-            string helper = "__aeabi_" + (input.Value.Type == LlvmType.Float ? "f" : "d") + (signed ? "2lz" : "2ulz");
-            return CilTranslator.Fail(method, diagnostics, "CIL015", $"Saturating {LlvmEmitter.FormatType(input.Value.Type)}-to-{(signed ? "signed" : "unsigned")} i64 conversion requires unsupported runtime helper '{helper}' on Cortex-M7.", instruction);
+            return false;
         }
 
         LlvmValue result = signed

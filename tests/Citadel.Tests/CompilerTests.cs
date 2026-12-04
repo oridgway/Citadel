@@ -26,7 +26,7 @@ public sealed class CompilerTests
     }
 
     [Fact]
-    public void CompilesSupportedRoslynCilAndRejectsUnsupportedDebugCilExplicitly()
+    public void CompilesSupportedRoslynCilWithAnalyzedDebugControlFlow()
     {
         string path = typeof(Arithmetic).Assembly.Location;
         CitadelCompiler compiler = new CitadelCompiler();
@@ -38,43 +38,25 @@ public sealed class CompilerTests
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path);
         MethodDefinition add = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Add");
         bool success = compiler.TryCompile(path, "Citadel.TestAssembly.Arithmetic::Add", target, out string? ir, diagnostics);
-        if (add.Body.Instructions.Any(instruction => instruction.OpCode.FlowControl == Mono.Cecil.Cil.FlowControl.Branch))
-        {
-            Assert.False(success);
-            Assert.Null(ir);
-            Assert.Equal("CIL004", Assert.Single(diagnostics).Id);
-        }
-        else
-        {
-            Assert.True(success);
-            Assert.Empty(diagnostics);
-            Assert.Contains("%tmp0 = add i32 %arg0, %arg1", ir);
-        }
+        Assert.True(success, string.Join("\n", diagnostics));
+        Assert.Empty(diagnostics);
+        Assert.Contains(" = add i32", ir);
     }
 
     [Fact]
-    public void CompilesRoslynProcessInReleaseFormAndRejectsDebugBranches()
+    public void CompilesRoslynProcessInReleaseAndDebugLayouts()
     {
         string path = typeof(Arithmetic).Assembly.Location;
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path);
         MethodDefinition process = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Process");
         DiagnosticCollection diagnostics = new DiagnosticCollection();
         bool success = new CitadelCompiler().TryCompile(path, "Citadel.TestAssembly.Arithmetic::Process", new TargetConfiguration("thumbv7em-none-eabihf", "cortex-m7"), out string? ir, diagnostics);
-        if (process.Body.Instructions.Any(instruction => instruction.OpCode.FlowControl == Mono.Cecil.Cil.FlowControl.Branch))
-        {
-            Assert.False(success);
-            Assert.Null(ir);
-            Assert.Equal("CIL004", Assert.Single(diagnostics).Id);
-        }
-        else
-        {
-            Assert.True(success);
-            Assert.Empty(diagnostics);
-            Assert.Contains("define float @Arithmetic_Process__Single_Single_", ir);
-            Assert.Contains("%tmp0 = fmul float %arg0, %arg1\n    ret float %tmp0", ir);
-            Assert.DoesNotContain("double", ir);
-            Assert.DoesNotContain("fast", ir);
-        }
+        Assert.True(success, string.Join("\n", diagnostics));
+        Assert.Empty(diagnostics);
+        Assert.Contains("define float @Arithmetic_Process__Single_Single_", ir);
+        Assert.Contains(" = fmul float", ir);
+        Assert.DoesNotContain("double", ir);
+        Assert.DoesNotContain("fast", ir);
     }
 
     [Theory]

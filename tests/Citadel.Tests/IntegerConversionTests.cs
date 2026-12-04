@@ -184,8 +184,24 @@ public sealed class IntegerConversionTests
 
     private static void Failure(MethodDefinition method, string id)
     {
-        DiagnosticCollection diagnostics = new DiagnosticCollection();
-        Assert.False(new CilTranslator().TryTranslate(method, "Conversion", new LlvmEmitter(new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64")), diagnostics));
-        Assert.Equal(id, Assert.Single(diagnostics).Id);
+        bool addedReturn = method.Body.Instructions.Count == 0 || method.Body.Instructions[^1].OpCode.FlowControl != FlowControl.Return;
+        if (addedReturn)
+        {
+            method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+        }
+
+        try
+        {
+            DiagnosticCollection diagnostics = new DiagnosticCollection();
+            Assert.False(new CilTranslator().TryTranslate(method, "Conversion", new LlvmEmitter(new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64")), diagnostics));
+            Assert.Equal(id, Assert.Single(diagnostics).Id);
+        }
+        finally
+        {
+            if (addedReturn)
+            {
+                method.Body.Instructions.RemoveAt(method.Body.Instructions.Count - 1);
+            }
+        }
     }
 }

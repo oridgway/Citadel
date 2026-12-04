@@ -6,5 +6,10 @@ public enum LlvmFloatPredicate
     OrderedGreaterThan,
     OrderedLessThan,
     UnorderedGreaterThan,
-    UnorderedLessThan
+    UnorderedLessThan,
+    OrderedGreaterThanOrEqual,
+    OrderedLessThanOrEqual,
+    UnorderedGreaterThanOrEqual,
+    UnorderedLessThanOrEqual,
+    UnorderedNotEqual
 }

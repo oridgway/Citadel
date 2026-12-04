@@ -1,16 +1,21 @@
+using System.Collections.ObjectModel;
 using Mono.Cecil;
+using Mono.Cecil.Cil;
 
 namespace Citadel.Compiler;
 
 /// <summary>Completed target-independent semantic analysis, not lowering eligibility.</summary>
 public sealed class CilMethodAnalysis
 {
-    internal CilMethodAnalysis(CilControlFlowGraph graph, CilAnalysisState?[] incoming, CilAnalysisState?[] outgoing)
+    internal CilMethodAnalysis(CilControlFlowGraph graph, CilAnalysisState?[] incoming, CilAnalysisState?[] outgoing, Dictionary<Instruction, CilEvaluationType> conversionInputs)
     {
         this.Graph = graph;
+        this.ConversionInputs = new ReadOnlyDictionary<Instruction, CilEvaluationType>(conversionInputs);
         this.IncomingStates = Array.AsReadOnly((CilAnalysisState?[])incoming.Clone());
         this.OutgoingStates = Array.AsReadOnly((CilAnalysisState?[])outgoing.Clone());
     }
+
+    internal IReadOnlyDictionary<Instruction, CilEvaluationType> ConversionInputs { get; }
 
     public CilControlFlowGraph Graph { get; }
 

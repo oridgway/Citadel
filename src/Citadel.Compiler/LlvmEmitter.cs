@@ -518,10 +518,78 @@ public sealed class LlvmEmitter
         this.RequireInstructionState();
         LlvmEmitter.IntegerWidth(value.Type);
         this.ValidateOperand(value, value.Type);
+        return this.IntegerCompare(LlvmIntegerPredicate.NotEqual, value, new LlvmValue(value.Type, "0"));
+    }
+
+    public LlvmValue IntegerCompare(LlvmIntegerPredicate predicate, LlvmValue left, LlvmValue right)
+    {
+        this.RequireInstructionState();
+        LlvmEmitter.IntegerWidth(left.Type);
+        string spelling;
+        switch (predicate)
+        {
+            case LlvmIntegerPredicate.Equal:
+                spelling = "eq";
+                break;
+            case LlvmIntegerPredicate.NotEqual:
+                spelling = "ne";
+                break;
+            case LlvmIntegerPredicate.SignedGreaterThan:
+                spelling = "sgt";
+                break;
+            case LlvmIntegerPredicate.SignedLessThan:
+                spelling = "slt";
+                break;
+            case LlvmIntegerPredicate.UnsignedGreaterThan:
+                spelling = "ugt";
+                break;
+            case LlvmIntegerPredicate.UnsignedLessThan:
+                spelling = "ult";
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(predicate));
+        }
+
+        return this.EmitComparison("icmp", spelling, left, right);
+    }
+
+    public LlvmValue FloatCompare(LlvmFloatPredicate predicate, LlvmValue left, LlvmValue right)
+    {
+        this.RequireInstructionState();
+        LlvmEmitter.GetFloatingType(left);
+        string spelling;
+        switch (predicate)
+        {
+            case LlvmFloatPredicate.OrderedEqual:
+                spelling = "oeq";
+                break;
+            case LlvmFloatPredicate.OrderedGreaterThan:
+                spelling = "ogt";
+                break;
+            case LlvmFloatPredicate.OrderedLessThan:
+                spelling = "olt";
+                break;
+            case LlvmFloatPredicate.UnorderedGreaterThan:
+                spelling = "ugt";
+                break;
+            case LlvmFloatPredicate.UnorderedLessThan:
+                spelling = "ult";
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(predicate));
+        }
+
+        return this.EmitComparison("fcmp", spelling, left, right);
+    }
+
+    private LlvmValue EmitComparison(string opcode, string predicate, LlvmValue left, LlvmValue right)
+    {
+        this.ValidateOperand(left, left.Type);
+        this.ValidateOperand(right, left.Type);
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
         this.localTypes.Add(operand, LlvmType.I1);
-        this.BeginInstruction().Append(operand).Append(" = icmp ne ").Append(LlvmEmitter.FormatType(value.Type)).Append(' ').Append(value.Operand).Append(", 0\n");
+        this.BeginInstruction().Append(operand).Append(" = ").Append(opcode).Append(' ').Append(predicate).Append(' ').Append(LlvmEmitter.FormatType(left.Type)).Append(' ').Append(left.Operand).Append(", ").Append(right.Operand).Append('\n');
         return new LlvmValue(LlvmType.I1, operand);
     }
 

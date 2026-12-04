@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, mutable argument stores (`starg`, `starg.s`), evaluation stack duplication/discard (`dup`, `pop`), `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, mutable argument stores (`starg`, `starg.s`), evaluation stack duplication/discard (`dup`, `pop`), value-producing comparisons (`ceq`, `cgt`, `cgt.un`, `clt`, `clt.un`), `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -953,6 +953,107 @@ On LLVM/Clang 21.1.8, all twelve optimized comparisons have equal function bytes
 The tests record rather than equate language-specific attribute differences. Both pipelines advertise IEEE denormals and number model, but Citadel/llc reports `ABI_FP_exceptions=1` and Clang `=0`. Clang also emits wchar/enum metadata absent in Citadel objects, and optimization-goal attributes differ for Debug/size builds. These attributes do not configure or establish the actual hardware FP environment.
 
 Optimized Citadel and all Clang objects currently have no undefined symbols. Unoptimized raw LLVM IR can produce the EHABI metadata dependency `__aeabi_unwind_cpp_pr0`; the Debug test permits only this exact symbol with an `R_ARM_NONE` relocation in ARM unwind metadata, while still rejecting calls and any other undefined dependency. It is not an arithmetic helper or managed runtime dependency, but linking such a Debug object into firmware may require discarding unneeded unwind sections or an explicit future unwind policy. This limitation is reported, not hidden by adding a runtime. Cortex-M7 numerical execution, FPSCR/CPACR setup, exception behavior, rounding, subnormal handling and physical timing remain untested.
+
+## Milestone 5.1 — Integer and floating-point comparisons
+
+The current straight-line subset supports all five value-producing comparison instructions. A-29 separates the native I1 comparison result from the CIL Int32 evaluation result: each comparison is zero-extended to I32 containing exactly zero or one. Boolean returns use the existing target ABI normalization and `zeroext i1` signature. Comparison results can participate in integer operations, conversions, subsequent comparisons, local storage, mutable argument storage and `dup`/`pop`.
+
+A-30 provides `IntegerCompare(LlvmIntegerPredicate, LlvmValue, LlvmValue)` and `FloatCompare(LlvmFloatPredicate, LlvmValue, LlvmValue)`. Integer predicates are Equal (`eq`), NotEqual (`ne`), SignedGreaterThan (`sgt`), SignedLessThan (`slt`), UnsignedGreaterThan (`ugt`) and UnsignedLessThan (`ult`). Floating predicates are OrderedEqual (`oeq`), OrderedGreaterThan (`ogt`), OrderedLessThan (`olt`), UnorderedGreaterThan (`ugt`) and UnorderedLessThan (`ult`). Invalid predicates, malformed constants, undefined SSA operands and mismatched representations are rejected before emission. The existing IntegerNonzero operation delegates to the typed `ne` comparison while preserving its I1/I8/I16/I32/I64 input contract and validation behavior.
+
+The complete fundamental opcode/representation matrix is:
+
+| CIL | Int32 / I32 | Int64 / I64 | Single / Float | Double / Double | CIL result |
+|---|---|---|---|---|---|
+| `ceq` | `icmp eq` | `icmp eq` | `fcmp oeq` | `fcmp oeq` | Int32 / I32 |
+| `cgt` | `icmp sgt` | `icmp sgt` | `fcmp ogt` | `fcmp ogt` | Int32 / I32 |
+| `cgt.un` | `icmp ugt` | `icmp ugt` | `fcmp ugt` | `fcmp ugt` | Int32 / I32 |
+| `clt` | `icmp slt` | `icmp slt` | `fcmp olt` | `fcmp olt` | Int32 / I32 |
+| `clt.un` | `icmp ult` | `icmp ult` | `fcmp ult` | `fcmp ult` | Int32 / I32 |
+
+Integer signedness comes from the opcode, independently of the original declaration. For the same I32 bits `FFFFFFFF` and `00000000`, `cgt` returns 0 and `cgt.un` returns 1; `clt` returns 1 and `clt.un` returns 0. The corresponding I64 all-ones pattern has the same behavior. UInt32 and UInt64 declarations do not change this rule. Narrow signed inputs sign-extend and unsigned/Char inputs zero-extend before comparison; Boolean arguments normalize through the existing ABI path.
+
+For either floating precision, any NaN operand makes `ceq`, `cgt` and `clt` return 0, and makes `cgt.un` and `clt.un` return 1. Both signed zeros compare equal; equal infinities compare equal, and infinity participates in ordered comparisons. No precision conversion, tolerance, fast-math flag or fused operation is introduced. These tests establish comparison results, not floating-point exception status or trapping behavior.
+
+The inspected optimized Roslyn Double fixtures emit the following sequences, preceded by `ldarg.0; ldarg.1` and followed by `ret`:
+
+| C# expression | Actual comparison sequence |
+|---|---|
+| `left == right` | `ceq` |
+| `left != right` | `ceq; ldc.i4.0; ceq` |
+| `left > right` | `cgt` |
+| `left >= right` | `clt.un; ldc.i4.0; ceq` |
+| `left < right` | `clt` |
+| `left <= right` | `cgt.un; ldc.i4.0; ceq` |
+| Boolean equality | `ceq` |
+| Boolean negation | `ldarg.0; ldc.i4.0; ceq; ret` (complete method) |
+
+For example, unoptimized Double `>=` produces this body with a `define zeroext i1` signature:
+
+```llvm
+entry:
+    %tmp0 = fcmp ult double %arg0, %arg1
+    %tmp1 = zext i1 %tmp0 to i32
+    %tmp2 = icmp eq i32 %tmp1, 0
+    %tmp3 = zext i1 %tmp2 to i32
+    %tmp4 = icmp ne i32 %tmp3, 0
+    ret i1 %tmp4
+```
+
+A simple signed Int32 `cgt` retains its direct representation after O2 and Os optimization (LLVM also infers function attributes and a return range):
+
+```llvm
+entry:
+    %tmp0 = icmp sgt i32 %arg0, %arg1
+    %tmp1 = zext i1 %tmp0 to i32
+    ret i32 %tmp1
+```
+
+The Cortex-M7 suite assembles and verifies LLVM before and after optimization, inspects all thirty synthetic methods across three optimization configurations, and checks eight Roslyn Boolean-return methods across those configurations. It checks ARMv7E-M/Thumb/VFPv5-D16 hard-float attributes, Boolean ABI agreement with Clang, decoded instructions and literal data, precision and unexpected dependencies. Synthetic C references use explicit unsigned casts or explicit `a!=a || b!=b` unordered-inclusive expressions as appropriate. Backend-generated branches and conditional execution are permitted.
+
+Representative actual Release Cortex-M7 disassembly:
+
+```asm
+; signed Int32 cgt — 12 bytes
+cmp r0, r1
+mov.w r0, #0x0
+it gt
+movgt r0, #0x1
+bx lr
+
+; Single cgt.un — 16 bytes
+movs r0, #0x0
+vcmp.f32 s0, s1
+vmrs APSR_nzcv, fpscr
+it hi
+movhi r0, #0x1
+bx lr
+
+; Roslyn Double >= Boolean return
+movs r0, #0x0
+vcmp.f64 d0, d1
+vmrs APSR_nzcv, fpscr
+it ge
+movge r0, #0x1
+bx lr
+```
+
+Sizes and Clang instruction comparisons remain informational under A-16. The tested comparisons introduce no arithmetic runtime helpers or libraries. The existing Debug-only `__aeabi_unwind_cpp_pr0` metadata dependency remains subject to the established exact-symbol/relocation policy. Physical Cortex-M7 numerical execution, FPSCR configuration, exception status and trapping behavior remain separate verification objectives.
+
+New native result comparisons per runner build, summed across Debug, Release and ReleaseSmall native optimization:
+
+| Coverage | Exact result comparisons |
+|---|---:|
+| Thirty serialized opcode/declaration cases: 10,000 full-width random pairs, 10,000 identical pairs, 10,000 adjacent-bit pairs and 34×34 boundary combinations each | 2,804,040 |
+| Six Double Roslyn operators, with random and identical pairs and 11×11 boundaries; Boolean equality/negation exhaustive | 362,196 |
+| Five narrow signed/unsigned/Char declarations × five opcodes, 10,000 random pairs plus 18×18 boundaries; Boolean opcode cases exhaustive | 774,360 |
+| Comparison composition with local/mutable argument storage, stack operations, XOR and conversion | 30,000 |
+| **Total** | **3,970,596** |
+
+Debug and Release runner verification together add 7,941,192 exact result comparisons. Seeds are fixed in each test; synthetic matrix failures include opcode, representation, configuration, case index and original input bits. Quiet/signaling NaNs, payloads/signs, signed zeros, subnormals, normal/subnormal boundaries, extrema, infinities and NaN operand placement are deterministic cases rather than relying on random occurrence. Boolean results are compared exactly; NaN-result equivalence assertions are not used.
+
+Verification on 2026-12-04: Debug and Release builds passed with zero warnings/errors. The complete Debug test run passed 2,917 tests in 2m31s; Release passed 2,917 tests in 2m33s, with zero failures or skips in either run. `git diff --check` passed. Both runner configurations include all three native optimization configurations.
+
+Control flow remains unsupported: no CIL branches, loops, switch, basic-block infrastructure, PHI nodes or stack merging. Reference/pointer comparisons, native-sized integer comparisons, general calls, implicit conversions and exception handling remain deferred. Earlier milestone sections describe their historical scope.
 
 ## Output file safety
 

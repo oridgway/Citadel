@@ -102,7 +102,7 @@ public sealed class UInt32Tests
     [InlineData(Code.Mul_Ovf)]
     [InlineData(Code.Mul_Ovf_Un)]
     [InlineData(Code.Conv_I)]
-    [InlineData(Code.Ceq)]
+    [InlineData(Code.Ldnull)]
     public void RejectsDeferredOperationsRegardlessOfDeclaredSignedness(Code code)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
@@ -113,7 +113,7 @@ public sealed class UInt32Tests
         method.Body.Instructions.Add(Instruction.Create(UInt32Tests.Opcode(code)));
         method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
         Diagnostic error = UInt32Tests.Failure(method, "CIL004");
-        if (code != Code.Conv_I && code != Code.Ceq)
+        if (code != Code.Conv_I && code != Code.Ldnull)
         {
             Assert.Contains("A-17", error.Message);
         }

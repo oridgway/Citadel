@@ -329,6 +329,34 @@ A-25 is implemented for the verified target/conversion combinations documented i
 - Do not silently introduce undefined or indeterminate values through uninitialized local storage.
 - Allow LLVM to eliminate unnecessary initialization stores.
 
+### A-29 — Comparison semantics and evaluation representation
+
+- Preserve CIL comparison semantics for supported integer and floating-point evaluation values.
+- Determine signed or unsigned integer comparison behaviour from the CIL opcode rather than declared integer signedness.
+- Distinguish ordered and unordered floating-point comparisons.
+- Preserve IEEE-754 comparison behaviour, including NaN, infinity and signed zero.
+- Require compatible evaluation categories and matching LLVM operand representations.
+- Do not introduce implicit numerical or floating-point precision conversions.
+- Represent native LLVM comparison results as I1.
+- Zero-extend CIL comparison results to I32 containing zero or one when pushing them onto the evaluation stack.
+- Do not introduce a separate Boolean evaluation stack category.
+- Allow LLVM to eliminate redundant Boolean representation conversions.
+- Comparison-based branch instructions may consume I1 results directly without introducing intermediate evaluation stack values.
+- Preserve A-11, A-18, A-19 and A-21.
+
+### A-30 — Typed comparison emission
+
+- Expose integer and floating-point comparisons through separate strongly typed LLVM emitter methods.
+- Represent supported comparison predicates using distinct integer and floating-point predicate enums.
+- Reject unsupported predicates, incompatible operand types and invalid operands.
+- Return I1 comparison results.
+- Keep CIL-specific opcode interpretation within the translator.
+- Introduce additional comparison predicates when required by supported functionality.
+- Reuse existing operand validation, SSA tracking and temporary generation.
+- Preserve convenient semantic emitter operations where useful.
+- Do not expose raw LLVM predicate strings through public emitter APIs.
+- Do not introduce fast-math flags, custom comparison optimization or target-specific instruction selection.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

@@ -2,6 +2,46 @@ namespace Citadel.TestAssembly;
 
 public static class Arithmetic
 {
+    public static bool CompareEqual(double left, double right)
+    {
+        return left == right;
+    }
+
+    public static bool CompareNotEqual(double left, double right)
+    {
+        return left != right;
+    }
+
+    public static bool CompareGreater(double left, double right)
+    {
+        return left > right;
+    }
+
+    public static bool CompareGreaterEqual(double left, double right)
+    {
+        return left >= right;
+    }
+
+    public static bool CompareLess(double left, double right)
+    {
+        return left < right;
+    }
+
+    public static bool CompareLessEqual(double left, double right)
+    {
+        return left <= right;
+    }
+
+    public static bool CompareBooleanEqual(bool left, bool right)
+    {
+        return left == right;
+    }
+
+    public static bool CompareBooleanNot(bool value)
+    {
+        return !value;
+    }
+
     public static int StackRoslynBits(int value, int mask)
     {
         int masked = value & mask;

@@ -236,6 +236,13 @@ public sealed partial class CilTranslator
                 case Code.Shr_Un:
                     success = this.TranslateShift(method, instruction, stack, emitter, diagnostics);
                     break;
+                case Code.Ceq:
+                case Code.Cgt:
+                case Code.Cgt_Un:
+                case Code.Clt:
+                case Code.Clt_Un:
+                    success = this.TranslateComparison(method, instruction, stack, emitter, diagnostics);
+                    break;
                 case Code.And:
                 case Code.Or:
                 case Code.Xor:

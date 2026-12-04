@@ -16,6 +16,9 @@ public sealed class LlvmEmitter
     private bool terminated;
     private LlvmType returnType;
     private int nextTemporary;
+    private int nextLocal;
+    private object? functionOwner;
+    private bool allocationPhase;
 
     public LlvmEmitter(TargetConfiguration target)
     {
@@ -199,6 +202,9 @@ public sealed class LlvmEmitter
         this.localTypes.Clear();
         this.parameters.Clear();
         this.nextTemporary = 0;
+        this.nextLocal = 0;
+        this.functionOwner = new object();
+        this.allocationPhase = true;
         this.returnType = resultType;
         this.terminated = false;
         this.functionOpen = true;
@@ -218,6 +224,70 @@ public sealed class LlvmEmitter
         }
 
         this.output.Append(") {\nentry:\n");
+    }
+
+    public LlvmLocal AllocateLocal(LlvmType storageType)
+    {
+        this.RequireInstructionState();
+        LlvmLocal.ValidateStorageType(storageType);
+        if (!this.allocationPhase)
+        {
+            throw new InvalidOperationException("Local allocations must precede ordinary instructions.");
+        }
+
+        string operand = "%local" + this.nextLocal.ToString(CultureInfo.InvariantCulture);
+        this.nextLocal = checked(this.nextLocal + 1);
+        this.output.Append("    ").Append(operand).Append(" = alloca ").Append(LlvmEmitter.FormatType(storageType)).Append('\n');
+        return new LlvmLocal(storageType, operand, this.functionOwner!);
+    }
+
+    public LlvmValue LoadLocal(LlvmLocal local)
+    {
+        this.RequireInstructionState();
+        this.ValidateLocal(local);
+        string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
+        this.nextTemporary = checked(this.nextTemporary + 1);
+        this.localTypes.Add(operand, local.StorageType);
+        this.BeginInstruction().Append(operand).Append(" = load ").Append(LlvmEmitter.FormatType(local.StorageType)).Append(", ptr ").Append(local.Operand).Append('\n');
+        return new LlvmValue(local.StorageType, operand);
+    }
+
+    public void StoreLocal(LlvmLocal local, LlvmValue value)
+    {
+        this.RequireInstructionState();
+        this.ValidateLocal(local);
+        this.ValidateOperand(value, local.StorageType);
+        this.BeginInstruction().Append("store ").Append(LlvmEmitter.FormatType(local.StorageType)).Append(' ').Append(value.Operand).Append(", ptr ").Append(local.Operand).Append('\n');
+    }
+
+    public static LlvmValue ZeroConstant(LlvmType storageType)
+    {
+        LlvmLocal.ValidateStorageType(storageType);
+        switch (storageType)
+        {
+            case LlvmType.Float:
+                return LlvmEmitter.FloatConstant(0.0f);
+            case LlvmType.Double:
+                return LlvmEmitter.DoubleConstant(0.0);
+            default:
+                return new LlvmValue(storageType, "0");
+        }
+    }
+
+    private void ValidateLocal(LlvmLocal local)
+    {
+        if (local.Owner == null || !object.ReferenceEquals(local.Owner, this.functionOwner))
+        {
+            throw new ArgumentException("The storage location must belong to the current function of this emitter.", nameof(local));
+        }
+
+        LlvmLocal.ValidateStorageType(local.StorageType);
+    }
+
+    private StringBuilder BeginInstruction()
+    {
+        this.allocationPhase = false;
+        return this.output.Append("    ");
     }
 
     public LlvmValue GetParameter(int index)
@@ -334,7 +404,7 @@ public sealed class LlvmEmitter
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
         this.localTypes.Add(operand, type);
-        this.output.Append("    ").Append(operand).Append(" = fneg ").Append(LlvmEmitter.FormatType(type)).Append(' ').Append(value.Operand).Append('\n');
+        this.BeginInstruction().Append(operand).Append(" = fneg ").Append(LlvmEmitter.FormatType(type)).Append(' ').Append(value.Operand).Append('\n');
         return new LlvmValue(type, operand);
     }
 
@@ -405,7 +475,7 @@ public sealed class LlvmEmitter
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
         this.localTypes.Add(operand, destinationType);
-        this.output.Append("    ").Append(operand).Append(" = call ").Append(destination).Append(" @").Append(name).Append('(').Append(source).Append(' ').Append(value.Operand).Append(")\n");
+        this.BeginInstruction().Append(operand).Append(" = call ").Append(destination).Append(" @").Append(name).Append('(').Append(source).Append(' ').Append(value.Operand).Append(")\n");
         return new LlvmValue(destinationType, operand);
     }
 
@@ -451,7 +521,7 @@ public sealed class LlvmEmitter
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
         this.localTypes.Add(operand, LlvmType.I1);
-        this.output.Append("    ").Append(operand).Append(" = icmp ne ").Append(LlvmEmitter.FormatType(value.Type)).Append(' ').Append(value.Operand).Append(", 0\n");
+        this.BeginInstruction().Append(operand).Append(" = icmp ne ").Append(LlvmEmitter.FormatType(value.Type)).Append(' ').Append(value.Operand).Append(", 0\n");
         return new LlvmValue(LlvmType.I1, operand);
     }
 
@@ -489,7 +559,7 @@ public sealed class LlvmEmitter
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
         this.localTypes.Add(operand, destination);
-        this.output.Append("    ").Append(operand).Append(" = ").Append(opcode).Append(' ').Append(LlvmEmitter.FormatType(value.Type)).Append(' ').Append(value.Operand).Append(" to ").Append(LlvmEmitter.FormatType(destination)).Append('\n');
+        this.BeginInstruction().Append(operand).Append(" = ").Append(opcode).Append(' ').Append(LlvmEmitter.FormatType(value.Type)).Append(' ').Append(value.Operand).Append(" to ").Append(LlvmEmitter.FormatType(destination)).Append('\n');
         return new LlvmValue(destination, operand);
     }
 
@@ -511,7 +581,7 @@ public sealed class LlvmEmitter
         string operand = "%tmp" + this.nextTemporary.ToString(CultureInfo.InvariantCulture);
         this.nextTemporary = checked(this.nextTemporary + 1);
         this.localTypes.Add(operand, type);
-        this.output.Append("    ").Append(operand).Append(" = ").Append(opcode).Append(' ').Append(LlvmEmitter.FormatType(type)).Append(' ').Append(left.Operand).Append(", ").Append(right.Operand).Append('\n');
+        this.BeginInstruction().Append(operand).Append(" = ").Append(opcode).Append(' ').Append(LlvmEmitter.FormatType(type)).Append(' ').Append(left.Operand).Append(", ").Append(right.Operand).Append('\n');
         return new LlvmValue(type, operand);
     }
 
@@ -524,7 +594,7 @@ public sealed class LlvmEmitter
         }
 
         this.ValidateOperand(value, this.returnType);
-        this.output.Append("    ret ").Append(LlvmEmitter.FormatType(this.returnType)).Append(' ').Append(value.Operand).Append('\n');
+        this.BeginInstruction().Append("ret ").Append(LlvmEmitter.FormatType(this.returnType)).Append(' ').Append(value.Operand).Append('\n');
         this.terminated = true;
     }
 
@@ -536,7 +606,7 @@ public sealed class LlvmEmitter
             throw new InvalidOperationException("A void return requires a void function.");
         }
 
-        this.output.Append("    ret void\n");
+        this.BeginInstruction().Append("ret void\n");
         this.terminated = true;
     }
 

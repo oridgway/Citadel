@@ -306,6 +306,29 @@ A-25 is implemented for the verified target/conversion combinations documented i
 - Defer individual conversion combinations that require unsupported runtime infrastructure.
 - Preserve A-11 and A-21 floating-point evaluation policies.
 
+### A-27 — Local variable storage
+
+- Represent mutable local variables using LLVM entry-block allocations and explicit typed load/store operations.
+- Preserve the natural storage representation of each declared type under A-19.
+- Keep storage representations separate from evaluation stack and native ABI representations.
+- Perform required widening, narrowing and Boolean normalization at storage boundaries.
+- Allow LLVM to promote eligible local storage to SSA values and eliminate redundant memory operations.
+- Do not implement custom SSA construction or register promotion for mutable local variables.
+- Keep local storage addresses distinct from ordinary evaluation values until general pointer support is introduced.
+- Allow LLVM to determine target-specific storage alignment and layout.
+- Introduce general address-taking and indirect memory operations in subsequent milestones.
+
+### A-28 — Local variable initialization
+
+- Respect the CIL method body's InitLocals flag.
+- Zero-initialize supported local storage when InitLocals is enabled.
+- Do not introduce unconditional initialization when InitLocals is disabled.
+- Reject reads of local variables that have not been initialized.
+- Initially track definite initialization within the supported straight-line instruction subset.
+- Extend initialization validation to account for all incoming execution paths when control flow is introduced.
+- Do not silently introduce undefined or indeterminate values through uninitialized local storage.
+- Allow LLVM to eliminate unnecessary initialization stores.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

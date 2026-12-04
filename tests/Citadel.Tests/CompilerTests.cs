@@ -38,11 +38,11 @@ public sealed class CompilerTests
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path);
         MethodDefinition add = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Add");
         bool success = compiler.TryCompile(path, "Citadel.TestAssembly.Arithmetic::Add", target, out string? ir, diagnostics);
-        if (add.Body.HasVariables)
+        if (add.Body.Instructions.Any(instruction => instruction.OpCode.FlowControl == Mono.Cecil.Cil.FlowControl.Branch))
         {
             Assert.False(success);
             Assert.Null(ir);
-            Assert.Equal("CIL003", Assert.Single(diagnostics).Id);
+            Assert.Equal("CIL004", Assert.Single(diagnostics).Id);
         }
         else
         {
@@ -53,18 +53,18 @@ public sealed class CompilerTests
     }
 
     [Fact]
-    public void CompilesRoslynProcessInReleaseFormAndRejectsDebugLocals()
+    public void CompilesRoslynProcessInReleaseFormAndRejectsDebugBranches()
     {
         string path = typeof(Arithmetic).Assembly.Location;
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path);
         MethodDefinition process = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Process");
         DiagnosticCollection diagnostics = new DiagnosticCollection();
         bool success = new CitadelCompiler().TryCompile(path, "Citadel.TestAssembly.Arithmetic::Process", new TargetConfiguration("thumbv7em-none-eabihf", "cortex-m7"), out string? ir, diagnostics);
-        if (process.Body.HasVariables)
+        if (process.Body.Instructions.Any(instruction => instruction.OpCode.FlowControl == Mono.Cecil.Cil.FlowControl.Branch))
         {
             Assert.False(success);
             Assert.Null(ir);
-            Assert.Equal("CIL003", Assert.Single(diagnostics).Id);
+            Assert.Equal("CIL004", Assert.Single(diagnostics).Id);
         }
         else
         {

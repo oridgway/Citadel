@@ -20,13 +20,13 @@ public sealed class CilTranslatorTests
     }
 
     [Fact]
-    public void TranslatesRoslynAddWhenReleaseFormAndExplicitlyRejectsDebugLocals()
+    public void TranslatesRoslynAddWhenReleaseFormAndExplicitlyRejectsDebugBranches()
     {
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(typeof(Arithmetic).Assembly.Location);
         MethodDefinition method = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Add");
-        if (method.Body.HasVariables)
+        if (method.Body.Instructions.Any(instruction => instruction.OpCode.FlowControl == FlowControl.Branch))
         {
-            CilTranslatorTests.AssertFailure(method, "CIL003");
+            CilTranslatorTests.AssertFailure(method, "CIL004", method.Body.Instructions.First(instruction => instruction.OpCode.FlowControl == FlowControl.Branch));
         }
         else
         {
@@ -35,9 +35,9 @@ public sealed class CilTranslatorTests
         }
 
         MethodDefinition process = assembly.MainModule.GetType("Citadel.TestAssembly.Arithmetic").Methods.Single(method => method.Name == "Process");
-        if (process.Body.HasVariables)
+        if (process.Body.Instructions.Any(instruction => instruction.OpCode.FlowControl == Mono.Cecil.Cil.FlowControl.Branch))
         {
-            CilTranslatorTests.AssertFailure(process, "CIL003");
+            CilTranslatorTests.AssertFailure(process, "CIL004", process.Body.Instructions.First(instruction => instruction.OpCode.FlowControl == FlowControl.Branch));
         }
         else
         {
@@ -127,7 +127,7 @@ public sealed class CilTranslatorTests
     [InlineData(Code.Div)]
     [InlineData(Code.Add_Ovf)]
     [InlineData(Code.Div_Un)]
-    [InlineData(Code.Ldloc_0)]
+    [InlineData(Code.Dup)]
     [InlineData(Code.Volatile)]
     [InlineData(Code.Tail)]
     public void RejectsUnsupportedInstructionsAndPrefixes(Code code)
@@ -307,13 +307,13 @@ public sealed class CilTranslatorTests
     }
 
     [Fact]
-    public void RejectsLocalVariablesAndExceptionHandlers()
+    public void AcceptsUnusedPrimitiveLocalsAndRejectsExceptionHandlers()
     {
         using AssemblyDefinition assembly = CilTranslatorTests.CreateAssembly();
         MethodDefinition locals = CilTranslatorTests.CreateMethod(assembly.MainModule, "Locals", true, 0);
         locals.Body.Variables.Add(new VariableDefinition(assembly.MainModule.TypeSystem.Int32));
         CilTranslatorTests.Append(locals, OpCodes.Ret);
-        CilTranslatorTests.AssertFailure(locals, "CIL003");
+        Assert.Contains("%local0 = alloca i32", CilTranslatorTests.Translate(locals));
         MethodDefinition handlers = CilTranslatorTests.CreateMethod(assembly.MainModule, "Handlers", true, 0);
         CilTranslatorTests.Append(handlers, OpCodes.Ret);
         handlers.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Finally));

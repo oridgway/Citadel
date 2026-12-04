@@ -1880,3 +1880,238 @@ uint64_t SatSyntheticDoubleU8(double value)
     return (uint64_t)value;
 }
 #endif
+
+int32_t ZeroInt32(void)
+{
+    int32_t first = 0;
+    int32_t second = 0;
+    return second;
+}
+
+int32_t LocalInt32(int32_t value)
+{
+    int32_t first = (int32_t)value;
+    int32_t second = first;
+    first = first + 1;
+    second = first + second;
+    return second;
+}
+
+uint32_t ZeroUInt32(void)
+{
+    uint32_t first = 0;
+    uint32_t second = 0;
+    return second;
+}
+
+uint32_t LocalUInt32(uint32_t value)
+{
+    uint32_t first = (uint32_t)value;
+    uint32_t second = first;
+    first = first + 1;
+    second = first + second;
+    return second;
+}
+
+int64_t ZeroInt64(void)
+{
+    int64_t first = 0;
+    int64_t second = 0;
+    return second;
+}
+
+int64_t LocalInt64(int64_t value)
+{
+    int64_t first = (int64_t)value;
+    int64_t second = first;
+    first = first + 1;
+    second = first + second;
+    return second;
+}
+
+uint64_t ZeroUInt64(void)
+{
+    uint64_t first = 0;
+    uint64_t second = 0;
+    return second;
+}
+
+uint64_t LocalUInt64(uint64_t value)
+{
+    uint64_t first = (uint64_t)value;
+    uint64_t second = first;
+    first = first + 1;
+    second = first + second;
+    return second;
+}
+
+float ZeroFloat32(void)
+{
+    float first = 0;
+    float second = 0;
+    return second;
+}
+
+float LocalFloat32(float value)
+{
+    float first = (float)value;
+    float second = first;
+    first = first * 2.0f;
+    second = first + second;
+    return second;
+}
+
+double ZeroFloat64(void)
+{
+    double first = 0;
+    double second = 0;
+    return second;
+}
+
+double LocalFloat64(double value)
+{
+    double first = (double)value;
+    double second = first;
+    first = first * 2.0;
+    second = first + second;
+    return second;
+}
+
+int32_t ZeroInt8(void)
+{
+    int8_t first = 0;
+    int8_t second = 0;
+    return second;
+}
+
+int32_t LocalInt8(int32_t value)
+{
+    int8_t first = (int8_t)value;
+    int8_t second = first;
+    return second;
+}
+
+int32_t ZeroUInt8(void)
+{
+    uint8_t first = 0;
+    uint8_t second = 0;
+    return second;
+}
+
+int32_t LocalUInt8(int32_t value)
+{
+    uint8_t first = (uint8_t)value;
+    uint8_t second = first;
+    return second;
+}
+
+int32_t ZeroInt16(void)
+{
+    int16_t first = 0;
+    int16_t second = 0;
+    return second;
+}
+
+int32_t LocalInt16(int32_t value)
+{
+    int16_t first = (int16_t)value;
+    int16_t second = first;
+    return second;
+}
+
+int32_t ZeroUInt16(void)
+{
+    uint16_t first = 0;
+    uint16_t second = 0;
+    return second;
+}
+
+int32_t LocalUInt16(int32_t value)
+{
+    uint16_t first = (uint16_t)value;
+    uint16_t second = first;
+    return second;
+}
+
+int32_t ZeroChar(void)
+{
+    uint16_t first = 0;
+    uint16_t second = 0;
+    return second;
+}
+
+int32_t LocalChar(int32_t value)
+{
+    uint16_t first = (uint16_t)value;
+    uint16_t second = first;
+    return second;
+}
+
+int32_t ZeroBoolean(void)
+{
+    _Bool first = 0;
+    _Bool second = 0;
+    return second;
+}
+
+int32_t LocalBoolean(int32_t value)
+{
+    _Bool first = (_Bool)value;
+    _Bool second = first;
+    return second;
+}
+
+uint32_t LocalMask(uint32_t value, uint32_t mask)
+{
+    uint32_t first = value;
+    uint32_t second = ~mask;
+    first = first & second;
+    first = first << 1;
+    return first;
+}
+
+double LocalConvert(int32_t value)
+{
+    float first = (float)value;
+    double second = (double)first;
+    return second;
+}
+
+float LocalUnsigned(uint32_t value)
+{
+    float first = (float)value;
+    return first;
+}
+
+int32_t LocalSaturate(float value)
+{
+    if (__builtin_isnan(value))
+    {
+        return 0;
+    }
+
+    if (value >= 0x1p31f)
+    {
+        return INT32_MAX;
+    }
+
+    if (value <= -0x1p31f)
+    {
+        return INT32_MIN;
+    }
+
+    int32_t result = (int32_t)value;
+    return result;
+}
+
+int32_t LocalRegister(int32_t value, int32_t mask)
+{
+    int32_t masked = value & mask;
+    return (value ^ masked) + (mask & masked);
+}
+
+float LocalProcess(float input, float gain)
+{
+    float scaled = input * gain;
+    return input + scaled * gain + scaled;
+}

@@ -4,7 +4,7 @@ using Mono.Cecil.Cil;
 
 namespace Citadel.Compiler;
 
-public sealed class CilTranslator
+public sealed partial class CilTranslator
 {
     /// <summary>
     /// Translates one method using a caller-selected symbol and an idle emitter.
@@ -72,9 +72,9 @@ public sealed class CilTranslator
         }
 
         MethodBody body = method.Body;
-        if (body.HasVariables || body.HasExceptionHandlers)
+        if (body.HasExceptionHandlers)
         {
-            return CilTranslator.Fail(method, diagnostics, "CIL003", "Local variables and exception handlers are not supported.");
+            return CilTranslator.Fail(method, diagnostics, "CIL003", "Exception handlers are not supported.");
         }
 
         if (body.MaxStackSize < 0)
@@ -82,9 +82,34 @@ public sealed class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL013", "The declared maximum stack depth must not be negative.");
         }
 
+        CilType[] localTypes = new CilType[body.Variables.Count];
+        for (int index = 0; index < localTypes.Length; index++)
+        {
+            VariableDefinition variable = body.Variables[index];
+            if (!CilTypeMapper.TryGetDeclaredType(variable.VariableType, out localTypes[index])
+                || localTypes[index] == CilType.Void)
+            {
+                return CilTranslator.Fail(method, diagnostics, "CIL017", $"Local {index} has unsupported declaration '{variable.VariableType.FullName}'.");
+            }
+        }
+
         Stack<CilStackValue> stack = new Stack<CilStackValue>();
         bool terminated = false;
         emitter.BeginFunction(symbolName, returnSignature, parameterTypes);
+        CilLocal[] locals = new CilLocal[localTypes.Length];
+        for (int index = 0; index < locals.Length; index++)
+        {
+            locals[index] = new CilLocal(localTypes[index], emitter.AllocateLocal(CilTypeMapper.GetStorageType(localTypes[index])));
+        }
+
+        if (body.InitLocals)
+        {
+            foreach (CilLocal local in locals)
+            {
+                emitter.StoreLocal(local.Storage, LlvmEmitter.ZeroConstant(local.Storage.StorageType));
+                local.IsInitialized = true;
+            }
+        }
         for (int instructionIndex = 0; instructionIndex < body.Instructions.Count; instructionIndex++)
         {
             Instruction instruction = body.Instructions[instructionIndex];
@@ -114,6 +139,22 @@ public sealed class CilTranslator
                 case Code.Ldarg:
                 case Code.Ldarg_S:
                     success = this.TranslateParameterArgument(method, instruction, declaredParameters, stack, emitter, diagnostics);
+                    break;
+                case Code.Ldloc_0:
+                case Code.Ldloc_1:
+                case Code.Ldloc_2:
+                case Code.Ldloc_3:
+                case Code.Ldloc_S:
+                case Code.Ldloc:
+                    success = this.TranslateLocal(method, instruction, locals, false, stack, emitter, diagnostics);
+                    break;
+                case Code.Stloc_0:
+                case Code.Stloc_1:
+                case Code.Stloc_2:
+                case Code.Stloc_3:
+                case Code.Stloc_S:
+                case Code.Stloc:
+                    success = this.TranslateLocal(method, instruction, locals, true, stack, emitter, diagnostics);
                     break;
                 case Code.Ldc_I4_M1:
                 case Code.Ldc_I4_0:

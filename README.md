@@ -15,13 +15,13 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Locals, branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported locals and branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
 ## Type representations
 
-Declared types (`CilType`: Void, Int8, UInt8, Int16, UInt16, Char, Int32, UInt32, Int64, UInt64, Float32), CIL evaluation categories (`CilStackType`: Int32, Int64, Float), and LLVM representations (`LlvmType`) are separate. The translator uses `Stack<CilStackValue>`; each immutable stack value associates a category with a matching initialized LLVM value. Default stack values fail when either property is consumed. LLVM operand syntax and SSA ownership remain validated by the emitter.
+Declared types (`CilType`: Void, Boolean, Int8, UInt8, Int16, UInt16, Char, Int32, UInt32, Int64, UInt64, Float32, Float64), CIL evaluation categories (`CilStackType`: Int32, Int64, Float), and LLVM representations (`LlvmType`) are separate. The translator uses `Stack<CilStackValue>`; each immutable stack value associates a category with a matching initialized LLVM value. Default stack values fail when either property is consumed. LLVM operand syntax and SSA ownership remain validated by the emitter.
 
 `CilTypeMapper` recognizes primitive metadata without name-based substitutions and rejects type specifications. Explicit mappings distinguish evaluation categories, storage and current function signatures, with target-specific extension attributes for small integer signatures. Int32 and UInt32 map to Int32/I32, Int64 and UInt64 to Int64/I64, Float32 to Float/Float; Void is valid only at the return signature boundary and has no stack or storage representation. Unsupported metadata retains CIL002 diagnostics; invalid internal mappings fail explicitly. The LLVM emitter and LlvmValue remain independent of CIL semantics.
 
@@ -40,7 +40,7 @@ dotnet test -c Release --filter "Category=Native"
 
 Ordinary unit tests do not require LLVM. Tests that invoke external tools or generated native functions carry `Category=Native`. Use `--logger "console;verbosity=detailed"` to see tool versions and managed/native comparisons.
 
-The test project's `BuildOptimizedNativeFixture` target builds the existing `Citadel.TestAssembly` project a second time with `Optimize=true`, separate `obj/NativeFixture/<Configuration>/` intermediates, and output under the test runner's `NativeFixture/` directory. This creates optimized Roslyn CIL regardless of the runner's Debug/Release configuration. The ordinary project reference is unchanged, so Debug-local/branch rejection regressions still exercise the original Debug assembly. No extra project or external tool is needed for the fixture build.
+The test project's `BuildOptimizedNativeFixture` target builds the existing `Citadel.TestAssembly` project a second time with `Optimize=true`, separate `obj/NativeFixture/<Configuration>/` intermediates, and output under the test runner's `NativeFixture/` directory. This creates optimized Roslyn CIL regardless of the runner's Debug/Release configuration. The ordinary project reference is unchanged, so Debug-branch rejection regressions still exercise the original Debug assembly. No extra project or external tool is needed for the fixture build.
 
 `NativeCompiler` calls the production compiler and symbol mangler, then runs the following commands without a shell in a unique temporary directory (whose name includes spaces):
 
@@ -263,7 +263,7 @@ uxtb16 r0, r0
 bx lr
 ```
 
-Equivalent AND/ORR/EOR/MVN/BIC/ORN, bitfield and byte-mask forms are accepted without prescribing an instruction sequence. An upper-word-only 64-bit mask may simply zero r0 while retaining r1. Sizes, instruction counts and Clang comparisons remain informational. No new runtime dependencies are required; the existing unoptimized Citadel EHABI metadata exception remains unchanged. Physical Cortex-M7 execution is still separate verification work. Checked/native-sized conversions, comparisons, branches, locals, checked arithmetic, integer division/remainder, floating-point remainder, native-sized integers and exception infrastructure remain deferred.
+Equivalent AND/ORR/EOR/MVN/BIC/ORN, bitfield and byte-mask forms are accepted without prescribing an instruction sequence. An upper-word-only 64-bit mask may simply zero r0 while retaining r1. Sizes, instruction counts and Clang comparisons remain informational. No new runtime dependencies are required; the existing unoptimized Citadel EHABI metadata exception remains unchanged. Physical Cortex-M7 execution is still separate verification work. Checked/native-sized conversions, comparisons, branches, checked arithmetic, integer division/remainder, floating-point remainder, native-sized integers and exception infrastructure remain deferred.
 
 ## Shift operations (Milestone 3.5.2)
 
@@ -324,7 +324,7 @@ bx lr
 
 LLVM lowers I64 shifts into native multiword sequences and may use predicated instructions; no manual multiword lowering or CIL control-flow support is added. C references explicitly mask every distance and use unsigned operands for wrapping left shifts. Signed right shifts and unsigned-to-signed casts use the verified Clang two's-complement target conventions. Performance metrics remain informational; instruction sequences are not prescribed.
 
-No new arithmetic helper dependencies are required in the tested shift methods. The existing Debug Citadel EHABI metadata dependency remains checked by exact symbol and relocation, while optimized Citadel and all Clang objects have no undefined dependencies. Physical Cortex-M7 numerical execution remains unverified. Native-sized shifts, checked conversions, rotation intrinsics, comparisons, locals, branches and exception infrastructure remain deferred.
+No new arithmetic helper dependencies are required in the tested shift methods. The existing Debug Citadel EHABI metadata dependency remains checked by exact symbol and relocation, while optimized Citadel and all Clang objects have no undefined dependencies. Physical Cortex-M7 numerical execution remains unverified. Native-sized shifts, checked conversions, rotation intrinsics, comparisons, branches and exception infrastructure remain deferred.
 
 ## Integer conversions (Milestone 3.5.3a)
 
@@ -461,7 +461,7 @@ vcvt.f32.f64 s0, d0
 bx lr
 ```
 
-Sizes, instruction counts and Clang comparisons remain informational. Physical Cortex-M7 numerical execution and FPU rounding/subnormal setup remain separate objectives. Standalone/ambiguous unsigned sequences, unverified target operations, Cortex-M7 64-bit integer-to-floating conversions, checked conversions, native-sized integers, comparisons, locals, branches and exception infrastructure remain deferred.
+Sizes, instruction counts and Clang comparisons remain informational. Physical Cortex-M7 numerical execution and FPU rounding/subnormal setup remain separate objectives. Standalone/ambiguous unsigned sequences, unverified target operations, Cortex-M7 64-bit integer-to-floating conversions, checked conversions, native-sized integers, comparisons, branches and exception infrastructure remain deferred.
 
 ## Saturating floating-point-to-integer conversions (Milestone 3.5.3c)
 
@@ -560,7 +560,108 @@ Actual optimized Cortex-M7 costs, including mapped literals/alignment in functio
 
 Narrow signed saturation adds bound loads/min/max, a NaN check and conditional zeroing; unsigned narrow saturation uses bound loads/min/max. LLVM owns all comparisons, predication, branches and instruction selection generated by intrinsic lowering. None of this implements CIL comparisons or control flow. Complete literal-pool decoding, architecture/ABI attributes, source precision, fused-operation and dependency checks remain enforced. Physical Cortex-M7 numerical execution, FPSCR configuration, subnormal handling and timing remain separate verification objectives.
 
-This is the final planned implementation stage of Milestone 3, documenting a supported primitive-operation subset rather than complete C# or ECMA-335 semantics. The subset includes fixed-width integers, Boolean/Char, Single/Double arithmetic/constants, bitwise operations, masked shifts, fixed-width integer conversions, verified integer-to-FP/precision conversions and A-25 saturation as restricted above. Integer division/remainder, floating remainder, checked arithmetic/conversions and exceptions, native-sized integers/pointers, general comparisons/calls, locals, CIL branches/control flow, short-circuit Boolean logic, unsafe memory and runtime/object services remain unsupported. No Milestone 4 work is included.
+This is the final planned implementation stage of Milestone 3, documenting a supported primitive-operation subset rather than complete C# or ECMA-335 semantics. The subset includes fixed-width integers, Boolean/Char, Single/Double arithmetic/constants, bitwise operations, masked shifts, fixed-width integer conversions, verified integer-to-FP/precision conversions and A-25 saturation as restricted above. Integer division/remainder, floating remainder, checked arithmetic/conversions and exceptions, native-sized integers/pointers, general comparisons/calls, CIL branches/control flow, short-circuit Boolean logic, unsafe memory and runtime/object services remain unsupported. Milestone 4 local storage support is documented below.
+
+## Milestones 4.1 and 4.2 — Typed local storage and CIL locals
+
+The emitter provides immutable `LlvmLocal` storage locations, distinct from ordinary
+`LlvmValue` operands. `AllocateLocal`, `LoadLocal` and `StoreLocal` use opaque LLVM
+pointers. Locals belong to one emitter function; default, foreign and stale locals
+are rejected. All allocations precede ordinary instructions. Local names (`%localN`)
+and SSA temporaries (`%tmpN`) have independent per-function counters. Allocation
+alone emits no initialization, alignment or target layout assumptions.
+
+The translator supports `ldloc.0`, `ldloc.1`, `ldloc.2`, `ldloc.3`, `ldloc.s`,
+`ldloc`, `stloc.0`, `stloc.1`, `stloc.2`, `stloc.3`, `stloc.s` and `stloc` in
+straight-line static methods. Explicit operands must reference the actual Cecil
+variable in the current method, within the encoding's byte/unsigned-16-bit range.
+Implicit forms require an existing index and no operand. Every declaration is
+validated before function emission; allocations follow metadata order, including
+unused locals. Local type validation is independent of native signature ABI mapping.
+
+| Declared local | Storage | Evaluation load | Store from evaluation stack |
+|---|---|---|---|
+| Boolean | i8 | Zero-extend to i32 | Nonzero test, then zero-extend i1 to canonical i8 0/1 |
+| SByte / Byte | i8 | Sign-/zero-extend to i32 | Truncate i32 |
+| Int16 / UInt16 / Char | i16 | Sign-/zero-extend to i32; Char zero-extends | Truncate i32 |
+| Int32 / UInt32 | i32 | Direct i32 | Direct i32 |
+| Int64 / UInt64 | i64 | Direct i64 | Direct i64 |
+| Single | float | Direct binary32 | Direct binary32 |
+| Double | double | Direct binary64 | Direct binary64 |
+
+A-28 follows the method body's `InitLocals` flag. When enabled, every local receives
+an explicit typed zero store using `LlvmEmitter.ZeroConstant`, including positive
+floating-point zero. Otherwise no implicit initialization stores are emitted.
+A successful store marks its local initialized; reading before initialization
+produces contextual CIL019 diagnostics. This tracking is valid only for straight-line
+methods and must be reconsidered for all incoming paths before introducing control
+flow. It uses no runtime initialization flags. Unsupported declarations produce
+CIL017; malformed, foreign or out-of-range local operands produce CIL018. Stack,
+precision and return validation remain enforced, including maximum stack depth and
+A-26 unsigned conversion sequence handling.
+
+For example, the synthetic LocalInt32 case preserves two independent values and
+reassigns the first local. Its unoptimized function body is:
+
+```llvm
+entry:
+    %local0 = alloca i32
+    %local1 = alloca i32
+    store i32 %arg0, ptr %local0
+    %tmp0 = load i32, ptr %local0
+    store i32 %tmp0, ptr %local1
+    %tmp1 = load i32, ptr %local0
+    %tmp2 = add i32 %tmp1, 1
+    store i32 %tmp2, ptr %local0
+    %tmp3 = load i32, ptr %local0
+    %tmp4 = load i32, ptr %local1
+    %tmp5 = add i32 %tmp3, %tmp4
+    store i32 %tmp5, ptr %local1
+    %tmp6 = load i32, ptr %local1
+    ret i32 %tmp6
+```
+
+LLVM's standard O2/Os pipeline can promote this storage and combine the arithmetic.
+Representative O2 output is shown below; no custom SSA or optimization pass is used:
+
+```llvm
+entry:
+    %reass.add = shl i32 %arg0, 1
+    %tmp5 = or disjoint i32 %reass.add, 1
+    ret i32 %tmp5
+```
+
+Serialized Cecil fixtures are the primary exact-opcode coverage, including all
+encodings, index boundaries (0–3, 4, 255, 256), all twelve primitive declarations,
+initialization enabled/disabled, reassignment, transfers, bit masking, shifts and
+numeric conversions. Direct malformed fixtures cover foreign variables, invalid
+operands/declarations, uninitialized reads, stack/precision errors and full-width
+index limits. Optimized Roslyn `LocalRegister` and `LocalProcess` fixtures retain
+actual local instructions; tests inspect the emitted CIL before compiling them.
+
+Native differential tests use Debug, Release and ReleaseSmall configurations,
+independent references for synthetic semantics, 10,000 seeded random input sets for
+each parameterized case/configuration, exact integer and floating-point comparisons
+(including signed zero and NaN equivalence), and exhaustive byte/16-bit domains for
+narrow storage. Each typed zero-initialization function is checked once per
+configuration. Per-method comparison counts and seeds are reported in test output.
+
+The comprehensive Cortex-M7 suite covers the same 30 synthetic/Roslyn cases under
+all three optimization configurations. It checks LLVM verification, architecture
+and ABI attributes against Clang, complete instruction/literal-pool decoding,
+retained natural-width stack accesses and signed/unsigned narrow loads, Boolean
+normalization and floating-point precision. Representative O2/Os functions are
+checked for LLVM storage elimination. Code sizes and Clang comparisons remain
+informational. No new runtime helpers are introduced; the established unoptimized
+EHABI metadata reference remains checked by exact symbol and relocation. Physical
+Cortex-M7 execution and target FPU configuration remain separate objectives.
+
+References, managed references, pointers, pinned locals, arrays, structs, generics,
+native-sized integers and other unsupported local specifications are rejected.
+`starg`, `starg.s`, `ldloca`, `ldarga`, `dup`, `pop`, indirect/volatile memory,
+comparisons, branches/loops, general calls and exception infrastructure remain
+unsupported. Local support does not introduce control-flow analysis or expand the
+existing numerical conversion/target support matrix.
 
 ## Cortex-M7 code generation verification
 

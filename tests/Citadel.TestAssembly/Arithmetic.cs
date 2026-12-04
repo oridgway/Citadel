@@ -2,6 +2,18 @@ namespace Citadel.TestAssembly;
 
 public static class Arithmetic
 {
+    public static int LocalRegister(int value, int mask)
+    {
+        int masked = value & mask;
+        return unchecked((value ^ masked) + (mask & masked));
+    }
+
+    public static float LocalProcess(float input, float gain)
+    {
+        float scaled = input * gain;
+        return input + scaled * gain + scaled;
+    }
+
     public static void Empty()
     {
     }

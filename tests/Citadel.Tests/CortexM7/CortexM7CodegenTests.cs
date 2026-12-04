@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 namespace Citadel.Tests.CortexM7;
 
 [Trait("Category", "CortexM7")]
-public sealed class CortexM7CodegenTests
+public sealed partial class CortexM7CodegenTests
 {
     private const string TRIPLE = "thumbv7em-none-eabihf";
     private const string CPU = "cortex-m7";

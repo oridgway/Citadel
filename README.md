@@ -1159,6 +1159,98 @@ Verification on 2026-12-04: Debug and Release builds passed with zero warnings/e
 
 Limitations and technical debt: ordinary SSA temporaries cannot cross blocks even when dominance would permit it; there is no cross-path local initialization analysis or general emitter memory-initialization validation. Callers must explicitly initialize storage before reading it, including on every relevant path. CIL control-flow translation, CFG construction, evaluation-stack dataflow/merging, PHI construction, switch support and exception infrastructure remain unimplemented. No packages or production external-tool dependencies were added.
 
+## Milestone 5.3 — CIL control-flow graph construction
+
+Citadel now provides host-side structural CIL graph construction and entry reachability. This does **not** add production CIL branch, loop or switch compilation. The production translator and LLVM emitter APIs are unchanged, and no stack propagation, cross-path initialization analysis or new lowering is introduced. A-34/A-35 define the graph and reachability policies; A-36 keeps this analysis independent of LLVM emission and target configuration.
+
+The public API consists of:
+
+```csharp
+public bool CilControlFlowGraphBuilder.TryBuild(
+    MethodDefinition method,
+    out CilControlFlowGraph? graph,
+    DiagnosticCollection diagnostics)
+```
+
+`CilControlFlowGraph` exposes `Entry`, ordered `Blocks`, `TryGetBlock(Instruction, out CilBasicBlock?)` and `IsReachable(CilBasicBlock)`. Each `CilBasicBlock` exposes its deterministic `Index`, `Instructions`, `FirstInstruction`, `LastInstruction`, unique `Predecessors`/`Successors`, ordered explicit `BranchTargets`, and optional `FallThrough`. Construction returns no graph on failure.
+
+Graph construction proceeds as follows:
+
+1. Validate ordinary managed method eligibility and a nonempty body without exception-handler regions. The builder retains the existing static/non-generic method-shape and implicit-runtime restrictions; signature types and ordinary instruction semantics are not validated here.
+2. Snapshot the original instruction collection, rejecting repeated instruction objects. Build a reference-identity instruction-position map. Offsets and Cecil linked-list neighbors do not determine instruction membership or order.
+3. Explicitly classify supported transfers, validate all destinations, and mark leaders at the first instruction, every branch/switch destination, and every instruction following a terminator. Validate returns as operandless and require conditional/switch/default fall-through. A trailing ordinary instruction is rejected even when unreachable.
+4. Reconstruct encoded instruction layout with Cecil instruction sizes and validated switch tables, and reject short-branch displacements outside `[-128, 127]`. This works for decoded bodies and synthetic bodies with unpopulated or stale offsets; original offsets are retained for diagnostic context. No branch encoding is truncated or rewritten.
+5. Partition into contiguous, nonempty blocks in original instruction order. Every instruction belongs to exactly one block. Build explicit and sequential edges, deduplicate adjacency and sort it by block index; preserve conditional/switch operand order separately.
+6. After the complete topology is built, traverse from entry with an explicit stack and visited set. Record reachability independently, without recursion, constant propagation or structural pruning.
+
+The structural transfer set contains 28 encodings: `br`/`br.s`; long and short forms of `brtrue`, `brfalse`, `beq`, `bne.un`, `bgt`, `bgt.un`, `bge`, `bge.un`, `blt`, `blt.un`, `ble`, and `ble.un`; plus `switch` and `ret`. Other ordinary instructions remain in their original Cecil representation. Recognizing these transfers does not establish stack or runtime semantics. `leave`, `leave.s`, `endfinally`, `endfilter`, `throw`, `rethrow`, `jmp` and other unsupported transfer forms are rejected instead of being treated as ordinary flow.
+
+Branches require a destination Instruction object belonging to the current method by reference identity. A foreign object with a matching IL offset is still invalid. Switch operands must be ordered Instruction arrays; every case is validated, including in unreachable code. Empty tables and repeated destinations are valid when default fall-through exists. `BranchTargets` preserves repeated case positions, while `Successors` contains each destination once. Conditional taken and fall-through destinations may be identical. All adjacency is reciprocal, unique and ordered by block index. Branches to the first CIL instruction, backward edges, self-loops and multiple-entry cyclic regions are retained.
+
+Unreachable blocks and their relationships remain in the graph, including unreachable predecessors of reachable blocks and isolated cycles. All structural transfers are validated regardless of reachability. Constant branch conditions do not remove either structural path. General dead-code elimination remains LLVM's responsibility; unreachable block emission is deferred until control-flow translation.
+
+The topology and instruction collections use read-only wrappers without public mutable backing collections. Original Cecil instruction identity is preserved; instructions themselves remain mutable objects. The graph is a **structural snapshot**, not a live view: rebuild it after editing the method's instruction collection, opcodes or control transfers, including switch arrays. Captured ordered destinations, membership and reachability do not update after such edits.
+
+Observed optimized Roslyn `IfElseAssignment` CIL:
+
+```cil
+IL_0000: ldarg.0
+IL_0001: ldc.i4.0
+IL_0002: blt.s IL_0008
+IL_0004: ldarg.0
+IL_0005: stloc.0
+IL_0006: br.s IL_000a
+IL_0008: ldarg.1
+IL_0009: stloc.0
+IL_000a: ldloc.0
+IL_000b: ldc.i4.3
+IL_000c: mul
+IL_000d: ret
+```
+
+The resulting diamond is:
+
+```mermaid
+flowchart TD
+    B0["B0: IL_0000–IL_0002"] -->|taken| B2["B2: IL_0008–IL_0009"]
+    B0 -->|fall-through| B1["B1: IL_0004–IL_0006"]
+    B1 -->|br.s| B3["B3: IL_000A–IL_000D; ret"]
+    B2 -->|fall-through| B3
+```
+
+Observed optimized Roslyn `For` uses `br.s IL_000e` after initializing two locals, followed by the body at IL_0006 and `blt.s IL_0006` at IL_0010. Its four blocks are:
+
+```mermaid
+flowchart TD
+    B0["B0: initialization; IL_0000–IL_0004"] --> B2["B2: test; IL_000E–IL_0010"]
+    B2 -->|taken| B1["B1: body; IL_0006–IL_000D"]
+    B1 -->|fall-through| B2
+    B2 -->|fall-through| B3["B3: IL_0012–IL_0013; ret"]
+```
+
+All four are structurally reachable. B2 has predecessors B0/B1 and successors B1/B3. The decoded switch fixture contains a six-entry ordered `switch` followed by an explicit default branch, with nine blocks; tests derive relationships from the actual decoded instruction operands rather than assuming source-level layout.
+
+New diagnostics include assembly identity, method identity and the offending original IL offset when applicable:
+
+| Diagnostic | Structural error |
+|---|---|
+| CFG001 | Ineligible method, invalid metadata, empty/nonordinary body, or exception-handler regions |
+| CFG002 | Duplicate or null instruction collection entries |
+| CFG003 | Unsupported exceptional or other control transfer |
+| CFG004 | Missing/malformed/foreign branch or switch targets, or a malformed return operand |
+| CFG005 | Missing conditional/switch fall-through or falling off the method end |
+| CFG006 | Short-branch displacement outside the signed byte range |
+
+A-26 conversion instructions remain separate. Serialized regression fixtures branch directly to `conv.r4` or `conv.r8` following `conv.r.un`; the second instruction begins its own block, and the first instruction remains in the preceding block. Future semantic validation must account for entry into the middle of a previously recognized lowering sequence. This milestone neither fuses instructions nor broadens unsigned conversion support.
+
+Structural tests cover all conditional encodings directly and after serialization, diamonds/multiple returns, forward/backward/self edges, while/do-while/nested loops, multiple-entry cycles, unreachable code, ordered/repeated/empty/backward switch targets, read-only snapshots, identity and diagnostic boundaries, exact short-branch limits, and A-26 targets. A 10,000-block cycle verifies iterative traversal; 100 reproducible random graphs (seed `0xC530`) check topology invariants and reachability against independent fixed-point closure. Nine Roslyn source fixtures cover if, if/else assignment, multiple returns, for/while/do-while loops, nested conditionals, nested loops and switch, inspected in both the runner's fixture and the optimized fixture. Every Roslyn control-flow fixture is also checked for continued production compilation rejection. Existing local, mutable argument, stack and comparison fixtures remain structurally valid.
+
+No new native differential comparisons or Cortex-M7 lowering tests were added: these assertions validate host-side structure, not execution. Existing native and Cortex-M7 suites remain regression requirements. No runtime libraries, packages, LLVM emitter changes or external-tool invocation were added to graph construction.
+
+Verification on 2026-12-04: Debug and Release builds passed with zero warnings/errors. The complete Debug suite passed 3,197 tests in 2m39s; Release passed 3,197 tests in 2m35s, with zero failures or skips. Both preserve the 3,000-test baseline and include 197 new structural cases. In each runner, all 1,066 existing tests in the Native namespace and all 1,081 Cortex-M7 code-generation cases passed; the Native namespace also contains ordinary test-infrastructure unit tests, so these are test-case counts rather than execution-result comparison counts. `git diff --check` passed.
+
+Remaining limitations and technical debt: a structurally valid graph is not a semantically valid or compilable method. Evaluation stack/category/precision propagation, argument/local dataflow, cross-path initialization, stack merging, PHI construction, dominance, exception-handler graphs and production control-flow translation remain deferred. Topology snapshots require explicit rebuilding after Cecil edits. Method-shape eligibility checks currently parallel the unchanged translator checks; future shared validation should preserve both sets of restrictions without coupling graph analysis to LLVM or ABI concerns.
+
 ## Output file safety
 
 File output is rejected if normalized input and output paths match, including symbolic links in file or directory components. Windows and macOS comparisons conservatively ignore case; other hosts use ordinal case-sensitive comparison. This can reject distinct case-sensitive paths on macOS or Windows. Unusual case-insensitive mounts on other hosts, Windows short-name/device aliases, and hard-link identity are not detected portably. Paths are lexically normalized before resolving links; this is not a complete filesystem identity check.

@@ -408,6 +408,45 @@ A-25 is implemented for the verified target/conversion combinations documented i
 - Preserve LLVM verification as an independent correctness check.
 - Treat initial cross-block restrictions as implementation limitations rather than permanent architectural constraints.
 
+### A-34 — CIL control-flow graph representation
+
+- Represent CIL method control flow using explicit basic-block and control-flow graph types.
+- Retain Mono.Cecil instructions as the underlying instruction representation.
+- Do not introduce an independent instruction hierarchy without demonstrated need.
+- Discover basic-block boundaries from method entry, branch destinations, switch destinations and instructions following control-flow terminators.
+- Represent explicit control transfers and implicit CIL fall-through relationships.
+- Maintain deterministic block identities and ordering.
+- Validate branch destination identity and membership within the current method.
+- Maintain consistent predecessor and successor relationships.
+- Preserve sufficient control-transfer information to distinguish conditional destinations, fall-through paths and ordered switch cases.
+- Support cyclic graphs and backward edges without requiring an acyclic representation.
+- Keep graph structure read-only after successful construction.
+- Do not perform custom optimization or instruction rewriting during graph construction.
+
+### A-35 — Control-flow reachability
+
+- Construct the complete structural control-flow graph, including unreachable basic blocks.
+- Determine reachability from the method entry independently of graph construction.
+- Preserve unreachable blocks in the graph representation.
+- Validate structural integrity throughout the method, including unreachable blocks.
+- Do not silently accept malformed branch destinations or malformed control-flow structures.
+- Initially retain explicit rejection of unsupported instructions regardless of reachability.
+- Use reachability information when establishing evaluation stack and definite initialization states.
+- Defer decisions concerning unreachable block emission until control-flow translation is introduced.
+- Leave general dead-code elimination to LLVM.
+
+### A-36 — Analysis and emission separation
+
+- Keep CIL control-flow graph construction independent of LLVM emission and target-specific code generation.
+- Do not associate LLVM emitter handles directly with CIL basic-block representations.
+- Establish explicit mappings between CIL and LLVM blocks during translation.
+- Separate structural control-flow information from evaluation stack and definite initialization analysis results.
+- Perform required control-flow and semantic validation before publishing LLVM IR.
+- Reuse existing instruction translation handlers wherever practical.
+- Avoid separate implementations of straight-line and control-flow instruction semantics.
+- Introduce additional intermediate representations only where demonstrated semantic requirements justify them.
+- Preserve A-01, A-02, A-16, A-31, A-32 and A-33.
+
 ## Initial milestone
 
 Prove the smallest complete CIL-to-native compilation pipeline: inspect a Roslyn-generated assembly with Mono.Cecil; translate static integer addition and single-precision multiplication; verify textual LLVM IR; generate Cortex-M7 code; inspect and compare it against equivalent C; establish native differential tests. Do not introduce classes in generated firmware, object allocation, inheritance, runtime services, startup code or whole-program compilation in this milestone.

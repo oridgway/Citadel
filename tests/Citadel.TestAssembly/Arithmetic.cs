@@ -2,6 +2,18 @@ namespace Citadel.TestAssembly;
 
 public static class Arithmetic
 {
+    public static int StackRoslynBits(int value, int mask)
+    {
+        int masked = value & mask;
+        return masked ^ (masked >> 7);
+    }
+
+    public static float StackRoslynProcess(float input, float gain)
+    {
+        float scaled = input * gain;
+        return scaled + scaled;
+    }
+
     public static uint MutableRegister(uint value, uint mask)
     {
         value = (value & ~mask) | 1U;

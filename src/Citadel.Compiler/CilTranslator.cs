@@ -157,6 +157,12 @@ public sealed partial class CilTranslator
             bool success;
             switch (instruction.OpCode.Code)
             {
+                case Code.Dup:
+                    success = this.TranslateDuplicate(method, instruction, stack, diagnostics);
+                    break;
+                case Code.Pop:
+                    success = this.TranslatePop(method, instruction, stack, diagnostics);
+                    break;
                 case Code.Nop:
                     success = this.TranslateNop(method, instruction, diagnostics);
                     break;

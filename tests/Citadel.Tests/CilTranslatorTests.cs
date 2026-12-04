@@ -127,7 +127,7 @@ public sealed class CilTranslatorTests
     [InlineData(Code.Div)]
     [InlineData(Code.Add_Ovf)]
     [InlineData(Code.Div_Un)]
-    [InlineData(Code.Dup)]
+    [InlineData(Code.Ceq)]
     [InlineData(Code.Volatile)]
     [InlineData(Code.Tail)]
     public void RejectsUnsupportedInstructionsAndPrefixes(Code code)

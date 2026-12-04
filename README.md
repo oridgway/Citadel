@@ -15,7 +15,7 @@ The CLI syntax is `citadel compile <assembly-path> --method <Namespace.Type::Met
 
 The defaults are target triple `thumbv7em-none-eabihf`, CPU `cortex-m7`, and LLVM IR on standard output. CPU configuration is retained for later native code generation; it does not configure or invoke an LLVM backend yet. Diagnostics go to standard error. Output files are opened only after successful compilation.
 
-The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, mutable argument stores (`starg`, `starg.s`), `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
+The supported subset is straight-line static methods with supported Boolean/integer/Single/Double argument loads, all Int32 constant loads, Int64 constant loads (`ldc.i8`), Single and Double constant loads (`ldc.r4`, `ldc.r8`), addition, subtraction, multiplication, negation, floating-point division, integer bitwise AND/OR/XOR/NOT, integer left/arithmetic-right/logical-right shifts, unchecked fixed-width integer conversions, supported integer-to-floating and explicit floating-point precision conversions, A-25 saturating floating-point-to-integer conversions, typed local loads and stores, mutable argument stores (`starg`, `starg.s`), evaluation stack duplication/discard (`dup`, `pop`), `nop`, and supported Boolean/integer/Single/Double/void returns. Mixed signatures are allowed, but arithmetic requires matching operand types and returns must match the declared type; there are no implicit conversions. Branches, integer division, remainder, checked arithmetic, and types with static constructors are rejected. Roslyn Debug methods often contain unsupported branches; use Release inputs or supported Debug methods. LLVM tools are never invoked automatically.
 
 Supported System.Single operations evaluate in native IEEE-754 binary32, an explicit initial policy for CIL evaluation type F. They are not promoted to double and do not use fast-math flags, reassociation or implicit fused operations. Native execution testing must account for the target FPU, rounding mode and subnormal configuration. This is not complete ECMA-335 floating-point support.
 
@@ -658,7 +658,7 @@ Cortex-M7 execution and target FPU configuration remain separate objectives.
 
 References, managed references, pointers, pinned locals, arrays, structs, generics,
 native-sized integers and other unsupported local specifications are rejected.
-`ldloca`, `ldarga`, `dup`, `pop`, indirect/volatile memory,
+`ldloca`, `ldarga`, indirect/volatile memory,
 comparisons, branches/loops, general calls and exception infrastructure remain
 unsupported. Local support does not introduce control-flow analysis or expand the
 existing numerical conversion/target support matrix.
@@ -769,8 +769,149 @@ metadata reference is checked by exact symbol and relocation. Physical Cortex-M7
 execution and FPU configuration remain separate verification objectives.
 
 General control flow, comparisons, calls, exceptions, native-sized integers,
-`ldarga`/`ldloca`, pointers, indirect/volatile memory, `dup` and `pop` remain
-unsupported. Existing numerical conversion and target restrictions remain in force.
+`ldarga`/`ldloca`, pointers and indirect/volatile memory remain unsupported.
+At completion of 4.3, `dup` and `pop` were also unsupported; 4.4 adds those stack
+operations. Existing numerical conversion and target restrictions remain in force.
+
+## Milestone 4.4 — Evaluation stack operations and Milestone 4 completion
+
+`dup` copies the top immutable `CilStackValue` with `stack.Push(stack.Peek())`;
+`pop` removes exactly one top value with `stack.Pop()`. Both require an operandless
+encoding and a nonempty stack. Malformed operands produce contextual CIL004
+diagnostics; underflow produces CIL006. Maximum-stack validation still runs after
+every instruction, so a `dup` that exceeds the declared depth produces CIL013 at
+that instruction. Existing return-stack/category/precision validation is unchanged.
+
+Neither operation emits LLVM instructions or changes evaluation precision. A
+duplicated value keeps its category, LLVM type and operand, including Float versus
+Double precision and exact constant encoding. Duplicating a loaded value preserves
+its SSA snapshot even if its source local or argument is subsequently reassigned.
+Popping a value does not remove previously emitted calculations, loads or stores.
+LLVM owns dead-code elimination; the compiler performs no custom SSA construction
+or optimization. `LlvmEmitter`, `LlvmValue`, `CilStackValue` and type mappings are
+unchanged by this stage.
+
+The serialized StackSnapshot fixture combines initialized locals, a duplicated
+local load, reassignment, a mutable argument store and a discarded value:
+
+```cil
+// .locals init ([0] int32 current, [1] int32 zero)
+ldarg.0
+stloc.0
+ldloc.0
+dup
+ldarg.1
+stloc.0
+starg.s 0
+pop
+ldarg.0
+ldloc.0
+sub
+ldloc.1
+add
+ret
+```
+
+Its unoptimized LLVM function body shows that `starg.s` consumes the preserved
+`%tmp1` snapshot. Neither `dup` nor `pop` adds an LLVM instruction:
+
+```llvm
+entry:
+    %local0 = alloca i32
+    %local1 = alloca i32
+    %local2 = alloca i32
+    store i32 0, ptr %local0
+    store i32 0, ptr %local1
+    store i32 %arg0, ptr %local2
+    %tmp0 = load i32, ptr %local2
+    store i32 %tmp0, ptr %local0
+    %tmp1 = load i32, ptr %local0
+    store i32 %arg1, ptr %local0
+    store i32 %tmp1, ptr %local2
+    %tmp2 = load i32, ptr %local2
+    %tmp3 = load i32, ptr %local0
+    %tmp4 = sub i32 %tmp2, %tmp3
+    %tmp5 = load i32, ptr %local1
+    %tmp6 = add i32 %tmp4, %tmp5
+    ret i32 %tmp6
+```
+
+LLVM O2/Os can eliminate the eligible storage and zero initialization:
+
+```llvm
+entry:
+    %tmp4 = sub i32 %arg0, %arg1
+    ret i32 %tmp4
+```
+
+Representative Cortex-M7 output is informational:
+
+```asm
+subs r0, r0, r1
+bx lr
+```
+
+Unit regressions cover all evaluation categories and both FP precisions, constants,
+arguments, arithmetic/conversion results, loaded locals and mutable arguments,
+consecutive/mixed dup/pop sequences, stack ordering, underflow, malformed operands,
+maximum depth and return compatibility. Exact IR comparisons prove that balanced
+stack operations introduce no additional LLVM instructions. Reassignment regressions
+preserve the original loaded SSA operand; discard regressions retain emitted work
+and storage effects.
+
+Eight serialized synthetic methods combine dup/pop with initialized and reassigned
+locals, mutable arguments, 32/64-bit arithmetic, Single/Double processing, mixed
+signed-byte/unsigned-16-bit storage, Boolean normalization and explicit conversions.
+The conversion fixture deliberately discards an emitted FP addition: unoptimized
+IR retains it, while LLVM O2/Os removes it. Two Roslyn fixtures, StackRoslynBits and
+StackRoslynProcess, are inspected before compilation. Their optimized CIL may use
+`dup` or local loads depending on the Roslyn configuration; tests accept either
+supported representation and do not require stack operations to survive optimization.
+
+The new native suite performs **300,600 comparisons per build** across Debug,
+Release and ReleaseSmall native optimization configurations: 300,000 seeded random
+input sets and 600 deterministic boundary cases. Synthetic references are independent
+of the translator, and Roslyn methods compare to their managed implementations.
+Signed zero, integer wraparound, narrow boundaries, noncanonical Boolean inputs and
+explicit Single rounding before Double conversion are covered. Existing exact
+integer/FP comparisons and NaN equivalence remain unchanged.
+
+The comprehensive Cortex-M7 suite adds 30 integrated cases with LLVM assembly and
+verification, architecture/ABI attributes checked against Clang, complete instruction
+and literal-pool decoding, FP precision and dependency checks. Representative
+optimized functions eliminate storage, and the unused conversion-fixture addition
+is removed by LLVM. No instruction-sequence or size-equality requirement is imposed.
+No new packages or runtime helpers are introduced. The established unoptimized
+EHABI personality metadata reference remains checked by exact symbol and relocation.
+
+Milestone 4 native comparison totals below count each stage's new cases once per
+build, across the three native optimization configurations. They exclude retained
+Milestone 3 regressions, unit assertions, LLVM verification and ARM inspection;
+running the same suite in both .NET Debug and Release does not double these totals.
+
+| Stage | New native comparisons per build | Scope |
+|---|---:|---|
+| 4.1 | 57 | Emitter storage smoke checks: 19 integer/FP results per configuration |
+| 4.2 | 1,132,284 | CIL locals, initialization, storage conversions and Roslyn locals |
+| 4.3 | 1,132,359 | Mutable arguments, incoming ABI values and storage integration |
+| 4.4 | 300,600 | Integrated stack snapshots, discarded values and storage effects |
+| Total | **2,565,300** | Distinct Milestone 4 native checks, including the 57 emitter smoke results |
+
+Excluding emitter smoke results, stages 4.2–4.4 contribute 2,565,243 differential
+comparisons. Comprehensive Cortex-M7 coverage contributes 174 stage-4.2–4.4 case/
+configuration runs, alongside three stage-4.1 ARM smoke runs. The planned Milestone 4
+subset is complete: typed local storage, all twelve local load/store encodings,
+A-28 initialization, mutable arguments and evaluation-stack dup/pop support for the
+existing straight-line static primitive-method subset.
+
+Remaining limitations include CIL comparisons, branches/loops, basic blocks, PHI
+nodes, general calls, exceptions, native-sized integers, address-taking, pointers,
+indirect/volatile memory and runtime/object services. Existing numerical conversion
+and target restrictions remain in force. Before introducing control flow, definite
+local initialization must account for all incoming paths and A-26 unsigned-conversion
+pair recognition must be reconsidered. Physical Cortex-M7 numerical execution,
+FPU rounding/subnormal setup and timing remain separate verification objectives.
+Completing these tests does not establish full C# or ECMA-335 compliance.
 
 ## Cortex-M7 code generation verification
 

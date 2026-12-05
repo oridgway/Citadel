@@ -1,6 +1,6 @@
 # Citadel — Roadmap
 
-Milestone 5, including stage 5.8, is complete. Milestone 6 (static method calls and reachability) is the next planned stage; implementation has not begun. Subsequent work is subject to architectural review and concrete application requirements; this roadmap does not commit dates or release schedules. See [supported features](SUPPORTED.md) for implemented capabilities and [deferred work](DEFERRED.md) for outstanding items.
+Milestone 5, including stage 5.8, is complete. Milestone 6 (static method calls and reachability) is in progress; stage 6.1 emitter infrastructure is complete. Production method resolution/calls remain pending. Subsequent work is subject to architectural review and concrete application requirements; this roadmap does not commit dates or release schedules. See [supported features](SUPPORTED.md) for implemented capabilities and [deferred work](DEFERRED.md) for outstanding items.
 
 | Milestone | Scope | Status |
 |---|---|---|
@@ -9,7 +9,7 @@ Milestone 5, including stage 5.8, is complete. Milestone 6 (static method calls 
 | 3 | Primitive operations | Complete |
 | 4 | Local storage and evaluation stack | Complete |
 | 5 | Control flow | Complete |
-| 6 | Static method calls and reachability | Planned |
+| 6 | Static method calls and reachability | In progress |
 | 7 | Pointers and native memory | Planned |
 | 8 | Structures and value types | Planned |
 | 9 | Intrinsics and hardware access | Planned |
@@ -33,6 +33,20 @@ Milestone 5, including stage 5.8, is complete. Milestone 6 (static method calls 
 
 Existing cyclic control flow and loop-carried evaluation values are supported within the current instruction subset. Stage 5.7 implements switch lowering and broader loop verification using the existing graph and transport architecture.
 
+## Static-method-call progress
+
+Later stages remain subject to architectural review. Only stage 6.1 is implemented in this task; no production CIL calls or reachability are implied by emitter infrastructure.
+
+| Stage | Scope | Status |
+|---|---|---|
+| 6.1 | Function signatures and typed call emission | Complete |
+| 6.2 | CIL method resolution | Pending |
+| 6.3 | Static call semantic analysis | Pending |
+| 6.4 | Method reachability and call graphs | Pending |
+| 6.5 | Production multi-method compilation | Pending |
+| 6.6 | Native calling convention verification | Pending |
+| 6.7 | Integrated program verification | Pending |
+
 ## Implementation and verification history
 
 Detailed reports preserve stage-specific implementation descriptions, CIL/LLVM examples, disassembly, test counts, experiments and limitations. Future reports belong in the corresponding document, preserving earlier evidence.
@@ -44,3 +58,5 @@ Detailed reports preserve stage-specific implementation descriptions, CIL/LLVM e
 - [5 — Control flow](milestones/05-control-flow.md)
 
 [Project introduction](../README.md) · [Architecture](ARCHITECTURE.md) · [Development guidelines](../AGENTS.md)
+
+- [6 — Static method calls](milestones/06-static-method-calls.md)

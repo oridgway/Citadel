@@ -1,6 +1,6 @@
 # Citadel — Deferred Work
 
-**Baseline:** Milestone 5 completed through stage 5.8; Milestone 6 is next planned.
+**Baseline:** Milestone 5 completed; Milestone 6.1 emitter infrastructure is complete. Production CIL calls and later Milestone 6 stages remain outstanding.
 
 ## Purpose
 
@@ -198,6 +198,8 @@ References: A-17, A-34, A-35, A-42.
 
 Support direct calls between supported Citadel methods.
 
+Milestone 6.1 supplies immutable LLVM signatures, module-owned function handles, reservation/definition and typed calls, verified with manual modules. Production CIL call/callvirt translation and method resolution remain unsupported; this entry is not resolved by emitter infrastructure.
+
 Preserve argument evaluation order, parameter representations, return semantics and caller/callee compatibility.
 
 Target milestone: 6.
@@ -218,6 +220,8 @@ Target milestone: 6.
 
 Extend compilation beyond isolated selected functions.
 
+The 6.1 emitter can reserve and define multiple LLVM functions, but production orchestration still selects a single CIL method. Reachability and production multi-method compilation remain pending through 6.5.
+
 Generate complete LLVM modules containing required declarations and definitions.
 
 Preserve deterministic ordering and symbol resolution.
@@ -227,6 +231,8 @@ Dependencies: D-015, D-016.
 ### D-018 — Internal native calling conventions
 
 Establish correct calling conventions for Citadel-generated functions.
+
+Milestone 6.1 verifies representative manual caller/callee modules with integer, floating, mixed, narrow and Boolean signatures against Clang definitions, call-site attributes and internal relocation targets. Comprehensive ABI verification remains pending in 6.6; physical Cortex-M7 execution remains outstanding.
 
 Extend ABI verification to actual calls, mixed signatures, stack arguments, return values and recursive calls.
 
@@ -653,6 +659,8 @@ Reproducer:
 - Citadel with optsize: 16 bytes.
 
 Milestone 5.8 adds integrated examples: ProcessSingle is 538 bytes/150 instructions under Citadel ReleaseSmall versus Clang -Os at 106 bytes/33 instructions; MixedPrecision is 252/77 versus 70/21. All inspected allocations are promoted. ProcessSingle's default<O2> output matches Clang -O2 at 538 bytes, but this observation alone does not establish a universal root cause. Source, CIL, representative IR/disassembly, pipeline and section sizes are recorded in the [5.8 report](milestones/05-control-flow.md#milestone-58--integrated-control-flow-verification-and-milestone-5-completion). No production attributes or optimization changes were made.
+
+Milestone 6.1's manually constructed Mutual module records a 90-byte Entry under ReleaseSmall versus Clang -Os at 30 bytes (both Release outputs are 90 bytes). Calls/recursion may be transformed by LLVM; these informational observations do not authorize custom optimization or production attribute changes. See the [6.1 report](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission).
 
 Investigate appropriate use of `optsize` and potentially `minsize` when production optimization configurations are introduced.
 

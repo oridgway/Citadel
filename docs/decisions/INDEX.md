@@ -73,6 +73,10 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-52 | [Object ownership and explicit destruction](RUNTIME.md#a-52--object-ownership-and-explicit-destruction) | Active | [RUNTIME.md](RUNTIME.md) |
 | A-53 | [Optional memory safety and allocation diagnostics](RUNTIME.md#a-53--optional-memory-safety-and-allocation-diagnostics) | Active | [RUNTIME.md](RUNTIME.md) |
 | A-54 | [Language and runtime independence](RUNTIME.md#a-54--language-and-runtime-independence) | Active | [RUNTIME.md](RUNTIME.md) |
+| A-55 | [LLVM function identity and ownership](LLVM-EMISSION.md#a-55--llvm-function-identity-and-ownership) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-56 | [LLVM function signatures](LLVM-EMISSION.md#a-56--llvm-function-signatures) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-57 | [LLVM function reservation and definition](LLVM-EMISSION.md#a-57--llvm-function-reservation-and-definition) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-58 | [Typed LLVM call emission](LLVM-EMISSION.md#a-58--typed-llvm-call-emission) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
 
 ## Historical initial milestone scope
 

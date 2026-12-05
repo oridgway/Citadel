@@ -89,6 +89,12 @@ Nonidentity floating conversions and saturating floating-to-integer conversions 
 
 Production lowering does not yet support calls/whole-program reachability, integer division/remainder, floating remainder, checked arithmetic/conversions, exceptions, native integers, address-taking, indirect memory, fields, structures, objects/allocation, arrays, strings, generics, virtual dispatch, interfaces, hardware intrinsics or volatile/atomic memory access. Native exports, linking, firmware startup and runtime-library provisioning are not integrated. These limitations are tracked with stable identifiers in [DEFERRED.md](DEFERRED.md), not permanently excluded language features.
 
+## LLVM emitter infrastructure
+
+Milestone 6.1 adds immutable native function signatures, module-owned function handles, separate reservation/definition and typed direct Call/CallVoid emission. Manual LLVM modules can contain forward calls, previously defined callees and bounded recursion with exact native types and ABI attributes. All internally reserved functions must be defined before module retrieval.
+
+This is emitter infrastructure, not new production CIL support: call/callvirt translation, resolution, reachability and production multi-method compilation remain unsupported. Representative native/ARM caller-callee verification does not complete the broader ABI work planned for 6.6. See [Milestone 6.1](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission).
+
 ## CLI
 
 ```text

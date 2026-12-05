@@ -1,6 +1,6 @@
 # Citadel — Architecture
 
-This document describes the implementation through Milestone 5.7. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
+This document describes the implementation through Milestone 6.1. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
 
 ## Purpose and philosophy
 
@@ -105,6 +105,16 @@ Each predecessor establishes all destination values. Snapshot capture before sto
 The emitter accepts typed arithmetic, conversion, comparison, load/store, branch and switch operations, with separate integer/floating predicate enums (A-04, A-06, A-30 through A-33). It validates operand types, syntax, ownership, defining-block SSA scope, immutable block handles and terminator state. Every created block must be emitted exactly once and terminated. Invalid, foreign and stale handles are rejected. No public raw predicate/branch strings encode CIL semantics. Textual IR remains the output representation.
 
 `LlvmSwitchCase` is an immutable constant/destination pair. `Switch(LlvmValue, LlvmBlock, IReadOnlyList<LlvmSwitchCase>)` initially accepts I32 selectors and constants. It snapshots the case list and validates selector availability, current-function block ownership, constant syntax/types and unique uint bit patterns before modifying output or terminator state. Thus -1 and 4294967295 collide. Empty tables, negative explicit constants and shared destinations are valid; failed validation leaves the emitter usable. LLVM receives a native switch terminator (A-49).
+
+## LLVM function identities and calls
+
+Milestone 6.1 implements A-55 through A-58 in the emitter. LlvmFunctionSignature defensively copies native LlvmSignatureType return/parameter representations and exposes immutable ordered parameters. LlvmFunction is an immutable module-owned handle with a unique identity and registered signature, independent of CIL or Cecil.
+
+ReserveFunction registers a symbol/signature without emitting text. BeginFunction(handle) defines it once, preserving the existing function-body SSA/block/local ownership rules. Legacy BeginFunction overloads use this same path. GetIr requires every reserved function to have a completed definition. Module handles remain valid across body definitions; body-owned SSA values do not acquire module scope.
+
+Call and CallVoid validate the target, return mode and complete exact-width argument list before emission or state changes. Return and parameter ABI extension attributes come from the registered signature at definitions and call sites. Value results belong to the caller/current block. Calls close allocation but do not terminate a block. Forward calls and direct/mutual recursion are supported by manually constructed LLVM modules, without external declarations or custom call optimization.
+
+Production orchestration still selects/translates one CIL method; CIL call/callvirt, method resolution, reachability and multi-method orchestration remain deferred. The translator itself was not changed for this infrastructure stage. See the [6.1 report](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission) for lifecycle and verification evidence.
 
 ## Native verification
 

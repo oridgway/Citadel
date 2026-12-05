@@ -5,10 +5,9 @@ using System.Text;
 namespace Citadel.Compiler;
 
 /// <summary>Emits typed basic blocks with supported integer, floating-point or void returns.</summary>
-public sealed class LlvmEmitter
+public sealed partial class LlvmEmitter
 {
     private readonly StringBuilder output;
-    private readonly HashSet<string> functionNames = new HashSet<string>(StringComparer.Ordinal);
     private readonly Dictionary<string, (LlvmType Type, string? Block)> definitions = new Dictionary<string, (LlvmType Type, string? Block)>(StringComparer.Ordinal);
     private readonly List<LlvmValue> parameters = new List<LlvmValue>();
     private readonly SortedDictionary<string, string> intrinsicDeclarations = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -175,33 +174,34 @@ public sealed class LlvmEmitter
 
     public void BeginFunction(string name, LlvmSignatureType result, params LlvmSignatureType[] parameterTypes)
     {
-        LlvmType resultType = result.Type;
         if (this.functionOpen)
         {
             throw new InvalidOperationException("Complete the current function before starting another.");
         }
 
-        LlvmEmitter.ValidateFunctionName(name);
-        ArgumentNullException.ThrowIfNull(parameterTypes);
-        if (resultType != LlvmType.Void && resultType != LlvmType.I1 && resultType != LlvmType.I8 && resultType != LlvmType.I16 && resultType != LlvmType.I32 && resultType != LlvmType.I64 && resultType != LlvmType.Float && resultType != LlvmType.Double)
+        LlvmFunctionSignature signature = new LlvmFunctionSignature(result, parameterTypes);
+        LlvmFunction function = this.ReserveFunction(name, signature);
+        this.BeginFunction(function);
+    }
+
+    public void BeginFunction(LlvmFunction function)
+    {
+        if (this.functionOpen)
         {
-            throw new ArgumentOutOfRangeException(nameof(resultType), "Only supported integer, floating-point and void function returns are supported.");
+            throw new InvalidOperationException("Complete the current function before starting another.");
         }
 
-        foreach (LlvmSignatureType parameter in parameterTypes)
+        this.ValidateFunction(function);
+        if (this.definedFunctions.Contains(function.Name))
         {
-            LlvmType parameterType = parameter.Type;
-            if (parameterType != LlvmType.I1 && parameterType != LlvmType.I8 && parameterType != LlvmType.I16 && parameterType != LlvmType.I32 && parameterType != LlvmType.I64 && parameterType != LlvmType.Float && parameterType != LlvmType.Double)
-            {
-                throw new ArgumentOutOfRangeException(nameof(parameterTypes), "Parameters must have a supported non-void type.");
-            }
+            throw new InvalidOperationException("A reserved function can only be defined once.");
         }
 
-        if (!this.functionNames.Add(name))
-        {
-            throw new InvalidOperationException($"Function '{name}' has already been defined.");
-        }
-
+        LlvmSignatureType result = function.Signature.ReturnType;
+        IReadOnlyList<LlvmSignatureType> parameterTypes = function.Signature.ParameterTypes;
+        LlvmType resultType = result.Type;
+        string name = function.Name;
+        this.currentFunction = function;
         this.definitions.Clear();
         this.blocks.Clear();
         this.currentBlock = "entry";
@@ -215,7 +215,7 @@ public sealed class LlvmEmitter
         this.terminated = false;
         this.functionOpen = true;
         this.output.Append("\ndefine ").Append(LlvmEmitter.FormatExtension(result.Extension)).Append(LlvmEmitter.FormatType(resultType)).Append(" @").Append(name).Append('(');
-        for (int index = 0; index < parameterTypes.Length; index++)
+        for (int index = 0; index < parameterTypes.Count; index++)
         {
             if (index != 0)
             {
@@ -824,6 +824,7 @@ public sealed class LlvmEmitter
         }
 
         this.output.Append("}\n");
+        this.definedFunctions.Add(this.currentFunction.Name);
         this.functionOpen = false;
     }
 
@@ -832,6 +833,11 @@ public sealed class LlvmEmitter
         if (this.functionOpen)
         {
             throw new InvalidOperationException("Complete the current function before retrieving IR.");
+        }
+
+        if (this.functions.Count != this.definedFunctions.Count)
+        {
+            throw new InvalidOperationException("Every reserved function must be defined before retrieving module IR.");
         }
 
         if (this.intrinsicDeclarations.Count == 0)

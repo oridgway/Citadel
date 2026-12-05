@@ -6,6 +6,8 @@ Significant user-facing changes are recorded here. Detailed implementation and v
 
 ### Added
 
+- Typed LLVM function signatures/handles, reservation and direct call emission infrastructure; production CIL calls remain pending.
+
 - Integer and floating-point comparisons, conditional/unconditional branches, and compatible cyclic control flow.
 - Structural control-flow graph construction, cross-path stack validation and definite local initialization analysis.
 - Typed cross-block evaluation value transport, including loop-carried values.

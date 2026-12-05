@@ -1,0 +1,180 @@
+# DI-01 — Verification performance investigation
+
+Investigation date: 2026-12-05. No production changes, permanent instrumentation, parallelization changes, caching or batching were implemented. Approved testing decisions remain unchanged. Baseline: **5,222 passing tests per .NET runner configuration**.
+
+## Method and environment
+
+Reused the complete 6.2.2 Debug/Release TRX reports; did **not** repeat either complete suite. Parsed per-test durations, timestamps, classes and source traits. Ran ordinary verification separately and profiled two bounded Debug samples. Temporary instrumentation measured test-helper/tool boundaries, recorded commands and SHA-256 input hashes, then was removed; all four helper files were restored byte-for-byte and rebuilt. No test assertions, iteration counts or seeds changed.
+
+| Item | Observed configuration |
+|---|---|
+| CPU | AMD Ryzen 5 7600X, 6 physical cores / 12 logical processors; affinity 0–11; instrumented .NET process reports 12 processors |
+| Memory | 31.1 GiB installed; approximately 16.2 GiB available during investigation; 8 GiB swap, approximately 2 MiB used |
+| Host | Linux x86-64; Fedora toolchain |
+| .NET | SDK 10.0.115; Microsoft.NETCore.App 10.0.15 |
+| LLVM / Clang | 21.1.8 / Fedora Clang 21.1.8-6.fc43; optimized LLVM build |
+| Test stack | xUnit 2.9.3, VS adapter 3.1.4, Microsoft.NET.Test.Sdk 17.14.1 |
+| Scheduling | No repository CollectionBehavior/Collection configuration, xunit.runner.json, runsettings parallel override or explicit maximum found; observed peak: 12 simultaneous test intervals |
+| Build | Three existing projects, `dotnet build -m:1`; Debug and Release; test commands use `--no-build` |
+| Managed native fixture | Test-project AfterTargets=Build invokes the existing input project with Optimize=true into configuration-specific NativeFixture/ and intermediate directories |
+
+`-m:1` restricts MSBuild project scheduling, not xUnit's in-assembly collection scheduling: the existing commands already execute tests concurrently. The native fixture's managed Optimize=true setting and the .NET runner configuration are separate from NativeOptimization.Debug/Release/ReleaseSmall. Those native configurations retain respectively unoptimized IR/backend O0, default<O2>/backend O2 and default<Os>/backend O2.
+
+## Category and class costs
+
+These historical durations are **cumulative test durations** and **category execution spans**, not independent category-command runtimes. Spans run from the first category test start to its last finish, overlap other categories, and include scheduling gaps. Source-trait classification was cross-checked against the 1,717-case ordinary filter run; the three Native-trait methods in LlvmSwitchTests are included in Native.
+
+| Category | Cases | Debug cumulative / span | Release cumulative / span |
+|---|---:|---:|---:|
+| Ordinary compiler/structural | 1,717 | 2.857 s / 13.721 s | 3.369 s / 16.928 s |
+| Native | 1,932 | 213.128 s / 33.823 s | 233.073 s / 30.288 s |
+| CortexM7 | 1,573 | 218.783 s / 218.884 s | 228.116 s / 228.223 s |
+| Total cumulative | 5,222 | 434.768 s | 464.558 s |
+
+The historical CLI reports test-execution durations of 3m49s Debug and 3m53s Release. TRX host start-to-finish intervals, including startup, are 233.793 s and 238.010 s. These are not fresh shell wall-clock measurements. The earlier milestone records builds of 5.38 s Debug and 10.55 s Release; those incremental timings are workload-dependent.
+
+Largest classes by cumulative duration:
+
+| Class | Cases | Debug | Release |
+|---|---:|---:|---:|
+| CortexM7CodegenTests | 1,573 | 218.78 s | 228.12 s |
+| BranchDifferentialTests | 393 | 19.45 s | 30.13 s |
+| DoubleConstantDifferentialTests | 6 | 11.87 s | — |
+| Integer64DifferentialTests | 39 | 11.12 s | 11.75 s |
+| IntegerConversionDifferentialTests | 69 | 11.24 s | 10.40 s |
+| SaturationDifferentialTests | 54 | — | 10.76 s |
+
+A dash means not included in that configuration's top-class extract, not zero execution. Six constant tests are expensive because each loops over constants and compiles separate native libraries, rather than because numerical checks themselves are slow. Native classes overlap and are not the present full-run critical path.
+
+Fresh representative measurements, with `/usr/bin/time -v` around the command:
+
+| Selection | Passed | Test interval span | Shell wall | User + system CPU | Maximum RSS reported |
+|---|---:|---:|---:|---:|---:|
+| Ordinary Debug, restored helpers | 1,717 | 0.639 s | 4.26 s | 7.10 s | 328 MiB |
+| Ordinary Release | 1,717 | 0.657 s | 4.21 s | 6.96 s | 319 MiB |
+| IntegerDifferentialTests, instrumented Debug | 9 | 0.547 s | 3.55 s | 4.28 s | 158 MiB |
+| ARM blocks + typed calls, instrumented Debug | 63 | 7.395 s | 10.43 s | 13.88 s | 183 MiB |
+
+The native sample preserves 10,000 seeded random inputs per case plus existing boundaries and all three native optimizations. ARM samples preserve all cases/optimizations in the two selected methods. Ordinary execution is comparable across runners; startup/discovery dominates its command time. Full-run Release was slightly slower, so switching runner configuration alone is not an established speedup.
+
+## Toolchain and phase measurements
+
+Temporary LlvmToolchain timing surrounded synchronous Run, including executable lookup, process startup, stream capture and exit wait. File hashing preceded that timer. Times below are **end-to-end invocation latencies**, not child CPU times. Logging/hashing add some unquantified instrumentation overhead; these are small warm samples, not universal per-tool costs.
+
+| Stage | Native sample: count / cumulative time | ARM sample: count / cumulative time |
+|---|---:|---:|
+| LLVM assembly, llvm-as | 9 / 67.3 ms | 63 / 414.0 ms |
+| LLVM verification, opt | 15 / 135.2 ms | 105 / 834.4 ms |
+| LLVM optimization, opt | 6 / 56.4 ms | 42 / 368.9 ms |
+| Native object generation, llc | 9 / 80.6 ms | 63 / 602.1 ms |
+| Native linking, clang | 9 / 115.6 ms | — |
+| C reference object generation, clang | — | 36 / 570.8 ms |
+| C reference LLVM emission, clang | — | 36 / 501.1 ms |
+| LLVM disassembly, llvm-dis | — | 63 / 407.8 ms |
+| ARM disassembly, llvm-objdump | — | 183 / 1,206.8 ms |
+| ELF inspection, llvm-readelf | — | 183 / 1,183.5 ms |
+| Undefined symbols, llvm-nm | — | 183 / 1,104.2 ms |
+| **All external invocations** | **48 / 455.0 ms** | **957 / 7,193.7 ms** |
+
+For the nine native fixtures:
+
+- Citadel IR generation plus the helper's second assembly load/selection/symbol calculation: **54.9 ms** total; median **0.744 ms**, maximum **49.1 ms**, reflecting a large first-use cost. Pure IR generation was not isolated from those helper operations.
+- Compilation through native module construction: **539.6 ms** total, including the toolchain timings above; these nested measurements must not be added together.
+- NativeLibrary.Load: **0.412 ms** total.
+- Load-to-dispose activity: **12.6 ms** total, an **upper bound** on numerical execution including delegate lookup, managed reference execution, random input generation, assertions and reporting. Pure numerical loop time was not isolated. Compilation/loading accounts for about 97.7% of compilation-plus-active time in this sample.
+
+Debug-native compilation launches four tools per fixture; optimized-native compilation launches six, including verification before and after optimization. The common ARM comparison path launches ten/twelve tools respectively, including six object-inspection commands for its two objects. These are source-derived pipeline counts, not a measured full-suite invocation census. Cases that compile several fixtures or inspect several functions launch more. Full-suite per-tool counts/times were deliberately not collected by another complete run.
+
+## Concurrency and resource observations
+
+CortexM7CodegenTests is one partial class across eleven source files. Partial files do not create separate xUnit collections: timestamp analysis shows its cases serialize, with cumulative duration almost equal to its span. It accounts for approximately 95–98% of full test-execution wall time.
+
+The complete Debug timeline has exactly one active test for **195.60 s**; Release, **203.45 s**. Both peak at 12 active tests early in the run. Cumulative duration divided by the overall test interval span is approximately 1.9–2.0 active tests on average. These are scheduling observations, **not CPU utilization measurements**: a test can be blocked awaiting a child process.
+
+Measured whole-job CPU usage is 120% for the native sample and 133% for the ARM sample (roughly 1.20/1.33 logical processors averaged over command wall time), including runner startup and descendants. Ordinary commands use about 166%. No reliable historical full-suite CPU, aggregate process-tree peak memory, process-contention curve or isolated child CPU census was available. The Linux post-exit Process.TotalProcessorTime probe failed and was removed; its nine failed instrumentation cases are excluded from all valid measurements. The corrected sample passed all nine.
+
+This evidence points to serialized work and repeated process launches, not MSBuild limiting test concurrency. Raising the global xUnit thread count alone cannot parallelize the cases in that one collection. Twelve logical CPUs do not imply twelve physical cores or linear throughput; benchmark bounded 2/4/6-worker scheduling before considering more workers. Single-process RSS figures above are not a sum of simultaneous runner/linker/compiler memory. Samples do not establish that arbitrary concurrency is memory-safe.
+
+Before splitting collections, retain per-test GUID directories and local emitter/compiler/mangler/metadata ownership. Existing NativeModule owns its handle and artifact directory; delegates must not survive disposal. Fixture construction/disposal, failure/timeout/cleanup tests and output capture need independent ownership. Culture-changing tests restore their execution-context culture; do not replace this with process-global environment/current-directory changes. Static readonly opcode arrays expose mutable arrays and must remain unmodified. No production shared cache or process-global mutable compiler was found in this inspection.
+
+## Duplicate work and reuse opportunities
+
+**Measured within a test directory:** the ARM sample contains **252 redundant inspection invocations**: 84 each of objdump, readelf and nm, costing **1.561 s**, about 21% of the ARM sample's test interval. Typed-call tests run Inspect inside a per-symbol loop, repeatedly reading unchanged method.o/reference.o. Capture the complete object outputs once and parse every required symbol from them. Keep all per-function architecture, instruction, dependency, relocation and size assertions. This needs only artifact-scoped reuse, not a general cache.
+
+**Source-derived count plus direct duplicate probes:** the common VerifiesArmCodeAndComparesClang theory has **765 cases**, 255 per native optimization. Each compiles the same complete ArithmeticReference.c, with only three compiler flag sets. Six direct compilations, twice per flag set in distinct temporary directories, produced identical SHA-256 object hashes within each pair:
+
+| Reference flags | Two measured command times |
+|---|---:|
+| O0 | 36.4 / 37.9 ms |
+| O2 | 62.2 / 79.7 ms |
+| Os | 64.1 / 65.8 ms |
+
+Sharing an immutable reference object per exact configuration could remove **762** compilations in this theory. Applying these pair means estimates **44 s per runner** saved before contention and other costs; this is an extrapolation, not an implemented or measured suite speedup. Other ARM reference paths need separate keys and evidence.
+
+The native sample repeats equivalent assembly/verification work across optimization axes; byte-identical optimized outputs also occur for trivial methods. Across all tools it has 21 excess matching command/input-hash combinations; the ARM sample has 456. These are opportunities to inspect, not permission to remove checks: identical outputs from different optimization paths still verify independent configurations. NativeCompilerTests also intentionally compiles Add twice to verify independent module ownership; that duplication must remain.
+
+Sharing compiled native fixtures can help genuinely repeated methods across compatible tests, but requires immutable complete input/target/flags/toolchain identity, synchronized construction and explicit lease/disposal semantics. Preserve independent frontend translation and negative/lifecycle tests. Do not assume a method selector or symbol uniquely identifies its body. No persistent cache is proposed for initial implementation.
+
+Batching independent functions into one LLVM module/shared library may reduce assembly/link/load overhead, especially constant loops. It also changes optimizer visibility, inlining/internalization, symbol interposition, ABI boundaries, module lifetime and fault isolation. It may hide defects previously exposed by separate compilation. Keep standalone compilation regressions and full native optimization coverage; benchmark a narrow test-only prototype only after review. Production multi-method compilation is not a prerequisite or authorized work here.
+
+## Recommended verification profiles
+
+Profiles are recommendations, not changes to approved milestone completion requirements. Build the selected configuration before using --no-build; stale binaries invalidate results.
+
+| Profile | Commands after build | Purpose and measured/estimated cost |
+|---|---|---|
+| Quick | `dotnet test -m:1 --no-build --filter 'Category!=Native&Category!=CortexM7'` | Ordinary compiler, diagnostics and structural feedback during edits; 1,717 cases, approximately 4.3 s command wall on this host |
+| Standard | `dotnet test -m:1 --no-build` | All ordinary/native/ARM cases in one runner, default Debug; daily integration/pre-review feedback; historical test execution approximately 3m49s, plus startup/build |
+| Full | Standard commands in both Debug and Release, with corresponding builds | Compiler milestone completion under AGENTS.md, broad infrastructure/ABI/toolchain changes and final release verification; historical test execution totals approximately 7m42s, plus startup/build |
+
+Release Standard is an acceptable explicit alternative for reproducing configuration-specific failures, not a proven faster default. Standard/Full retain **NativeOptimization.Debug, Release and ReleaseSmall** in every native differential selection. Quick is not evidence of native correctness. Documentation-only work can use diff/link checks as appropriate. Add targeted affected tests during development without treating them as a replacement for required Full verification.
+
+Current Category=Native includes differential tests, ABI/toolchain/lifecycle checks and three top-level switch tests; Category=CortexM7 covers the large codegen class. Untagged ArmObjectReportTests, Binary32AssertTests, Binary64AssertTests and NativeFixtureTests are parser/assertion/metadata checks and remain Quick; namespaces/directories are not reliable filters. Proposed additive traits: `Verification=Ordinary|NativeDifferential|Toolchain|CortexM7Codegen` and, where useful, `Requires=LLVM|Clang|NativeExecution`. Audit all process-launching methods and preserve existing Category aliases/counts. No trait change is necessary to use today's three broad profiles.
+
+## Priorities, expected benefits and implementation stages
+
+| Priority / proposed stage | Opportunity | Benefit and correctness conditions |
+|---|---|---|
+| 1 — Small test-helper change | Capture object inspection output once per unchanged artifact; parse per symbol | Measured avoidable cost: 1.56 s in 63-case sample. Low risk if every existing assertion still runs; invalidate after rewriting an object. Full-suite gain not measured. |
+| 2 — Scoped immutable reference fixture | Share ArithmeticReference.c objects per target/FPU/ABI/flags/compiler/source identity within one runner | Estimated 44 s per runner in the 765-case theory. Keep all per-method inspections and separate O0/O2/Os objects; fail construction visibly; deterministic ownership/cleanup. No persistent cache. |
+| 3 — Scheduling experiment | Split ARM domains into real independent test classes/collections, and shard the 765-case theory by stable domains; trial bounded worker counts | Biggest wall-time opportunity. Idealized ARM-only bound: 219/4 ≈55 s with four perfectly balanced workers; this is not a speedup forecast. CPU/tool startup contention and simultaneous native work raise it. Require identical case/seed counts, multiple successful runs and peak process-tree memory measurements before choosing defaults. |
+| 4 — Targeted reuse/batching review | Native fixture sharing or narrowly scoped multi-function test modules; investigate process consolidation | Benefit unknown beyond the compilation-dominant sample. Preserve standalone defect detection, ABI/visibility and native module lifetime. Do not simply remove verification passes: any consolidated pipeline must preserve checks before/after optimization and relevant serialization round trips. Review before implementation. |
+| Cross-cutting | Document profiles and add precise additive traits | Standard halves runner configurations relative to Full for appropriate intermediate feedback, without changing Full milestone policy. Avoid repeated equivalent complete runs; preserve final required verification. |
+
+Do not add these estimated savings together: parallelism changes the critical path and contention, and reuse removes work that scheduling would otherwise overlap. Do not reduce numerical iterations, boundaries, reproducible seeds, native optimization coverage or unsupported-input checks.
+
+## Evidence, limitations and completion
+
+Sources: [testing decisions](../decisions/TESTING.md), [toolchain decisions](../decisions/TOOLCHAIN.md), [6.2.2 baseline](../milestones/06-static-method-calls.md#milestone-622--exact-cil-method-resolution), [test project](../../tests/Citadel.Tests/Citadel.Tests.csproj), [LLVM pipeline](../../tests/Citadel.Tests/Native/LlvmCompilation.cs), [native compilation](../../tests/Citadel.Tests/Native/NativeCompiler.cs), [native lifetime](../../tests/Citadel.Tests/Native/NativeModule.cs), [ARM comparison/inspection](../../tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.cs) and [typed-call inspections](../../tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.Calls.cs).
+
+Raw existing reports: milestone622-debug.trx and milestone622-release.trx. New ignored reports: di01-native-final.trx, di01-arm.trx, di01-quick-release.trx and di01-restored-quick.trx, under tests/Citadel.Tests/TestResults. Local raw timers/hash summaries are under /tmp/di01; these transient files are not required project infrastructure. Commands used the ordinary filter above and FullyQualifiedName selections for IntegerDifferentialTests, TypedCallsPreserveArmDefinitionsCallSitesAndInternalTargets and BasicBlocksUseVerifiedArchitectureStorageAndBranching.
+
+This is a single-host investigation with small warm samples, not a statistically controlled benchmark or a tested concurrency optimization. Exact full-suite invocation counts, separate launch versus tool-computation time, pure numerical-loop time and full-run resource measurements remain unavailable. Instrumentation overhead and machine load were not independently calibrated. Final restored build passed with zero warnings/errors; restored ordinary tests passed 1,717/1,717; diff/Markdown link checks passed. Only this report is retained. No approved decision, production source, test setting or test is changed. Stop at DI-01; no Milestone 6.3 work or release tag.
+
+## DI-02 — Verification profiles and development policy
+
+Implemented under A-63 through A-65. The DI-01 investigation above remains historical evidence; the proportionate policy in AGENTS.md and the profiles below now govern routine development and milestone completion.
+
+| Command | Behaviour |
+|---|---|
+| `./scripts/test.sh` or `./scripts/test.sh quick` | Build Debug, then run ordinary tests with `Category!=Native&Category!=CortexM7` |
+| `./scripts/test.sh standard` | Build Debug, then run the complete suite once |
+| `./scripts/test.sh full` | Build/test Debug, then build/test Release, stopping on the first failure |
+| `./scripts/test.sh quick --configuration Release` | Build Release, then run ordinary tests; Standard also accepts this override |
+
+The executable Bash script accepts `-c` as a configuration alias and `-h`/`--help` for usage. Quick/Standard default to Debug; Full rejects configuration overrides. Invalid, missing or duplicate arguments exit 2 before invoking dotnet. Each build targets Citadel.slnx with `-m:1`; each test targets that solution/configuration with `--no-build`. The script resolves and enters its own repository root, so invocation by path works from other working directories, including paths containing spaces. Build/test failures preserve their nonzero status and prevent subsequent commands. Existing categories and native optimization configurations are unchanged.
+
+AGENTS.md now requires focused checks during incremental work, native/target verification for relevant semantic/ABI/code-generation changes, escalation for shared infrastructure or uncertain risk, and Full at major compiler milestone boundaries, before releases and wherever risk warrants it. Documentation-only changes use appropriate diff/link checks. Quick is not native correctness evidence; targeted selections remain independently available.
+
+Repository-level Directory.Build.props sets `SatelliteResourceLanguages` to `en;en-GB;en-US`. This filters copied satellite resources, not CultureInfo functionality or compiler formatting behaviour. English fallback resources remain in the main assemblies. Invariant globalization is not enabled; culture-independence assertions and non-English test cultures are retained.
+
+Verification performed:
+
+- `bash -n scripts/test.sh` passed; executable mode is 755. A temporary PATH-injected dotnet stub passed **33 controlled cases** covering defaults, both configuration spellings, every profile, exact command order/filter arguments, help/invalid inputs, outside-root invocation, a repository path with spaces, and failure at every build/test position. Status 41 was preserved and later commands were not invoked. Temporary harness: /tmp/di02/check-script.py; no stubs or test instrumentation are retained in the repository.
+- Real `./scripts/test.sh quick`: build passed, zero warnings/errors; **1,717 passed**, zero failures/skips. Real Release Quick invoked by absolute path from /tmp: build passed, zero warnings/errors; **1,717 passed**, zero failures/skips.
+- `dotnet test Citadel.slnx -m:1 --no-build --configuration Debug --list-tests` and the Release equivalent each discovered **5,222 cases**, retaining native Debug/Release/ReleaseSmall variants. Count cases rather than unique display labels: existing theories sometimes render distinct inputs with the same display string. Combined with the exact unfiltered Standard/Full stub traces, this verifies complete selection per applicable runner without executing comprehensive suites.
+- Targeted Debug `FullyQualifiedName~Culture`: **5 passed**, zero failures/skips; both Quick runs additionally executed all existing ordinary culture-specific assertions, including French, Arabic and Turkish cases.
+- Evaluated MSBuild properties confirm the exact language allowlist and an unset InvariantGlobalization property. A fresh isolated Debug build using `--artifacts-path /tmp/di02/artifacts` succeeded; output contained **zero satellite resource DLLs**, hence none outside the English allowlist, although localized French resources exist in the source NuGet packages. Its four NU1900 warnings report unavailable NuGet vulnerability-audit network access, not compilation errors. Existing normal Debug/Release output inventories likewise contain no satellite resource DLLs. No globalization setting or test assertion was changed.
+- Documentation links/whitespace and `git diff --check` passed. The approved decision files and original DI-01 report text were preserved; no production/test source, traits, numerical coverage, optimization settings or parallelization changed.
+
+Standard and Full were **not executed against the real comprehensive suites** for DI-02; their orchestration was checked with stubs and their complete selections with discovery. ShellCheck was unavailable; Bash syntax and controlled execution checks were used. No ARM artifact reuse, caching, fixture batching, release tag or Milestone 6.3 work is introduced. Files added: scripts/test.sh and Directory.Build.props. Files updated: AGENTS.md and this appended implementation section.

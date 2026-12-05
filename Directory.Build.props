@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <SatelliteResourceLanguages>en;en-GB;en-US</SatelliteResourceLanguages>
+  </PropertyGroup>
+</Project>

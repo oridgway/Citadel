@@ -78,17 +78,21 @@ Do not introduce custom optimization or target-specific instruction selection wi
 
 Follow [TESTING.md](docs/decisions/TESTING.md), including T-01 through T-10. Test new instructions and relevant boundaries, reject unsupported functionality explicitly, verify LLVM IR, preserve regression coverage, use reproducible seeds, and report only verification actually performed. Desktop execution does not replace target verification. Never weaken tests merely to make an implementation pass.
 
-For completed compiler implementation milestones, run the existing Debug and Release verification commands (adjust scope for documentation-only changes):
+Select verification proportionately under A-63 through A-65. Use focused positive, negative, boundary and regression tests during incremental implementation. Do not repeat comprehensive regression suites after every intermediate source edit. Escalate scope for shared infrastructure changes or uncertain regression risk.
 
-```bash
-dotnet build -m:1
-dotnet test -m:1 --no-build
+Use the standardized profiles, which build each corresponding configuration before testing and stop on the first failure:
 
-dotnet build -c Release -m:1
-dotnet test -c Release -m:1 --no-build
+| Command | Scope and intended use |
+|---|---|
+| `./scripts/test.sh` or `./scripts/test.sh quick` | Ordinary compiler, metadata, diagnostic and structural checks; default during routine development |
+| `./scripts/test.sh standard` | Complete ordinary, native differential and Cortex-M7 suite in one .NET runner; integration checks and changes affecting native semantics, ABI or code generation |
+| `./scripts/test.sh full` | Complete suite in both Debug and Release runners; required at major compiler milestone boundaries, before releases and whenever regression risk warrants comprehensive verification |
 
-git diff --check
-```
+Quick and Standard default to Debug; use `--configuration Release` (or `-c Release`) for an explicit Release runner. Full always uses both configurations and rejects a configuration override. The script works from any working directory when invoked by its path; `--help` shows usage. Targeted `dotnet test --filter ...` selections remain available independently; build the matching configuration first.
+
+Quick does not establish native execution or target-specific correctness. Native differential and target-specific checks are required when changes affect those areas. Standard and Full preserve all existing native Debug, Release and ReleaseSmall optimization configurations independently of the .NET runner choice. Do not weaken assertions, numerical iterations, boundary coverage or reproducible seeds to shorten verification.
+
+For documentation-only changes, use appropriate documentation/diff checks. Always run `git diff --check` before completion and report exactly what was executed and what was not. See the [verification profile implementation and evidence](docs/development/verification-performance.md#di-02--verification-profiles-and-development-policy).
 
 ## Documentation responsibilities
 

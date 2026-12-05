@@ -32,3 +32,47 @@ Native differential tests initially execute generated x86-64 code through native
 ### A-13 — Floating-point comparison
 
 Basic floating-point differential tests compare exact binary32 representations, including signed zero. NaN results are equivalent when both results are NaN, without requiring identical payloads or signs. Do not use numerical tolerances for basic arithmetic.
+
+### A-63 — Proportionate verification
+
+- Select verification scope according to the functionality changed and its potential regression impact.
+- Use focused tests during incremental implementation and debugging.
+- Do not require comprehensive regression execution following every intermediate source modification.
+- Require appropriate positive, negative, boundary and regression coverage for all newly implemented functionality.
+- Require native differential and target-specific verification when changes affect native execution semantics, ABI or code generation.
+- Require comprehensive verification at major compiler milestone boundaries and before releases.
+- Escalate verification scope when changes affect shared infrastructure or when regression risk is uncertain.
+- Do not remove, weaken or reduce existing test coverage to improve execution performance.
+- Distinguish tests executed from tests not executed in implementation reports.
+- Preserve A-03, A-12 and A-13.
+
+Verification scope should be proportionate to the change, without compromising the correctness requirements of the project.
+
+### A-64 — Standardized verification profiles
+
+- Provide standardized Quick, Standard and Full verification profiles.
+- Quick executes ordinary compiler, metadata, diagnostic and structural regression tests using one .NET runner configuration.
+- Standard executes the complete ordinary, native differential and target-specific regression suite using one .NET runner configuration.
+- Full executes the complete regression suite using both Debug and Release .NET runner configurations.
+- Preserve all supported native optimization configurations within applicable native verification.
+- Use the Debug .NET runner by default for Quick and Standard unless concrete requirements justify an alternative.
+- Build the corresponding runner configuration before executing tests against it.
+- Permit targeted test selections independently of the standardized profiles.
+- Ensure failed builds or tests cause verification commands to fail.
+- Do not treat Quick verification as evidence of native execution or target-specific correctness.
+- Preserve A-03, A-15 and A-63.
+
+### A-65 — Verification infrastructure efficiency
+
+- Prefer measured verification performance improvements over speculative optimization.
+- Eliminate redundant test preparation, compilation and artifact inspection where equivalent verification guarantees can be preserved.
+- Permit parallel execution of independent tests with appropriate resource and ownership constraints.
+- Permit reuse of immutable test artifacts within a verification run when their complete relevant identities are established.
+- Preserve independent reference implementations and meaningful compiler isolation tests.
+- Preserve numerical iteration counts, randomized seeds, boundary coverage and native optimization configurations.
+- Do not permit artifact reuse to conceal compilation failures, stale results or native ownership defects.
+- Benchmark significant infrastructure changes and verify preservation of existing test coverage.
+- Defer persistent compilation caches and complex fixture-sharing mechanisms until demonstrated requirements justify them.
+- Preserve A-03, A-12, A-13, A-16 and A-63.
+
+Optimize the cost of verification, not away the verification itself.

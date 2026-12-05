@@ -117,3 +117,41 @@ Citadel supports multiple managed compilation inputs without adopting the .NET r
 - Preserve A-01, A-35, A-36, A-41, A-59, A-60 and A-61.
 
 Compilation is an all-or-nothing operation. Intermediate implementation progress must not be confused with successful compilation.
+
+### A-72 — Unified production program compilation
+
+**Decision: Option B — Unified program compilation pipeline.**
+
+- Use completed CilProgramAnalysis as the authoritative semantic input to production compilation.
+- Use the same production compilation pipeline for single-method and multi-method programs.
+- Preserve existing root assembly entry-method selection semantics.
+- Complete reachable-program semantic analysis before LLVM function emission.
+- Validate target-specific lowering eligibility for every reachable method before emitting any function bodies.
+- Compile the complete reachable program into one LLVM module.
+- Emit only methods discovered through structural reachability.
+- Reuse completed method analyses without repeating semantic analysis or call resolution during lowering.
+- Preserve all-or-nothing compilation and publish no partial LLVM IR following failure.
+- Preserve existing call-free compilation behaviour and public compiler API compatibility.
+- Do not introduce separate single-method and multi-method production compilation pipelines.
+- Preserve A-36, A-41, A-42, A-59, A-62, A-69 and A-71.
+
+A single-method program is a reachable program containing one method. It does not require a fundamentally different compilation pipeline.
+
+### A-76 — Explicit CLI assembly references
+
+**Decision: Option A — Repeatable explicit reference arguments.**
+
+- Expose explicitly supplied reference assemblies through a repeatable CLI `--reference` option.
+- Accept one assembly path per occurrence.
+- Pass the collected reference paths to the existing compilation context creation API.
+- Preserve existing CLI invocation compatibility when no references are supplied.
+- Preserve explicit root assembly entry-method selection.
+- Apply existing assembly identity, duplicate input, ownership and dependency resolution rules.
+- Support paths containing spaces through conventional command-line argument handling.
+- Report invalid or missing reference inputs through the existing diagnostic infrastructure.
+- Do not introduce implicit framework, NuGet, filesystem or runtime assembly discovery.
+- Do not introduce reference-directory discovery, compilation manifests or project configuration at this stage.
+- Do not add separate native library linking or external symbol resolution.
+- Preserve A-08, A-59, A-60, A-61 and A-62.
+
+Assembly dependencies remain explicit compilation inputs. Convenience mechanisms must not undermine the closed assembly set or exact identity requirements.

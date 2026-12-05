@@ -156,7 +156,7 @@ public sealed class CilMethodResolverBoundaryTests
     }
 
     [Fact]
-    public void ResolutionDoesNotChangeCompilerOutputOrEnableProductionCalls()
+    public void ResolutionDoesNotChangeCallFreeOutputAndMissingDependenciesStillFail()
     {
         using MethodResolutionFixture fixture = new MethodResolutionFixture();
         Citadel.Compiler.Compiler compiler = new Citadel.Compiler.Compiler();
@@ -169,6 +169,9 @@ public sealed class CilMethodResolverBoundaryTests
         DiagnosticCollection diagnostics = new DiagnosticCollection();
         Assert.False(compiler.TryCompile(fixture.RootPath, "Example.Target::Caller", target, out string? ir, diagnostics));
         Assert.Null(ir);
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Message.Contains("call", StringComparison.OrdinalIgnoreCase));
+        Diagnostic missing = Assert.Single(diagnostics);
+        Assert.Equal("MTH002", missing.Id);
+        Assert.Equal(fixture.Caller.FullName, missing.MethodIdentity);
+        Assert.Equal(fixture.Instruction.Offset, missing.IlOffset);
     }
 }

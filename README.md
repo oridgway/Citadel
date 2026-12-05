@@ -43,7 +43,7 @@ bx lr
 
 Citadel is in early development and currently supports a growing subset of C# and ECMA-335 CIL.
 
-The compiler already supports primitive integer and floating-point operations, local variables, mutable arguments, comparisons, conditional branches, integral switches, loops within the supported instruction subset, and evaluation value transport across control-flow boundaries.
+The compiler already supports primitive integer and floating-point operations, local variables, mutable arguments, comparisons, conditional branches, integral switches, loops within the supported instruction subset, evaluation value transport across control-flow boundaries, and direct static calls across complete reachable programs.
 
 Citadel is not yet a complete production firmware toolchain. See the [supported features](docs/SUPPORTED.md) and [development roadmap](docs/ROADMAP.md) for current capabilities and planned functionality.
 
@@ -73,6 +73,8 @@ llvm-as Add.ll -o Add.bc
 opt -passes=verify -disable-output Add.bc
 llc Add.bc -mtriple=thumbv7em-none-eabihf -mcpu=cortex-m7 -mattr=+fp-armv8d16,-neon,-d32 -float-abi=hard -fp-contract=off -O2 -filetype=asm -o Add.s
 ```
+
+Compile accepts repeatable `--reference "path/to/library.dll"` options for explicit managed dependencies; it emits the selected entry and its reachable supported static callees in one LLVM module.
 
 Native generation, linking and firmware startup are not integrated into the CLI. See [current CLI capabilities](docs/SUPPORTED.md#cli) and [verification infrastructure](docs/ARCHITECTURE.md#native-verification) for details.
 

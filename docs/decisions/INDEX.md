@@ -90,6 +90,11 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-69 | [Method reachability](CONTROL-FLOW.md#a-69--method-reachability) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-70 | [Deterministic dependency traversal](CONTROL-FLOW.md#a-70--deterministic-dependency-traversal) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-71 | [Completed program analysis](CONTROL-FLOW.md#a-71--completed-program-analysis) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-72 | Unified production program compilation | [TOOLCHAIN.md](TOOLCHAIN.md#a-72--unified-production-program-compilation) |
+| A-73 | Program function reservation and symbol identity | [LLVM-EMISSION.md](LLVM-EMISSION.md#a-73--program-function-reservation-and-symbol-identity) |
+| A-74 | Static call lowering | [LLVM-EMISSION.md](LLVM-EMISSION.md#a-74--static-call-lowering) |
+| A-75 | Method preparation and lowering isolation | [LLVM-EMISSION.md](LLVM-EMISSION.md#a-75--method-preparation-and-lowering-isolation) |
+| A-76 | Explicit CLI assembly references | [TOOLCHAIN.md](TOOLCHAIN.md#a-76--explicit-cli-assembly-references) |
 
 ## Historical initial milestone scope
 

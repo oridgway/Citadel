@@ -32,15 +32,45 @@ public sealed class Compiler
                     return false;
                 }
 
-                SymbolMangler mangler = new SymbolMangler();
-                string symbol = mangler.Mangle(method);
-                LlvmEmitter emitter = new LlvmEmitter(target);
-                CilTranslator translator = new CilTranslator();
-                if (!translator.TryTranslate(method, symbol, emitter, diagnostics))
+                if (!new CilProgramAnalyzer().TryAnalyze(context, method, out CilProgramAnalysis? program, diagnostics))
                 {
-                    // Never retrieve IR from a failed translation. The entire
-                    // emitter, including any partial function, is discarded.
                     return false;
+                }
+
+                CilTranslator translator = new CilTranslator();
+                List<CilPreparedMethod> preparedMethods = new List<CilPreparedMethod>();
+                foreach (CilMethodAnalysis analysis in program!.Methods)
+                {
+                    if (!translator.TryPrepare(analysis, target, out CilPreparedMethod? prepared, diagnostics))
+                    {
+                        return false;
+                    }
+
+                    preparedMethods.Add(prepared!);
+                }
+
+                SymbolMangler mangler = new SymbolMangler();
+                LlvmEmitter emitter = new LlvmEmitter(target);
+                Dictionary<MethodDefinition, LlvmFunction> functions = new Dictionary<MethodDefinition, LlvmFunction>(ReferenceEqualityComparer.Instance);
+                HashSet<string> symbols = new HashSet<string>(StringComparer.Ordinal);
+                foreach (CilPreparedMethod prepared in preparedMethods)
+                {
+                    string symbol = mangler.Mangle(prepared.Analysis.Method);
+                    if (!symbols.Add(symbol))
+                    {
+                        diagnostics.Add(new Diagnostic("CMP003", $"Distinct canonical methods share generated symbol '{symbol}'.", prepared.Analysis.Method.Module.Assembly.Name.FullName, prepared.Analysis.Method.FullName));
+                        return false;
+                    }
+
+                    functions.Add(prepared.Analysis.Method, emitter.ReserveFunction(symbol, prepared.Signature));
+                }
+
+                foreach (CilPreparedMethod prepared in preparedMethods)
+                {
+                    if (!translator.TryTranslate(prepared, functions[prepared.Analysis.Method], functions, emitter, diagnostics))
+                    {
+                        return false;
+                    }
                 }
 
                 ir = emitter.GetIr();

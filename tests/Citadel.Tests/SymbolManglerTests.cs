@@ -237,6 +237,59 @@ public sealed class SymbolManglerTests
         Assert.Single(identities);
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void FullNameLosesAssemblyFlagsButSymbolsPreserveThem(bool retargetable, bool windowsRuntime)
+    {
+        using CompilationTestAssembly fixture = new CompilationTestAssembly();
+        AssemblyNameDefinition name = fixture.Assembly.Name;
+        string fullName = name.FullName;
+        string original = new SymbolMangler().Mangle(fixture.AddMethod);
+        name.IsRetargetable = retargetable;
+        name.IsWindowsRuntime = windowsRuntime;
+        Assert.Equal(fullName, name.FullName);
+        AssemblyNameDefinition fresh = new AssemblyNameDefinition(name.Name, name.Version);
+        fresh.IsRetargetable = retargetable;
+        fresh.IsWindowsRuntime = windowsRuntime;
+        Assert.Equal(retargetable ? fullName + ", Retargetable=Yes" : fullName, fresh.FullName);
+        string flagged = new SymbolMangler().Mangle(fixture.AddMethod);
+        Assert.NotEqual(original, flagged);
+        fixture.Assembly.Name = fresh;
+        Assert.Equal(flagged, new SymbolMangler().Mangle(fixture.AddMethod));
+        fixture.Assembly.Name = name;
+        name.IsRetargetable = false;
+        name.IsWindowsRuntime = false;
+        Assert.Equal(original, new SymbolMangler().Mangle(fixture.AddMethod));
+    }
+
+    [Fact]
+    public void FreshRetargetableNamesPreserveTheirExistingCanonicalEncoding()
+    {
+        using CompilationTestAssembly fixture = new CompilationTestAssembly();
+        fixture.Assembly.Name.IsRetargetable = true;
+        string identity = SymbolManglerTests.CreateExpectedAddIdentity(fixture);
+        string expected = "Arithmetic_Add__Int32_Int32_" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)).AsSpan(0, 8));
+        Assert.Equal(expected, new SymbolMangler().Mangle(fixture.AddMethod));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void SignatureAssemblyScopeFlagsAlsoDistinguishSymbols(bool retargetable, bool windowsRuntime)
+    {
+        using CompilationTestAssembly fixture = new CompilationTestAssembly();
+        AssemblyNameReference scope = new AssemblyNameReference("Scope", new Version(1, 0));
+        fixture.AddMethod.Parameters[0].ParameterType = new TypeReference("Example", "Value", fixture.Assembly.MainModule, scope);
+        string fullName = scope.FullName;
+        string original = new SymbolMangler().Mangle(fixture.AddMethod);
+        scope.IsRetargetable = retargetable;
+        scope.IsWindowsRuntime = windowsRuntime;
+        Assert.Equal(fullName, scope.FullName);
+        Assert.NotEqual(original, new SymbolMangler().Mangle(fixture.AddMethod));
+    }
+
     private static string CreateExpectedAddIdentity(CompilationTestAssembly fixture)
     {
         // Snapshot of the previous canonical field order for the fixture's Add.

@@ -148,3 +148,84 @@ Use strongly typed LLVM emission methods. The emitter must remain independent of
 - Do not introduce automatic inlining annotations, tail-call transformations, purity assumptions or custom call optimizations.
 - Keep CIL evaluation stack semantics, argument conversions and return conversions outside the LLVM emitter.
 - Preserve A-06, A-16, A-22, A-33 and A-55 through A-57.
+
+
+### A-73 — Program function reservation and symbol identity
+
+**Decision: Option B — Reserve every reachable function before emitting function bodies.**
+
+- Use one SymbolMangler and one LlvmEmitter per production compilation.
+- Assign a deterministic symbol and validated LLVM function signature to every reachable method.
+- Associate each canonical MethodDefinition identity with its reserved LlvmFunction handle.
+- Complete target-specific preparation and reserve every reachable function before beginning function body emission.
+- Emit method bodies in deterministic program discovery order.
+- Reuse existing typed function reservation, definition and call APIs.
+- Reject symbol collisions and inconsistent function identities rather than silently renaming or merging methods.
+- Never associate distinct canonical method definitions with the same reserved function.
+- Permit forward references, self-recursion and mutual recursion.
+- Do not require dependency-ordered emission, topological sorting or special recursive function reservation.
+- Do not manufacture external function declarations for unresolved or unsupported methods.
+
+**Supplementary decision: Option B — Extend existing symbol identity where necessary.**
+
+- Generated symbol identity must distinguish the assembly identity attributes recognized by CompilationContext and AssemblyIdentity.
+- Investigate discrepancies between Cecil's AssemblyName.FullName representation and the exact assembly identity used during resolution.
+- Extend the existing canonical symbol identity only where demonstrated necessary.
+- Preserve existing generated symbols for unaffected assembly and method identities.
+- Preserve deterministic symbol generation independently of assembly input order and method discovery order.
+- Retain collision detection across the entire production compilation.
+- Do not use metadata tokens, discovery-order suffixes or arbitrary renaming to resolve symbol identity conflicts.
+- Generated symbols remain compiler-internal identities rather than a stable native export ABI.
+
+Preserve A-10, A-55 through A-58, A-60, A-70 and A-72.
+
+All reachable function identities are established before body emission. Calls therefore reference registered functions independently of definition order or recursive relationships.
+
+### A-74 — Static call lowering
+
+**Decision: Option B — Shared representation conversion helpers.**
+
+- Lower reachable CIL call instructions using their retained CilResolvedCall records.
+- Identify call targets through canonical method identity and the associated reserved function handle.
+- Consume evaluation stack arguments in reverse parameter order while preserving declared argument ordering.
+- Convert evaluation representations to the callee's declared ABI signature representations using existing representation conversion rules.
+- Reuse or extract focused representation conversion helpers shared by method arguments, returns and call sites where their semantics are equivalent.
+- Normalize Boolean arguments and return values according to existing Boolean semantics.
+- Preserve signed and unsigned narrow integer truncation and extension behaviour.
+- Preserve exact integer widths and floating-point precision.
+- Preserve target-specific function signature attributes at both definitions and call sites.
+- Emit calls using the existing typed LlvmEmitter Call and CallVoid operations.
+- Convert non-Void call results into their required CIL evaluation representations.
+- Push no evaluation value for a Void call.
+- Preserve unrelated evaluation stack values.
+- Require concrete lowering state to agree with completed semantic analysis.
+- Do not introduce implicit numerical conversions, runtime dispatch or new type representations.
+- Do not duplicate existing representation conversion rules unnecessarily.
+- Do not implement physical register assignment, machine stack argument placement or register preservation independently of LLVM.
+- Do not introduce a general-purpose ABI lowering subsystem without a demonstrated requirement.
+- Preserve A-16, A-18, A-19, A-21, A-22, A-40, A-58 and A-67.
+
+Citadel expresses declared type semantics, evaluation representations and verified ABI signature requirements. LLVM remains responsible for the physical implementation of the target calling convention.
+
+### A-75 — Method preparation and lowering isolation
+
+**Decision: Option C — Explicit prepared method representation within the existing translator architecture.**
+
+- Retain CilTranslator as the authoritative implementation of concrete CIL method lowering.
+- Separate target-specific method preparation from function body emission.
+- Introduce a focused immutable prepared-method representation containing the completed CilMethodAnalysis and validated target-specific information required for lowering.
+- Retain the validated LLVM function signature, declared parameter and return types, and any additional preparation results required to avoid repeating validation during emission.
+- Associate prepared information with the target configuration for which it was validated.
+- Reject attempts to use prepared information with an incompatible target configuration.
+- Permit method lowering to consume prepared method information and an already reserved LlvmFunction.
+- Complete preparation of every reachable method before beginning production function body emission.
+- Reuse the existing method lowering implementation for standalone and multi-method compilation.
+- Preserve existing standalone translator compatibility for call-free methods through the same preparation and lowering implementation.
+- Keep function-local evaluation stack values, arguments, locals, blocks and transport storage isolated between method bodies.
+- Share only the compilation-wide function identity mapping and module-owned emitter infrastructure required for calls.
+- Do not repeat semantic analysis or method resolution during concrete lowering.
+- Treat disagreements between completed analysis, prepared signatures, reserved function identities and concrete lowering as internal compiler errors.
+- Do not introduce duplicate translation pipelines, speculative service abstractions or unnecessary component hierarchies.
+- Preserve A-02, A-06, A-33, A-36, A-40, A-55, A-58 and A-72 through A-74.
+
+Semantic analysis establishes what a method means. Preparation establishes whether and how it can be represented for the selected target. Lowering emits that prepared representation.

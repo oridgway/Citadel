@@ -1,10 +1,10 @@
 # Citadel — Supported features
 
-This is the authoritative production capability description through Milestone 6.4. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
+This is the authoritative production capability description through Milestone 6.5. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
 
 ## Method forms and types
 
-Compilation selects one ordinary static, non-generic managed CIL method with a body and default managed calling convention. Instance methods, generic declaring types/methods, constructors, synchronized methods, unmanaged exports, P/Invoke, runtime/internal/abstract methods, exception handlers and declaring types with static constructors are rejected. No calls or implicit type initialization are implemented.
+Compilation selects one root entry and emits its structurally reachable program of ordinary static, non-generic managed CIL methods with bodies and default managed calling convention. Instance methods, generic declaring types/methods, constructors, synchronized methods, unmanaged exports, P/Invoke, runtime/internal/abstract methods, exception handlers and declaring types with static constructors are rejected. Direct static calls are supported; implicit type initialization is not implemented.
 
 | Declared types | Evaluation | Natural storage |
 |---|---|---|
@@ -39,6 +39,7 @@ Long/short and dedicated forms are included where listed. Instruction recognitio
 | Integer truth branches | brtrue, brtrue.s, brfalse, brfalse.s |
 | Comparison branches | beq, bne.un, bgt/bgt.un, bge/bge.un, blt/blt.un, ble/ble.un, including .s forms |
 | Returns | ret for supported scalar/void signatures |
+| Static calls | call to exact eligible definitions in the root or explicitly supplied assemblies |
 | Switch | switch with an Int32 selector, ordered indexed cases and explicit default fall-through |
 
 Unsupported opcodes and malformed operands are rejected even in unreachable blocks. Structurally unreachable blocks are not emitted and receive no invented evaluation values. Reachability is structural; constant conditions do not prune paths. Unreachable switch operands still undergo structural validation; no LLVM handles or storage are allocated for unreachable blocks.
@@ -87,19 +88,19 @@ Nonidentity floating conversions and saturating floating-to-integer conversions 
 
 ## Unsupported functionality
 
-Production lowering does not yet support calls/whole-program reachability, integer division/remainder, floating remainder, checked arithmetic/conversions, exceptions, native integers, address-taking, indirect memory, fields, structures, objects/allocation, arrays, strings, generics, virtual dispatch, interfaces, hardware intrinsics or volatile/atomic memory access. Native exports, linking, firmware startup and runtime-library provisioning are not integrated. These limitations are tracked with stable identifiers in [DEFERRED.md](DEFERRED.md), not permanently excluded language features.
+Production lowering does not yet support instance/virtual/indirect/native calls, integer division/remainder, floating remainder, checked arithmetic/conversions, exceptions, native integers, address-taking, indirect memory, fields, structures, objects/allocation, arrays, strings, generics, virtual dispatch, interfaces, hardware intrinsics or volatile/atomic memory access. Native exports, linking, firmware startup and runtime-library provisioning are not integrated. These limitations are tracked with stable identifiers in [DEFERRED.md](DEFERRED.md), not permanently excluded language features.
 
 ## LLVM emitter infrastructure
 
 Milestone 6.1 adds immutable native function signatures, module-owned function handles, separate reservation/definition and typed direct Call/CallVoid emission. Manual LLVM modules can contain forward calls, previously defined callees and bounded recursion with exact native types and ABI attributes. All internally reserved functions must be defined before module retrieval.
 
-This is emitter infrastructure, not new production CIL support: call/callvirt translation and production multi-method compilation remain unsupported. Representative native/ARM caller-callee verification does not complete the broader ABI work planned for 6.6. See [Milestone 6.1](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission).
+Milestone 6.5 integrates this infrastructure into production static CIL call lowering; callvirt/calli remain unsupported. Representative native/ARM caller-callee verification does not complete the broader ABI work planned for 6.6. See [Milestone 6.1](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission).
 
 ## Compilation assembly inputs
 
-Milestone 6.2.1 provides CompilationContext with one root and zero or more explicit reference assemblies, canonical module/assembly instances and exact metadata identity resolution. Compiler.TryCompile retains its existing API and adds an overload accepting reference paths. It still selects/emits only one method from the root; production calls/multi-method orchestration are not supported yet.
+Milestone 6.2.1 provides CompilationContext with one root and zero or more explicit reference assemblies, canonical module/assembly instances and exact metadata identity resolution. Compiler.TryCompile retains its existing API and adds an overload accepting reference paths. It selects an entry from the root and emits all structurally reachable eligible methods into one module.
 
-Resolution is restricted to supplied identities, without version substitution or filesystem/framework discovery. Unresolved unused metadata references do not require runtime implementations to load/compile a supported root method. Invalid explicit references or conflicting identities fail the whole compilation. Input normalization, alias limitations, identity fields, ownership and diagnostics are documented in the [6.2.1 report](milestones/06-static-method-calls.md#milestone-621--compilation-assembly-context-and-explicit-dependencies). There is no CLI --reference option in this stage.
+Resolution is restricted to supplied identities, without version substitution or filesystem/framework discovery. Unresolved unused metadata references do not require runtime implementations to load/compile a supported root method. Invalid explicit references or conflicting identities fail the whole compilation. Input normalization, alias limitations, identity fields, ownership and diagnostics are documented in the [6.2.1 report](milestones/06-static-method-calls.md#milestone-621--compilation-assembly-context-and-explicit-dependencies). The CLI accepts repeatable `--reference <assembly-path>` arguments under A-76.
 
 ## Exact method resolution infrastructure
 
@@ -111,24 +112,30 @@ Generic instantiation/substitution, forwarding/exported indirection, inherited/v
 
 Milestone 6.3 supports Code.Call in context-aware CilMethodAnalyzer APIs. Whole-body checks resolve canonical targets, apply existing static-method eligibility and supported primitive signature rules, and retain immutable call-site signature/reachability snapshots. Reachable calls use existing evaluation-stack representations without implicit conversions; recursive identities do not trigger callee-body analysis. Existing context-independent APIs continue supporting call-free methods and reject calls without a resolution context.
 
-This adds semantic analysis infrastructure only. Production compilation still rejects calls with no partial LLVM IR. Native lowering, production multi-method compilation, callvirt/calli, instance/generic/native calls and target ABI expansion remain pending. See the [6.3 report](milestones/06-static-method-calls.md#milestone-63--static-call-semantic-analysis).
+Milestone 6.5 consumes this analysis for production static call lowering. callvirt/calli, instance/generic/native calls and target ABI expansion remain unsupported. See the [6.3 report](milestones/06-static-method-calls.md#milestone-63--static-call-semantic-analysis).
 
 ## Reachable-program analysis infrastructure
 
 Milestone 6.4 adds CilProgramAnalyzer over an explicit CompilationContext and canonical entry MethodDefinition. It iteratively discovers methods in deterministic breadth-first order, analyzes each once and follows structurally reachable retained call sites in original instruction order. Recursive/shared dependencies are supported. Calls in unreachable blocks remain subject to whole-body operand/eligibility validation without causing callee-body discovery; unrelated methods remain unanalyzed.
 
-The immutable CilProgramAnalysis retains the canonical entry, ordered completed analyses and reference-identity lookup. Failures return no partial program. Metadata identities borrow the context lifetime. No production pipeline, method selection, symbol, ABI, LLVM function or CLI behaviour changes; compilation still rejects CIL calls without IR. See the [6.4 report](milestones/06-static-method-calls.md#milestone-64--method-reachability-and-call-graphs).
+The immutable CilProgramAnalysis retains the canonical entry, ordered completed analyses and reference-identity lookup. Failures return no partial program. Metadata identities borrow the context lifetime. Milestone 6.5 integrates the completed program into production preparation, reservation and lowering. Failed compilation publishes no IR. See the [6.4 report](milestones/06-static-method-calls.md#milestone-64--method-reachability-and-call-graphs).
+
+## Production static programs
+
+Milestone 6.5 completes whole-program analysis and target preparation before emitting any function body. All functions are reserved before deterministic discovery-order lowering, supporting forward, repeated, shared, self-recursive and mutually recursive static dependencies. Calls preserve argument order, lower stack values, exact scalar precision, Boolean normalization and narrow signedness/ABI attributes. Structurally unreachable calls are validated but do not discover callee bodies. Required unresolved methods, unsupported reachable bodies or target-ineligible signatures/conversions fail the entire compilation. Existing call-free public APIs and standalone translation remain compatible.
+
+Representative production programs are verified and executed on Linux x86-64 at all three native optimization configurations, with Cortex-M7 object inspection. Systematic ABI matrices and integrated stress verification remain stages 6.6/6.7; physical ARM execution is outstanding. See the [6.5 report](milestones/06-static-method-calls.md#milestone-65--production-multi-method-compilation).
 
 ## CLI
 
 ```text
 citadel inspect <assembly-path>
-citadel compile <assembly-path> --method <Namespace.Type::MethodName> [--target <target-triple>] [--cpu <cpu-name>] [--output <output-path>]
+citadel compile <assembly-path> --method <Namespace.Type::MethodName> [--target <target-triple>] [--cpu <cpu-name>] [--output <output-path>] [--reference <assembly-path>]...
 ```
 
-The repository executable can be invoked as `dotnet src/Citadel.Compiler/bin/Release/net10.0/Citadel.Compiler.dll`. Inspect prints metadata/method CIL. Compile selects exactly one method and emits textual LLVM IR. Case-sensitive selectors use `Namespace.Outer/Nested::Method` for nested types; overloaded/duplicate matches are ambiguous, including unsupported candidates. No signature selector, whole-program mode, optimization flag, native object generation or linker is exposed.
+The repository executable can be invoked as `dotnet src/Citadel.Compiler/bin/Release/net10.0/Citadel.Compiler.dll`. Inspect prints metadata/method CIL. Compile selects exactly one entry method and emits its complete reachable supported program as textual LLVM IR. Case-sensitive selectors use `Namespace.Outer/Nested::Method` for nested types; overloaded/duplicate matches are ambiguous, including unsupported candidates. No signature selector, optimization flag, native object generation or linker is exposed.
 
-Without --output, IR goes to stdout. Diagnostics go to stderr and failures return a nonzero exit code. Duplicate/unknown options are rejected. Output is published only on complete success through a temporary file and replacement rename; ordinary input/output aliasing is rejected, with documented filesystem limitations in the [architecture](ARCHITECTURE.md#components-and-input-boundaries).
+Without --output, IR goes to stdout. Diagnostics go to stderr and failures return a nonzero exit code. `--reference` accepts one explicitly supplied assembly path per occurrence, including conventionally quoted paths with spaces; there is no implicit dependency search. Other duplicate options and unknown options are rejected. Output is published only on complete success through a temporary file and replacement rename; ordinary root/reference input/output aliasing is rejected, with documented filesystem limitations in the [architecture](ARCHITECTURE.md#components-and-input-boundaries).
 
 ## Verification status
 

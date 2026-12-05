@@ -40,7 +40,26 @@ public sealed partial class CilTranslator
     private bool Translate(MethodDefinition method, string symbolName, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         if (!new CilMethodAnalyzer().TryAnalyze(method, out CilMethodAnalysis? analysis, diagnostics)
-            || !CilTranslator.ValidateTargetConversions(analysis!, emitter.Target, diagnostics))
+            || !this.TryPrepare(analysis!, emitter.Target, out CilPreparedMethod? prepared, diagnostics))
+        {
+            return false;
+        }
+
+        LlvmFunction function = emitter.ReserveFunction(symbolName, prepared!.Signature);
+        Dictionary<MethodDefinition, LlvmFunction> functions = new Dictionary<MethodDefinition, LlvmFunction>(ReferenceEqualityComparer.Instance);
+        functions.Add(method, function);
+        return this.TryTranslate(prepared, function, functions, emitter, diagnostics);
+    }
+
+    /// <summary>Prepares completed analysis without emitting a function or owning its metadata.</summary>
+    public bool TryPrepare(CilMethodAnalysis analysis, TargetConfiguration target, out CilPreparedMethod? prepared, DiagnosticCollection diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(analysis);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        prepared = null;
+        MethodDefinition method = analysis.Method;
+        if (!CilTranslator.ValidateTargetConversions(analysis, target, diagnostics))
         {
             return false;
         }
@@ -56,7 +75,7 @@ public sealed partial class CilTranslator
             }
 
             declaredParameters[index] = parameterType;
-            if (!CilAbiMapper.TryGetSignature(parameterType, emitter.Target, out parameterTypes[index]))
+            if (!CilAbiMapper.TryGetSignature(parameterType, target, out parameterTypes[index]))
             {
                 return CilTranslator.Fail(method, diagnostics, "CIL014", "Boolean or small integer ABI mapping is not verified for this target.");
             }
@@ -67,7 +86,7 @@ public sealed partial class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL002", $"Unsupported return type '{method.ReturnType.FullName}'; only System.Int32, System.UInt32, System.Int64, System.UInt64, System.SByte, System.Byte, System.Int16, System.UInt16, System.Char, System.Boolean, System.Double, System.Single and System.Void are supported.");
         }
 
-        if (!CilAbiMapper.TryGetSignature(returnType, emitter.Target, out LlvmSignatureType returnSignature))
+        if (!CilAbiMapper.TryGetSignature(returnType, target, out LlvmSignatureType returnSignature))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL014", "Boolean or small integer ABI mapping is not verified for this target.");
         }
@@ -95,7 +114,7 @@ public sealed partial class CilTranslator
         }
 
         bool[] mutableArguments = new bool[declaredParameters.Length];
-        foreach (Instruction instruction in analysis!.Graph.Blocks.Where(block => analysis.Graph.IsReachable(block)).SelectMany(block => block.Instructions))
+        foreach (Instruction instruction in analysis.Graph.Blocks.Where(block => analysis.Graph.IsReachable(block)).SelectMany(block => block.Instructions))
         {
             if (instruction.OpCode.Code == Code.Starg || instruction.OpCode.Code == Code.Starg_S)
             {
@@ -108,22 +127,73 @@ public sealed partial class CilTranslator
             }
         }
 
+        prepared = new CilPreparedMethod(analysis, target, new LlvmFunctionSignature(returnSignature, parameterTypes), declaredParameters, returnType, localTypes, mutableArguments);
+        return true;
+    }
+
+    /// <summary>Lowers prepared analysis using canonical reservations. Discard the emitter on failure.</summary>
+    public bool TryTranslate(CilPreparedMethod prepared, LlvmFunction function, IReadOnlyDictionary<MethodDefinition, LlvmFunction> functions, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(prepared);
+        ArgumentNullException.ThrowIfNull(functions);
+        ArgumentNullException.ThrowIfNull(emitter);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        if (prepared.Target.TargetTriple != emitter.Target.TargetTriple || prepared.Target.CpuName != emitter.Target.CpuName)
+        {
+            throw new ArgumentException("Prepared method target does not match the emitter target.", nameof(prepared));
+        }
+
+        if (!functions.TryGetValue(prepared.Analysis.Method, out LlvmFunction registered) || !registered.Equals(function)
+            || function.Signature == null || !CilTranslator.SignaturesMatch(prepared.Signature, function.Signature))
+        {
+            throw new InvalidOperationException("Prepared method and reserved function identity or signature disagree.");
+        }
+
+        HashSet<LlvmFunction> identities = new HashSet<LlvmFunction>();
+        foreach (LlvmFunction reserved in functions.Values)
+        {
+            if (!identities.Add(reserved))
+            {
+                throw new InvalidOperationException("Distinct canonical methods cannot share a function handle.");
+            }
+        }
+
+        foreach (CilResolvedCall call in prepared.Analysis.ResolvedCalls.Values)
+        {
+            if (call.IsReachable)
+            {
+                if (!functions.TryGetValue(call.Target, out LlvmFunction callee))
+                {
+                    throw new InvalidOperationException("A reachable call must have a reserved canonical target.");
+                }
+
+                CilTranslator.ValidateCallSignature(call, callee, emitter.Target);
+            }
+        }
+
+        CilMethodAnalysis analysis = prepared.Analysis;
+        MethodDefinition method = analysis.Method;
+        MethodBody body = method.Body;
+        IReadOnlyList<CilType> declaredParameters = prepared.ParameterTypes;
+        IReadOnlyList<CilType> localTypes = prepared.LocalTypes;
+        IReadOnlyList<bool> mutableArguments = prepared.MutableArguments;
+        CilType returnType = prepared.ReturnType;
         Stack<CilStackValue> stack = new Stack<CilStackValue>();
-        emitter.BeginFunction(symbolName, returnSignature, parameterTypes);
-        CilLocal[] locals = new CilLocal[localTypes.Length];
+        emitter.BeginFunction(function);
+        CilLocal[] locals = new CilLocal[localTypes.Count];
         for (int index = 0; index < locals.Length; index++)
         {
             locals[index] = new CilLocal(localTypes[index], emitter.AllocateLocal(CilTypeMapper.GetStorageType(localTypes[index])));
         }
 
-        CilArgument[] arguments = new CilArgument[declaredParameters.Length];
+        CilArgument[] arguments = new CilArgument[declaredParameters.Count];
         for (int index = 0; index < arguments.Length; index++)
         {
             LlvmLocal? storage = mutableArguments[index] ? emitter.AllocateLocal(CilTypeMapper.GetStorageType(declaredParameters[index])) : null;
             arguments[index] = new CilArgument(declaredParameters[index], storage);
         }
 
-        Dictionary<CilBasicBlock, LlvmLocal[]> transportStorage = CilTranslator.AllocateTransportStorage(analysis!, emitter);
+        Dictionary<CilBasicBlock, LlvmLocal[]> transportStorage = CilTranslator.AllocateTransportStorage(analysis, emitter);
 
         if (body.InitLocals)
         {
@@ -148,7 +218,7 @@ public sealed partial class CilTranslator
             }
         }
 
-        CilControlFlowGraph graph = analysis!.Graph;
+        CilControlFlowGraph graph = analysis.Graph;
         bool controlFlow = graph.Blocks.Count != 1 || graph.Entry.LastInstruction.OpCode.Code != Code.Ret;
         Dictionary<CilBasicBlock, LlvmBlock> mapping = new Dictionary<CilBasicBlock, LlvmBlock>(ReferenceEqualityComparer.Instance);
         if (controlFlow)
@@ -184,7 +254,7 @@ public sealed partial class CilTranslator
             }
 
             CilTranslator.RestoreIncomingStack(incoming, transportStorage[block], stack, emitter);
-            if (!this.TranslateBlock(method, block, mapping, analysis, transportStorage, returnType, locals, arguments, stack, emitter, diagnostics))
+            if (!this.TranslateBlock(method, block, mapping, analysis, functions, transportStorage, returnType, locals, arguments, stack, emitter, diagnostics))
             {
                 throw new InvalidOperationException("Concrete instruction validation disagrees with completed analysis and lowering validation: " + string.Join("\n", diagnostics));
             }
@@ -201,7 +271,7 @@ public sealed partial class CilTranslator
         return true;
     }
 
-    private bool TranslateBlock(MethodDefinition method, CilBasicBlock block, IReadOnlyDictionary<CilBasicBlock, LlvmBlock> mapping, CilMethodAnalysis analysis, IReadOnlyDictionary<CilBasicBlock, LlvmLocal[]> transportStorage, CilType returnType, CilLocal[] locals, CilArgument[] arguments, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    private bool TranslateBlock(MethodDefinition method, CilBasicBlock block, IReadOnlyDictionary<CilBasicBlock, LlvmBlock> mapping, CilMethodAnalysis analysis, IReadOnlyDictionary<MethodDefinition, LlvmFunction> functions, IReadOnlyDictionary<CilBasicBlock, LlvmLocal[]> transportStorage, CilType returnType, CilLocal[] locals, CilArgument[] arguments, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         bool terminated = false;
         for (int instructionIndex = 0; instructionIndex < block.Instructions.Count; instructionIndex++)
@@ -215,6 +285,10 @@ public sealed partial class CilTranslator
             bool success;
             switch (instruction.OpCode.Code)
             {
+                case Code.Call:
+                    this.TranslateCall(analysis.ResolvedCalls[instruction], functions, stack, emitter);
+                    success = true;
+                    break;
                 case Code.Dup:
                     success = this.TranslateDuplicate(method, instruction, stack, diagnostics);
                     break;
@@ -850,15 +924,7 @@ public sealed partial class CilTranslator
         }
 
         LlvmValue value = stack.Pop().Value;
-        LlvmType representation = CilTypeMapper.GetSignatureType(returnType);
-        if (returnType == CilType.Boolean)
-        {
-            value = emitter.IntegerNonzero(value);
-        }
-        else if (representation == LlvmType.I8 || representation == LlvmType.I16)
-        {
-            value = emitter.Truncate(value, representation);
-        }
+        value = CilTranslator.ToSignature(returnType, value, emitter);
 
         emitter.Return(value);
         return true;

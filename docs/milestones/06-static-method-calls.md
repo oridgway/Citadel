@@ -607,3 +607,55 @@ Focused filter: `FullyQualifiedName~CilProgramAnalyzer|FullyQualifiedName~Static
 Added CilProgramAnalyzer.cs, CilProgramAnalysis.cs, CilProgramAnalyzerTests.cs and CilProgramAnalyzerDependenciesTests.cs; reused ownership validation in CompilationContext.cs/CilMethodResolver.cs. Architecture, supported infrastructure, roadmap and deferred-work documentation now distinguish completed program analysis from pending production integration. D-016 is recorded in the resolved section with Milestone 6.4; production calls and multi-method integration remain D-015/D-017 work. Stable deferred identifiers are retained.
 
 Roadmap 6.4 is complete following verification; 6.5 onward remain pending. Earlier milestone text and the maintainer's INDEX.md edits are preserved. Approved decision wording is unchanged; only the extra EOF blank line in the supplied CONTROL-FLOW.md was removed for diff hygiene. Production compiler/translator/emitter, method analysis, numerical tests, ABI policy, target configuration and verification scheduling remain unchanged. Metadata snapshots still require callers to keep the context alive and avoid mutation. Production multi-method compilation, native calls, symbols/reservation and CLI integration remain outside this stage. No release tag or work beyond 6.4 is introduced.
+
+## Milestone 6.5 — Production multi-method compilation
+
+Implemented A-72 through A-76. Production now follows one pipeline for call-free and multi-method inputs: context and root selection, completed reachable-program analysis, preparation of every method, compilation-wide symbol assignment/function reservation, discovery-order body lowering, then complete IR publication. Existing Compiler overloads remain compatible; no failed compilation returns partial IR.
+
+### Preparation, identities and calls
+
+CilPreparedMethod retains completed analysis, the validated target triple/CPU, immutable LLVM signature, declared parameter/return/local types and mutable-argument discovery. Collections are defensively copied/read-only; metadata still borrows the context lifetime and must not be mutated. CilTranslator.TryPrepare emits nothing. Prepared TryTranslate consumes an already reserved function and canonical reference-identity function map. The standalone call-free overload uses the same preparation/lowering. Incompatible targets are rejected; inconsistent handles/signatures and analyzed/concrete state disagreements are internal errors. No lowering repeats method analysis or resolution.
+
+Every reachable function is reserved before bodies, using one SymbolMangler/LlvmEmitter. Independent per-body storage, stack, block and SSA ownership remain intact. Calls consume arguments backwards while preserving their declared order and lower stack values. Shared incoming-signature/return/call conversion helpers preserve Boolean normalization, signed/unsigned narrow truncation/widening and exact scalar precision. Typed emitter operations retain ABI attributes at definitions and call sites. Void calls push nothing. Forward, shared and recursive targets require no special traversal or external declarations.
+
+Five initial regressions reproduced flag conflation with cached Cecil FullName values. Further checks distinguished two causes: Windows Runtime content type is always omitted; retargetable status is included in fresh FullName text but stale if flags change after caching. Mangling now reconstructs Cecil's existing text from current identity fields and adds a tagged field only for Windows Runtime content type, including signature assembly scopes. Ordinary and fresh retargetable encodings remain unchanged. Persisted flag-distinct assemblies resolve/compile to distinct targets, independently of reference input order. Compilation-wide symbol and handle checks reject conflation.
+
+The CLI accepts repeatable `--reference <assembly-path>` arguments through the existing explicit-reference Compiler API. Missing/invalid inputs fail context/resolution; no implicit dependency discovery is added. Output safety now protects supplied reference paths as well as the root, retaining existing alias limitations. Former staged tests expecting all production calls/reference options to fail now check successful integration or specific invalid-input failures; context-independent call rejection remains covered.
+
+### Representative production IR and target evidence
+
+Actual Cortex-M7-targeted output for Roslyn's StaticCalls.Integer, with two calls sharing a forward-defined dependency and an unrelated argument retained below call arguments:
+
+```llvm
+target triple = "thumbv7em-none-eabihf"
+
+define i32 @StaticCalls_Integer__Int32_Int32_Int32_F80EFF752EB40A6E(i32 %arg0, i32 %arg1, i32 %arg2) {
+entry:
+    %tmp0 = call i32 @StaticCalls_Difference__Int32_Int32_FF7286A3B364F7FA(i32 %arg1, i32 %arg2)
+    %tmp1 = call i32 @StaticCalls_Difference__Int32_Int32_FF7286A3B364F7FA(i32 %tmp0, i32 %arg0)
+    %tmp2 = add i32 %arg0, %tmp1
+    ret i32 %tmp2
+}
+
+define i32 @StaticCalls_Difference__Int32_Int32_FF7286A3B364F7FA(i32 %arg0, i32 %arg1) {
+entry:
+    %tmp0 = sub i32 %arg0, %arg1
+    ret i32 %tmp0
+}
+```
+
+Representative production native programs pass LLVM assembly and verification, optional O2/Os optimization and re-verification, object generation and native execution. All three existing native configurations remain: Debug, Release and ReleaseSmall. New execution checks cover nested/order-sensitive calls, self/mutual recursion, loops, zero/Void calls, mixed scalar and exact floating results, narrow/Boolean boundaries, explicit cross-assembly calls and cross-block transport. Noncanonical Boolean/narrow arguments explicitly exercise normalization/truncation. The 45 new native cases perform 1,920 result comparisons per runner; existing iteration counts, boundaries, seeds and optimization configurations are unchanged.
+
+Eighteen new Cortex-M7 cases inspect Integer, Narrow, Mixed, Single, Mutual and ZeroAndVoid at all three native configurations. Debug Integer has a 38-byte/17-instruction caller, a 4-byte/2-instruction Difference and two R_ARM_THM_CALL relocations to that internal target. Debug Narrow has a 158-byte/67-instruction caller and six internal call relocations; all six primitive helpers are 2-byte/one-instruction bodies. Definition/call-site signext/zeroext attributes, ARM/FPU attributes, complete decoding, internal relocation targets and dependency checks pass. Optimizers may inline/remove calls; optimized objects are checked without requiring a retained call instruction. No fused floating instructions or unexpected dependencies were observed. Raw Debug objects retain only the existing permitted __aeabi_unwind_cpp_pr0 reference through R_ARM_NONE unwind metadata.
+
+The initial mixed fixture attempted an Int64-to-Double conversion and correctly failed Cortex-M7 preparation with CIL015 (__aeabi_l2d). The representative fixture now uses a supported explicit Int32 conversion; a focused negative regression preserves rejection of that conversion in a reachable callee without publishing IR. Initial test-fixture overload lookup and overbroad assumptions about fresh retargetable FullName were also corrected during focused testing.
+
+### Verification and limits
+
+- Focused analysis/resolver/symbol/production/native/ARM selection: 265 passed; subsequent final symbol/production-invariant selection: 79 passed. After test naming cleanup and stronger missing-reference assertions, the final focused selection passed all 80 cases. Earlier focused integration selections also passed after the documented fixture correction.
+- Final `./scripts/test.sh quick`: **1,932 passed**, no failures/skips; build 0.93 seconds, test 686 ms.
+- One `./scripts/test.sh standard`: **5,500 passed**, no failures/skips; build 0.92 seconds, test 44 seconds, complete command **48.03 seconds**. This retains the previous 5,377 cases and adds 123: 60 ordinary, 45 native and 18 Cortex-M7. The complete runner includes 1,591 Cortex-M7 cases, retaining all original 1,573.
+- Arithmetic.Add, Arithmetic.Process, IntegratedFlow.Saturating, IntegratedFlow.MixedPrecision and LoopSwitch.Dense produced byte-identical IR against the pre-change Release compiler on the same input. That compiler's SHA-256 was `63e8c5a42c3b677918f2839a8f9aca948038df04bc8e8832557c7235dd26fd9a`.
+- A strengthened missing-reference regression additionally checks MTH002, caller identity and IL offset after the complete run. Final `git diff --check` passes.
+
+Full dual-runner verification was not executed at this incremental stage; the requested Standard run exercised every native optimization configuration. No hardware execution, systematic 6.6 ABI matrix or 6.7 integrated stress work was performed. Instance/virtual/indirect/generic/native calls, implicit type initialization, external native declarations/linking and broader type representations remain unsupported. Production invokes no external toolchain processes. Architecture decisions and existing numerical assertions were preserved. Stop at 6.5.

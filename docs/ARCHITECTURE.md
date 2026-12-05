@@ -1,6 +1,6 @@
 # Citadel — Architecture
 
-This document describes the implementation through Milestone 6.4. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
+This document describes the implementation through Milestone 6.5. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
 
 ## Purpose and philosophy
 
@@ -15,35 +15,36 @@ flowchart TD
     CLI[Program: CLI arguments] --> Compiler
     Compiler --> Context[CompilationContext and AssemblyLoader]
     Context --> Load[Root MethodSelector]
-    Load --> Symbol[SymbolMangler]
-    Symbol --> Analysis[CilMethodAnalyzer]
+    Load --> ProgramAnalysis[CilProgramAnalyzer: reachable method analyses]
+    ProgramAnalysis --> Analysis[CilMethodAnalyzer and retained resolved calls]
     Analysis --> Graph[CilControlFlowGraphBuilder]
     Graph --> States[Stack and definite initialization worklist]
-    States --> Eligibility[Lowering, conversion and ABI validation]
-    Eligibility --> Translate[CilTranslator: concrete values and transport]
+    States --> Prepare[CilTranslator: prepare every method for target]
+    Prepare --> Reserve[One SymbolMangler and emitter: reserve all functions]
+    Reserve --> Translate[CilTranslator: prepared bodies in discovery order]
     Translate --> Emit[LlvmEmitter: typed textual LLVM IR]
     Emit --> Publish[Complete IR returned and optionally written]
     Publish -. manually or in tests .-> LLVM[External LLVM optimization and native generation]
 ```
 
-`Compiler.TryCompile` creates a CompilationContext for one root and explicitly supplied references, selects one method from the root, assigns its symbol, creates the emitter and invokes translation. Analysis and lowering validation occur inside the translator before function emission. Only successful translation retrieves IR; failed compilation discards the emitter. No production process orchestration invokes LLVM (A-01, A-02, A-14, A-41).
+`Compiler.TryCompile` creates a CompilationContext for the root and explicit references, selects the root entry, completes CilProgramAnalysis, and prepares every discovered method for the target. One mangler and emitter assign/reserve all function identities before any body is emitted. Bodies follow deterministic discovery order; only complete success retrieves IR. A single-method program uses this same pipeline. Failures discard all intermediate output. Production invokes no external LLVM processes (A-01, A-02, A-14, A-72 through A-75).
 
 ## Components and input boundaries
 
 | Component | Responsibility |
 |---|---|
 | Program | Parse inspect/compile commands, report diagnostics and process exit codes, safely publish output files |
-| Compiler | Own the context and compose root selection, mangling, translation and complete-IR retrieval |
+| Compiler | Own the context and compose entry selection, program analysis, preparation, reservation, lowering and complete-IR retrieval |
 | CompilationContext | Own canonical assemblies/modules, validate exact identities and control assembly resolution |
 | AssemblyLoader / AssemblyInspector | Load metadata through Cecil / display assembly methods and CIL |
 | CilMethodResolver | Resolve exact individual CIL references to canonical context-owned definitions, independently of eligibility |
 | MethodSelector | Resolve exact `Namespace.Type::MethodName` selectors and reject ambiguity |
 | SymbolMangler | Deterministic method identity and readable LLVM-safe symbols |
 | CilControlFlowGraphBuilder | Structural block discovery, edges, operand validation and reachability |
-| CilProgramAnalyzer / CilProgramAnalysis | Iterative reachable-method discovery and immutable completed method analyses, independently of production orchestration |
+| CilProgramAnalyzer / CilProgramAnalysis | Iterative reachable-method discovery and immutable completed method analyses |
 | CilMethodAnalyzer | Abstract stack compatibility and definite initialization |
 | CilInstructionSemantics | Shared declaration, operand, evaluation-type and instruction validation |
-| CilTranslator | Target eligibility, concrete CIL semantics, storage and evaluation value transport |
+| CilTranslator | Shared method preparation, concrete CIL lowering, calls, storage and evaluation value transport |
 | CilTypeMapper / CilAbiMapper | Explicit declared/evaluation/storage mappings and verified native signature attributes |
 | LlvmEmitter | Typed LLVM operands, blocks, instructions and serialization, independent of Cecil/CIL |
 | DiagnosticCollection | Contextual expected-input errors |
@@ -60,7 +61,7 @@ Identity uses ordinal name/culture text, exact Version and public-key token byte
 
 The context owns every assembly and exposes read-only assembly/module views containing borrowed Cecil objects. Factory failures dispose earlier loads. Context disposal closes all owned images and disables its resolver; post-disposal API access fails. Readers reuse canonical objects and may not mutate/dispose borrowed metadata. See the [6.2.1 report](milestones/06-static-method-calls.md#milestone-621--compilation-assembly-context-and-explicit-dependencies) for exception boundaries and path/lifetime details.
 
-The existing TryCompile overload supplies no references; a focused overload accepts an explicit path list. MethodSelector still searches only the root assembly, and production translates one selected method. Calls/reachability and CLI --reference are not implemented.
+The existing TryCompile overload supplies no references; its overload accepts an explicit path list. MethodSelector searches only the root assembly. Production follows structurally reachable static calls across the supplied assembly set. The repeatable CLI `--reference <path>` option passes paths to the same API (A-76).
 
 ## Exact CIL method resolution
 
@@ -72,7 +73,7 @@ Cecil 0.11.6's declared-collection lookup ignores calling convention/ExplicitThi
 
 ## Symbols
 
-Symbols combine a sanitized readable type/method/parameter prefix and a deterministic 64-bit SHA-256-derived suffix. Canonical identities preserve assembly/module, nesting, signature and calling-convention distinctions using culture-independent encoding. One mangler tracks collisions within a compilation and rejects conflation; independently compiled modules do not share this check. The format is internal, not a stable export ABI (A-10). The complete encoding is preserved in the [symbol report](milestones/02-native-compilation.md#initial-symbol-format).
+Symbols combine a sanitized readable type/method/parameter prefix and a deterministic 64-bit SHA-256-derived suffix. Canonical identities preserve assembly/module, nesting, signature and calling-convention distinctions using culture-independent encoding. One mangler tracks collisions within a compilation and rejects conflation; independently compiled modules do not share this check. The format is internal, not a stable export ABI (A-10). Cecil FullName is rebuilt from current identity fields to avoid stale cached retargetable flags. An optional tagged field supplements declaring-assembly and signature-scope identity for Windows Runtime content type, which FullName always omits. Ordinary and freshly formatted retargetable v1 encodings/symbols remain unchanged. A compilation-wide symbol set also rejects distinct canonical definitions sharing a symbol (A-73). The original encoding is preserved in the [symbol report](milestones/02-native-compilation.md#initial-symbol-format).
 
 ## Types and values
 
@@ -110,7 +111,7 @@ A-66 through A-68 are implemented by context-aware `CilMethodAnalyzer.TryAnalyze
 
 Reachable calls consume arguments in reverse signature order using existing evaluation compatibility, preserve lower values and push only a non-Void return. Worklist iterations reuse the snapshots; MaxStack, merges and definite initialization rules remain unchanged. Self/mutual recursion resolves identities without traversing bodies. Missing context receives contextual CIL004, resolver failures retain MTH diagnostics, and callee eligibility/declaration errors are recontextualized to the original caller and IL offset. Failure publishes no analysis. No LLVM values, function handles or target ABI signature types are stored in call records.
 
-Production translation still invokes the context-independent analyzer and rejects calls before function emission; callvirt/calli and native call lowering remain unsupported. See the [6.3 report](milestones/06-static-method-calls.md#milestone-63--static-call-semantic-analysis).
+Production consumes these completed analyses through program analysis and prepared lowering; standalone context-independent analysis still rejects calls. callvirt/calli remain unsupported. See the [6.3 report](milestones/06-static-method-calls.md#milestone-63--static-call-semantic-analysis).
 
 ## Reachable-program analysis
 
@@ -122,7 +123,9 @@ CilProgramAnalysis exposes canonical EntryMethod, read-only ordered Methods and 
 
 ## Target eligibility and concrete translation
 
-After analysis, target conversion and ABI eligibility are checked before emission. The temporary CIL022 empty-boundary restriction was removed in 5.6, and the CIL023 switch restriction in 5.7. Conversion checks use analyzed inputs and explicit target identity; native ABI mapping validates supported signatures before emission. A-26 unsigned conversion pairs remain adjacent within one CIL block.
+`CilTranslator.TryPrepare` consumes completed CilMethodAnalysis and creates immutable CilPreparedMethod data: target triple/CPU, declared parameters/return, LLVM ABI signature, local declarations and mutable-argument flags. Collections are copied/read-only; metadata and analysis borrow the context lifetime and must not be mutated. Every reachable method is prepared before reservations/bodies. An incompatible target is rejected, while signature/identity/state disagreement is an internal error. Prepared lowering performs no semantic reanalysis or method resolution. The standalone call-free translator analyzes once, then uses this same preparation and lowering path (A-75).
+
+Target conversion checks reuse analyzed inputs; ABI mapping validates declared signatures. The former CIL022 empty-boundary and CIL023 switch restrictions remain removed. A-26 unsigned conversion pairs remain adjacent within one CIL block.
 
 Translation uses traditional switch dispatch and focused handlers shared by straight-line and control-flow methods (A-07, A-41, A-44). Straight-line layout is retained where appropriate. Control-flow methods have a dedicated entry for allocation/initialization and executable CIL blocks; no branch targets initialization. Defensive outgoing stack/local-state checks compare concrete translation with analysis.
 
@@ -154,7 +157,7 @@ ReserveFunction registers a symbol/signature without emitting text. BeginFunctio
 
 Call and CallVoid validate the target, return mode and complete exact-width argument list before emission or state changes. Return and parameter ABI extension attributes come from the registered signature at definitions and call sites. Value results belong to the caller/current block. Calls close allocation but do not terminate a block. Forward calls and direct/mutual recursion are supported by manually constructed LLVM modules, without external declarations or custom call optimization.
 
-Production orchestration still selects/translates one CIL method; CIL call/callvirt and production multi-method orchestration remain deferred; the resolver is integrated into independent context-aware semantic analysis, while production call integration remains pending. The translator itself was not changed for this infrastructure stage. See the [6.1 report](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission) for lifecycle and verification evidence.
+Production reserves all reachable functions in a reference-identity MethodDefinition-to-LlvmFunction map, then lowers bodies in discovery order. Static calls use retained CilResolvedCall metadata and registered handles, consume arguments in reverse stack order and emit them in declared order. Shared signature conversion helpers serve incoming immutable arguments, returns and calls: Boolean nonzero normalization/I1-to-I32 widening, narrow truncation and signed/unsigned widening, with exact I32/I64/Single/Double representations. Mutable arguments retain the existing natural-storage path. Void calls push nothing; lower stack values survive. Definition and call-site ABI attributes come from the same registered signature. Internal checks reject missing/shared handles and mismatched signatures; each body retains independent local/SSA/block ownership. See the [6.5 report](milestones/06-static-method-calls.md#milestone-65--production-multi-method-compilation).
 
 ## Native verification
 

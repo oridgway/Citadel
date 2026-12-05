@@ -115,7 +115,7 @@ public sealed class CompilationContextIntegrationTests
     }
 
     [Fact]
-    public void CliStillRejectsReferenceOptionsAndPreservesExistingOutput()
+    public void CliRejectsInvalidReferenceInputsAndPreservesExistingOutput()
     {
         using AssemblyContextFixture fixture = new AssemblyContextFixture();
         string root = fixture.Write("Root");
@@ -123,8 +123,8 @@ public sealed class CompilationContextIntegrationTests
         File.WriteAllText(outputPath, "preserved");
         StringWriter output = new StringWriter();
         StringWriter error = new StringWriter();
-        Assert.Equal(1, Program.Run(new string[] { "compile", root, "--method", "Example.Root::Add", "--reference", root, "--output", outputPath }, output, error));
-        Assert.Contains("Unknown argument '--reference'", error.ToString());
+        Assert.Equal(1, Program.Run(new string[] { "compile", root, "--method", "Example.Root::Add", "--reference", Path.Combine(fixture.DirectoryPath, "missing.dll"), "--output", outputPath }, output, error));
+        Assert.Contains("missing.dll", error.ToString());
         Assert.Equal("preserved", File.ReadAllText(outputPath));
         Assert.Equal(string.Empty, output.ToString());
     }

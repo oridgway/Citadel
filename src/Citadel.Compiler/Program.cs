@@ -59,16 +59,17 @@ public static class Program
         string triple = "thumbv7em-none-eabihf";
         string cpu = "cortex-m7";
         string? outputPath = null;
+        List<string> references = new List<string>();
         HashSet<string> options = new HashSet<string>(StringComparer.Ordinal);
         for (int index = 2; index < args.Length; index += 2)
         {
             string option = args[index];
-            if (option != "--method" && option != "--target" && option != "--cpu" && option != "--output")
+            if (option != "--method" && option != "--target" && option != "--cpu" && option != "--output" && option != "--reference")
             {
                 return Program.WriteUsage(error, $"Unknown argument '{option}'.");
             }
 
-            if (!options.Add(option))
+            if (!options.Add(option) && option != "--reference")
             {
                 return Program.WriteUsage(error, $"Duplicated argument '{option}'.");
             }
@@ -81,6 +82,9 @@ public static class Program
             string value = args[index + 1];
             switch (option)
             {
+                case "--reference":
+                    references.Add(value);
+                    break;
                 case "--method":
                     method = value;
                     break;
@@ -113,7 +117,7 @@ public static class Program
 
         Compiler compiler = new Compiler();
         DiagnosticCollection diagnostics = new DiagnosticCollection();
-        if (!compiler.TryCompile(args[1], method, target, out string? ir, diagnostics))
+        if (!compiler.TryCompile(args[1], references, method, target, out string? ir, diagnostics))
         {
             foreach (Diagnostic diagnostic in diagnostics)
             {
@@ -141,13 +145,16 @@ public static class Program
         try
         {
             outputPath = Path.GetFullPath(outputPath);
-            string inputPath = Path.GetFullPath(args[1]);
             StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            if (string.Equals(inputPath, outputPath, comparison)
-                || string.Equals(Program.ResolvePath(inputPath), Program.ResolvePath(outputPath), comparison))
+            foreach (string input in references.Prepend(args[1]))
             {
-                error.WriteLine($"error: Output path '{outputPath}' refers to the input assembly; the assembly will not be overwritten.");
-                return 1;
+                string inputPath = Path.GetFullPath(input);
+                if (string.Equals(inputPath, outputPath, comparison)
+                    || string.Equals(Program.ResolvePath(inputPath), Program.ResolvePath(outputPath), comparison))
+                {
+                    error.WriteLine($"error: Output path '{outputPath}' refers to the input assembly; the assembly will not be overwritten.");
+                    return 1;
+                }
             }
         }
         catch (ArgumentException exception)
@@ -240,7 +247,7 @@ public static class Program
     {
         error.WriteLine($"error: {message}");
         error.WriteLine("Usage: citadel inspect <assembly-path>");
-        error.WriteLine("       citadel compile <assembly-path> --method <Namespace.Type::MethodName> [--target <target-triple>] [--cpu <cpu-name>] [--output <output-path>]");
+        error.WriteLine("       citadel compile <assembly-path> --method <Namespace.Type::MethodName> [--target <target-triple>] [--cpu <cpu-name>] [--output <output-path>] [--reference <assembly-path>]...");
         error.WriteLine("Defaults: --target thumbv7em-none-eabihf --cpu cortex-m7; output is standard output.");
         error.WriteLine("CPU is retained for future native code generation; it does not configure a native backend yet.");
         return 1;

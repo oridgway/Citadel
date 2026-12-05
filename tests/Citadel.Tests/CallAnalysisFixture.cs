@@ -25,7 +25,7 @@ internal sealed class CallAnalysisFixture : IDisposable
         Assert.True(CompilationContext.TryCreate(this.RootPath, crossAssembly ? new string[] { reference } : Array.Empty<string>(), out CompilationContext? context, new DiagnosticCollection()));
         this.Context = context;
         this.Caller = context.RootAssembly.MainModule.GetType("Example.Source").Methods.Single();
-        this.Target = context.Assemblies[crossAssembly ? 1 : 0].MainModule.GetType("Example.Target").Methods.Single(method => method.Name == "Callee");
+        this.Target = context.Assemblies[crossAssembly ? 1 : 0].MainModule.GetType("Example.Target").Methods.Single(method => method.Name == "Callee" && method.Parameters.Count == target.Parameters.Count);
     }
 
     internal CompilationContext Context { get; }

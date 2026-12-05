@@ -62,11 +62,8 @@ public sealed partial class CilTranslator
         else
         {
             value = emitter.GetParameter(index);
-            // Immutable Boolean parameters retain their direct I1 ABI path.
-            if (argument.DeclaredType == CilType.Boolean)
-            {
-                value = emitter.ZeroExtend(value, LlvmType.I32);
-            }
+            stack.Push(this.FromSignature(argument.DeclaredType, value, emitter));
+            return true;
         }
 
         stack.Push(this.WidenStorageValue(argument.DeclaredType, value, emitter));

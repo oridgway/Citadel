@@ -233,7 +233,7 @@ public sealed class CilProgramAnalyzerTests
     }
 
     [Fact]
-    public void ProductionCompilationStillRejectsCallsWithoutIr()
+    public void ProductionCompilationConsumesCompletedProgram()
     {
         using CallAnalysisFixture fixture = new CallAnalysisFixture((caller, target) =>
         {
@@ -242,9 +242,9 @@ public sealed class CilProgramAnalyzerTests
         });
         Assert.Equal(2, CilProgramAnalyzerTests.Analyze(fixture).Methods.Count);
         DiagnosticCollection diagnostics = new DiagnosticCollection();
-        Assert.False(new Citadel.Compiler.Compiler().TryCompile(fixture.RootPath, "Example.Source::Caller", new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics));
-        Assert.Null(ir);
-        Assert.Equal("CIL004", Assert.Single(diagnostics).Id);
+        Assert.True(new Citadel.Compiler.Compiler().TryCompile(fixture.RootPath, "Example.Source::Caller", new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics));
+        Assert.Contains("call void", ir);
+        Assert.Empty(diagnostics);
     }
 
     private static MethodDefinition VoidMethod(ModuleDefinition module, string type, string name)

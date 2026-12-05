@@ -184,8 +184,6 @@ References: A-17, A-34, A-35, A-42.
 
 | ID | Category | Deferred work |
 |---|---|---|
-| D-015 | Planned | Static method calls |
-| D-017 | Planned | Multi-method and whole-program compilation |
 | D-018 | Planned | Internal native calling conventions |
 | D-019 | Planned | Native exports |
 | D-020 | Planned | Handwritten assembly interoperability |
@@ -193,35 +191,11 @@ References: A-17, A-34, A-35, A-42.
 | D-022 | Debt | Cross-module symbol collision handling |
 | D-023 | Decision | Assembly and metadata dependency resolution |
 
-### D-015 — Static method calls
-
-Support direct calls between supported Citadel methods.
-
-Milestone 6.1 supplies immutable LLVM signatures, module-owned function handles, reservation/definition and typed calls, verified with manual modules. Milestone 6.2.2 additionally supplies independent exact method resolution. Milestone 6.3 adds context-aware static call eligibility/stack analysis and immutable call-site records. Production CIL call/callvirt translation remains unsupported; this entry is not resolved by emitter/resolver/analyzer infrastructure.
-
-Preserve argument evaluation order, parameter representations, return semantics and caller/callee compatibility.
-
-Target milestone: 6.
-
-References: A-08, A-22.
-
-### D-017 — Multi-method compilation
-
-Extend compilation beyond isolated selected functions.
-
-The 6.1 emitter can reserve and define multiple LLVM functions, but production orchestration still selects a single CIL method. Milestone 6.4 supplies independent reachable-program analysis; its production integration and multi-method compilation remain pending through 6.5.
-
-Generate complete LLVM modules containing required declarations and definitions.
-
-Preserve deterministic ordering and symbol resolution.
-
-Dependencies: D-015, D-016.
-
 ### D-018 — Internal native calling conventions
 
 Establish correct calling conventions for Citadel-generated functions.
 
-Milestone 6.1 verifies representative manual caller/callee modules with integer, floating, mixed, narrow and Boolean signatures against Clang definitions, call-site attributes and internal relocation targets. Comprehensive ABI verification remains pending in 6.6; physical Cortex-M7 execution remains outstanding.
+Milestone 6.1 verifies representative manual caller/callee modules with integer, floating, mixed, narrow and Boolean signatures against Clang definitions, call-site attributes and internal relocation targets. Milestone 6.5 additionally verifies representative production static-call programs, including Boolean/narrow boundaries, recursion and mixed scalar signatures, at all three native optimization configurations. Comprehensive ABI verification remains pending in 6.6; physical Cortex-M7 execution remains outstanding.
 
 Extend ABI verification to actual calls, mixed signatures, stack arguments, return values and recursive calls.
 
@@ -1061,6 +1035,8 @@ The following previously deferred work has been addressed through Milestone 5.8:
 | D-012 — Comprehensive loop and switch verification | 5.7 |
 | D-013 — Integrated control-flow verification | 5.8 |
 | D-016 — Method reachability analysis | 6.4 |
+| D-015 — Direct static method calls | 6.5 |
+| D-017 — Reachable multi-method compilation | 6.5 |
 
 Explicit PHI construction was not required to resolve cross-block value transport. It remains a conditional architectural alternative rather than an unfinished correctness requirement.
 
@@ -1068,6 +1044,14 @@ Explicit PHI construction was not required to resolve cross-block value transpor
 
 Resolved by Milestone 6.4 for target-independent reachable-program analysis. CilProgramAnalyzer discovers direct/transitive dependencies from a canonical entry, preserves per-call-site relationships, supports shared/self/mutual recursion and excludes unrelated methods. Whole-body call validation remains mandatory for every discovered method, including unreachable instructions. Discovery is iterative and deterministic, and no partial program is published on failure.
 
-Production integration, LLVM emission and multi-method compilation remain D-015/D-017 work; the resolved analysis API does not imply native program call support.
+Production integration and multi-method lowering were subsequently completed in 6.5 under D-015/D-017.
 
 References: A-69, A-70, A-71.
+
+### D-015 — Static method calls
+
+Resolved in 6.5 for direct calls between supported ordinary static methods. Retained exact call identities feed shared prepared lowering; argument/return conversions and ABI attributes preserve existing primitive semantics. Instance/virtual/indirect/generic/native calls remain outside this resolved subset, as documented in SUPPORTED.md. Systematic calling-convention verification remains D-018/stage 6.6.
+
+### D-017 — Multi-method compilation
+
+Resolved in 6.5 for complete structurally reachable supported programs, using one context, deterministic iterative discovery, all-method preparation and reservation, and discovery-order body emission. Explicit CLI references use the same closed assembly set. No implicit dependencies, external declarations or native linking were introduced. Integrated program stress verification remains stage 6.7; external exports/linking/startup remain D-019 and the existing toolchain entries.

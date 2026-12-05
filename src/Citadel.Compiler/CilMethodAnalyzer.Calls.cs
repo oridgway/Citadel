@@ -10,7 +10,7 @@ public sealed partial class CilMethodAnalyzer
         call = null;
         if (resolver == null)
         {
-            return CilInstructionSemantics.Fail(caller, diagnostics, "CIL004", "Static call analysis requires a compilation context; production call translation remains unsupported.", instruction);
+            return CilInstructionSemantics.Fail(caller, diagnostics, "CIL004", "Static call analysis requires a compilation context.", instruction);
         }
 
         try

@@ -63,6 +63,8 @@ public sealed class SymbolMangler
     /// calling convention, HasThis, ExplicitThis, return type, parameter count,
     /// then each parameter type. Each signature type has full name, scope,
     /// nesting depth and outer-to-inner namespace/name fields.
+    /// Windows Runtime content type adds a tagged field after assembly/scope text.
+    /// Ordinary names retain the original v1 encoding unchanged.
     /// Hex fields never contain underscores; empty fields remain explicit.
     /// This is an initial compiler symbol format, not a native export ABI.
     /// </summary>
@@ -70,7 +72,8 @@ public sealed class SymbolMangler
     {
         ArgumentNullException.ThrowIfNull(method);
         StringBuilder symbol = new StringBuilder("citadel_v1");
-        SymbolMangler.AppendField(symbol, method.Module?.Assembly?.Name.FullName ?? string.Empty);
+        SymbolMangler.AppendField(symbol, method.Module?.Assembly == null ? string.Empty : SymbolMangler.FormatAssemblyName(method.Module.Assembly.Name));
+        SymbolMangler.AppendAssemblyFlags(symbol, method.Module?.Assembly?.Name);
         SymbolMangler.AppendField(symbol, method.Module?.Name ?? string.Empty);
         List<TypeDefinition> declaringTypes = new List<TypeDefinition>();
         for (TypeDefinition? type = method.DeclaringType; type != null; type = type.DeclaringType)
@@ -104,7 +107,8 @@ public sealed class SymbolMangler
     private static void AppendType(StringBuilder symbol, TypeReference type)
     {
         SymbolMangler.AppendField(symbol, type.FullName);
-        SymbolMangler.AppendField(symbol, type.Scope?.ToString() ?? string.Empty);
+        SymbolMangler.AppendField(symbol, type.Scope is AssemblyNameReference assembly ? SymbolMangler.FormatAssemblyName(assembly) : type.Scope?.ToString() ?? string.Empty);
+        SymbolMangler.AppendAssemblyFlags(symbol, type.Scope as AssemblyNameReference);
         List<TypeReference> types = new List<TypeReference>();
         for (TypeReference? current = type; current != null; current = current.DeclaringType)
         {
@@ -117,6 +121,28 @@ public sealed class SymbolMangler
         {
             SymbolMangler.AppendField(symbol, current.Namespace);
             SymbolMangler.AppendField(symbol, current.Name);
+        }
+    }
+
+    private static string FormatAssemblyName(AssemblyNameReference assembly)
+    {
+        // Cecil caches FullName without invalidating it when flags change.
+        // Rebuild its existing display encoding from the current identity fields.
+        AssemblyNameReference snapshot = new AssemblyNameReference(assembly.Name, assembly.Version);
+        snapshot.Culture = assembly.Culture;
+        snapshot.PublicKeyToken = assembly.PublicKeyToken;
+        snapshot.IsRetargetable = assembly.IsRetargetable;
+        return snapshot.FullName;
+    }
+
+    // FullName never includes Windows Runtime content type. Only this missing
+    // distinction extends v1; ordinary and freshly formatted retargetable names
+    // preserve their previous encoding.
+    private static void AppendAssemblyFlags(StringBuilder symbol, AssemblyNameReference? assembly)
+    {
+        if (assembly != null && assembly.IsWindowsRuntime)
+        {
+            SymbolMangler.AppendField(symbol, "assembly-content-type:WindowsRuntime");
         }
     }
 

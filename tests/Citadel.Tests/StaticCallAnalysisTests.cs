@@ -187,7 +187,7 @@ public sealed class StaticCallAnalysisTests
     }
 
     [Fact]
-    public void MissingContextStillRejectsCallsAndProductionPublishesNoIr()
+    public void MissingContextStillRejectsCallsWhileProductionProvidesContext()
     {
         using CallAnalysisFixture fixture = new CallAnalysisFixture((caller, target) =>
         {
@@ -200,9 +200,9 @@ public sealed class StaticCallAnalysisTests
         Assert.Equal("CIL004", Assert.Single(diagnostics).Id);
         Assert.Contains("context", diagnostics[0].Message);
         diagnostics = new DiagnosticCollection();
-        Assert.False(new Citadel.Compiler.Compiler().TryCompile(fixture.RootPath, "Example.Source::Caller", new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics));
-        Assert.Null(ir);
-        Assert.Equal("CIL004", Assert.Single(diagnostics).Id);
+        Assert.True(new Citadel.Compiler.Compiler().TryCompile(fixture.RootPath, "Example.Source::Caller", new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"), out string? ir, diagnostics));
+        Assert.Contains("call void", ir);
+        Assert.Empty(diagnostics);
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class StaticCallAnalysisTests
         Assert.Equal(CilType.Int32, Assert.Single(analysis.ResolvedCalls.Values.Single(call => call.Target.Name == "Consume").ParameterTypes));
     }
 
-    private static TypeReference Primitive(ModuleDefinition module, MetadataType type)
+    internal static TypeReference Primitive(ModuleDefinition module, MetadataType type)
     {
         switch (type)
         {

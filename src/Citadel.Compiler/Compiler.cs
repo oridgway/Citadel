@@ -65,9 +65,10 @@ public sealed class Compiler
                     functions.Add(prepared.Analysis.Method, emitter.ReserveFunction(symbol, prepared.Signature));
                 }
 
+                CilFunctionReservations reservations = new CilFunctionReservations(emitter, preparedMethods, functions);
                 foreach (CilPreparedMethod prepared in preparedMethods)
                 {
-                    if (!translator.TryTranslate(prepared, functions[prepared.Analysis.Method], functions, emitter, diagnostics))
+                    if (!translator.TryTranslate(prepared, reservations.Functions[prepared.Analysis.Method], reservations, emitter, diagnostics))
                     {
                         return false;
                     }

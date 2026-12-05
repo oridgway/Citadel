@@ -23,7 +23,7 @@ public sealed partial class LlvmEmitter
         return function;
     }
 
-    private void ValidateFunction(LlvmFunction function)
+    internal void ValidateFunction(LlvmFunction function)
     {
         if (!object.ReferenceEquals(function.Owner, this.moduleOwner)
             || string.IsNullOrEmpty(function.Name)

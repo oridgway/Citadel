@@ -4,11 +4,6 @@ namespace Citadel.Compiler;
 
 public sealed partial class CilTranslator
 {
-    private static bool SignaturesMatch(LlvmFunctionSignature expected, LlvmFunctionSignature actual)
-    {
-        return actual != null && expected.ReturnType.Equals(actual.ReturnType) && expected.ParameterTypes.SequenceEqual(actual.ParameterTypes);
-    }
-
     private static LlvmValue ToSignature(CilType declaredType, LlvmValue value, LlvmEmitter emitter)
     {
         LlvmType representation = CilTypeMapper.GetSignatureType(declaredType);
@@ -33,24 +28,6 @@ public sealed partial class CilTranslator
         }
 
         return this.WidenStorageValue(declaredType, value, emitter);
-    }
-
-    private static void ValidateCallSignature(CilResolvedCall call, LlvmFunction function, TargetConfiguration target)
-    {
-        LlvmSignatureType[] parameters = new LlvmSignatureType[call.ParameterTypes.Count];
-        for (int index = 0; index < parameters.Length; index++)
-        {
-            if (!CilAbiMapper.TryGetSignature(call.ParameterTypes[index], target, out parameters[index]))
-            {
-                throw new InvalidOperationException("A prepared callee must have a supported ABI signature.");
-            }
-        }
-
-        if (!CilAbiMapper.TryGetSignature(call.ReturnType, target, out LlvmSignatureType result)
-            || !CilTranslator.SignaturesMatch(new LlvmFunctionSignature(result, parameters), function.Signature))
-        {
-            throw new InvalidOperationException("Resolved call and reserved callee signature disagree.");
-        }
     }
 
     private void TranslateCall(CilResolvedCall call, IReadOnlyDictionary<MethodDefinition, LlvmFunction> functions, Stack<CilStackValue> stack, LlvmEmitter emitter)

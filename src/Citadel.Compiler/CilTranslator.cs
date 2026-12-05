@@ -48,7 +48,7 @@ public sealed partial class CilTranslator
         LlvmFunction function = emitter.ReserveFunction(symbolName, prepared!.Signature);
         Dictionary<MethodDefinition, LlvmFunction> functions = new Dictionary<MethodDefinition, LlvmFunction>(ReferenceEqualityComparer.Instance);
         functions.Add(method, function);
-        return this.TryTranslate(prepared, function, functions, emitter, diagnostics);
+        return this.TryTranslate(prepared, function, new CilFunctionReservations(emitter, new CilPreparedMethod[] { prepared }, functions), emitter, diagnostics);
     }
 
     /// <summary>Prepares completed analysis without emitting a function or owning its metadata.</summary>
@@ -132,45 +132,18 @@ public sealed partial class CilTranslator
     }
 
     /// <summary>Lowers prepared analysis using canonical reservations. Discard the emitter on failure.</summary>
-    public bool TryTranslate(CilPreparedMethod prepared, LlvmFunction function, IReadOnlyDictionary<MethodDefinition, LlvmFunction> functions, LlvmEmitter emitter, DiagnosticCollection diagnostics)
+    public bool TryTranslate(CilPreparedMethod prepared, LlvmFunction function, CilFunctionReservations reservations, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
         ArgumentNullException.ThrowIfNull(prepared);
-        ArgumentNullException.ThrowIfNull(functions);
+        ArgumentNullException.ThrowIfNull(reservations);
         ArgumentNullException.ThrowIfNull(emitter);
         ArgumentNullException.ThrowIfNull(diagnostics);
-        if (prepared.Target.TargetTriple != emitter.Target.TargetTriple || prepared.Target.CpuName != emitter.Target.CpuName)
+        if (!reservations.GetFunction(prepared, emitter).Equals(function))
         {
-            throw new ArgumentException("Prepared method target does not match the emitter target.", nameof(prepared));
+            throw new InvalidOperationException("Prepared method and reserved function identity disagree.");
         }
 
-        if (!functions.TryGetValue(prepared.Analysis.Method, out LlvmFunction registered) || !registered.Equals(function)
-            || function.Signature == null || !CilTranslator.SignaturesMatch(prepared.Signature, function.Signature))
-        {
-            throw new InvalidOperationException("Prepared method and reserved function identity or signature disagree.");
-        }
-
-        HashSet<LlvmFunction> identities = new HashSet<LlvmFunction>();
-        foreach (LlvmFunction reserved in functions.Values)
-        {
-            if (!identities.Add(reserved))
-            {
-                throw new InvalidOperationException("Distinct canonical methods cannot share a function handle.");
-            }
-        }
-
-        foreach (CilResolvedCall call in prepared.Analysis.ResolvedCalls.Values)
-        {
-            if (call.IsReachable)
-            {
-                if (!functions.TryGetValue(call.Target, out LlvmFunction callee))
-                {
-                    throw new InvalidOperationException("A reachable call must have a reserved canonical target.");
-                }
-
-                CilTranslator.ValidateCallSignature(call, callee, emitter.Target);
-            }
-        }
-
+        IReadOnlyDictionary<MethodDefinition, LlvmFunction> functions = reservations.Functions;
         CilMethodAnalysis analysis = prepared.Analysis;
         MethodDefinition method = analysis.Method;
         MethodBody body = method.Body;

@@ -175,7 +175,7 @@ public sealed class MultiMethodCompilationTests
         LlvmFunction function = emitter.ReserveFunction("entry", prepared.Signature);
         Dictionary<MethodDefinition, LlvmFunction> functions = new Dictionary<MethodDefinition, LlvmFunction>(ReferenceEqualityComparer.Instance);
         functions.Add(fixture.AddMethod, function);
-        Assert.True(translator.TryTranslate(prepared, function, functions, emitter, diagnostics));
+        Assert.True(translator.TryTranslate(prepared, function, new CilFunctionReservations(emitter, new CilPreparedMethod[] { prepared }, functions), emitter, diagnostics));
         Assert.Equal(standalone.GetIr(), emitter.GetIr());
     }
 
@@ -206,11 +206,11 @@ public sealed class MultiMethodCompilationTests
 
         if (mismatch == "target" || mismatch == "cpu" || mismatch == "foreign")
         {
-            Assert.Throws<ArgumentException>(() => translator.TryTranslate(prepared!, function, functions, emitter, diagnostics));
+            Assert.Throws<ArgumentException>(() => translator.TryTranslate(prepared!, function, new CilFunctionReservations(emitter, new CilPreparedMethod[] { prepared! }, functions), emitter, diagnostics));
         }
         else
         {
-            Assert.Throws<InvalidOperationException>(() => translator.TryTranslate(prepared!, function, functions, emitter, diagnostics));
+            Assert.Throws<InvalidOperationException>(() => translator.TryTranslate(prepared!, function, new CilFunctionReservations(emitter, new CilPreparedMethod[] { prepared! }, functions), emitter, diagnostics));
         }
     }
 
@@ -335,7 +335,7 @@ public sealed class MultiMethodCompilationTests
             functions.Add(fixture.Target, mismatch == "default" ? default(LlvmFunction) : emitter.ReserveFunction("callee", new LlvmFunctionSignature(new LlvmSignatureType(LlvmType.I32), Array.Empty<LlvmSignatureType>())));
         }
 
-        Assert.Throws<InvalidOperationException>(() => translator.TryTranslate(prepared, entry, functions, emitter, diagnostics));
+        Assert.Throws<InvalidOperationException>(() => translator.TryTranslate(prepared, entry, new CilFunctionReservations(emitter, new CilPreparedMethod[] { prepared }, functions), emitter, diagnostics));
         Assert.Throws<InvalidOperationException>(() => emitter.GetIr());
         // Rejected preparation/reservation agreement has not opened a body.
         emitter.BeginFunction(entry);

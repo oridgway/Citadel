@@ -95,6 +95,7 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-74 | Static call lowering | [LLVM-EMISSION.md](LLVM-EMISSION.md#a-74--static-call-lowering) |
 | A-75 | Method preparation and lowering isolation | [LLVM-EMISSION.md](LLVM-EMISSION.md#a-75--method-preparation-and-lowering-isolation) |
 | A-76 | Explicit CLI assembly references | [TOOLCHAIN.md](TOOLCHAIN.md#a-76--explicit-cli-assembly-references) |
+| A-77 | Native call boundary verification | [TESTING.md](TESTING.md#a-77--native-call-boundary-verification) |
 
 ## Historical initial milestone scope
 

@@ -1,6 +1,6 @@
 # Citadel — Roadmap
 
-Milestone 5, including stage 5.8, is complete. Milestone 6 (static method calls and reachability) is in progress; stage 6.1 emitter infrastructure is complete and stages 6.2.1 assembly context and 6.2.2 exact method resolution are complete. Stage 6.3 static call semantic analysis is complete. Stage 6.4 reachable-program analysis is complete. Stage 6.5 production static calls and multi-method compilation are complete. Systematic ABI and integrated program verification remain pending. Subsequent work is subject to architectural review and concrete application requirements; this roadmap does not commit dates or release schedules. See [supported features](SUPPORTED.md) for implemented capabilities and [deferred work](DEFERRED.md) for outstanding items.
+Milestone 5, including stage 5.8, is complete. Milestone 6 (static method calls and reachability) is in progress; stage 6.1 emitter infrastructure is complete and stages 6.2.1 assembly context and 6.2.2 exact method resolution are complete. Stage 6.3 static call semantic analysis is complete. Stage 6.4 reachable-program analysis is complete. Stage 6.5 production static calls and multi-method compilation are complete. Stage 6.6 systematic native calling-convention verification is complete; integrated program verification remains pending. Subsequent work is subject to architectural review and concrete application requirements; this roadmap does not commit dates or release schedules. See [supported features](SUPPORTED.md) for implemented capabilities and [deferred work](DEFERRED.md) for outstanding items.
 
 | Milestone | Scope | Status |
 |---|---|---|
@@ -35,7 +35,7 @@ Existing cyclic control flow and loop-carried evaluation values are supported wi
 
 ## Static-method-call progress
 
-Later stages remain subject to architectural review. Production direct static calls and reachable-program compilation are available through stage 6.5; systematic ABI and integrated stress verification remain later stages.
+Later stages remain subject to architectural review. Production direct static calls and reachable-program compilation are available through stage 6.5; systematic native ABI verification is complete through 6.6, with integrated stress verification remaining in 6.7.
 
 | Stage | Scope | Status |
 |---|---|---|
@@ -45,7 +45,7 @@ Later stages remain subject to architectural review. Production direct static ca
 | 6.3 | Static call semantic analysis | Complete |
 | 6.4 | Method reachability and call graphs | Complete |
 | 6.5 | Production multi-method compilation | Complete |
-| 6.6 | Native calling convention verification | Pending |
+| 6.6 | Native calling convention verification | Complete |
 | 6.7 | Integrated program verification | Pending |
 
 ## Implementation and verification history

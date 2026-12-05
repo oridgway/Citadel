@@ -673,3 +673,100 @@ Six modules captured before editing—Arithmetic.Add, IntegratedFlow.Saturating,
 Verification: focused preparation/production/native/ARM selection **130 passed**; `./scripts/test.sh quick` **1,945 passed** (build 3.50 seconds, tests 740 ms). One `./scripts/test.sh standard` run **passed all 5,513 tests**, with no failures/skips (build 0.88 seconds, tests 40 seconds, total command 44.21 seconds). All previous 5,500 cases and all native Debug/Release/ReleaseSmall configurations remain covered.
 
 No existing test assertions, numerical iterations/seeds, native optimization configurations or architectural decisions were weakened or changed. Full dual-runner/hardware verification and systematic 6.6 ABI work were not performed. The current supported-signature and borrowed-metadata limitations remain unchanged; no generalized state framework, cache or new compiler pass was introduced. Final `git diff --check` passes. Stop before 6.6.
+
+## Milestone 6.6 — Native calling convention verification
+
+A-77 is implemented through production CIL compilation, x86-64 differential execution and independent Clang/Cortex-M7 object comparisons. No production compiler code, supported instructions/types, symbol generation, calling conventions or architectural decisions were changed. Existing 5,513 cases and their assertions, numerical iterations/seeds and native optimization configurations remain enabled.
+
+### ABI coverage matrix
+
+NativeAbi.cs contains fixed, reviewable C# inputs; AbiCallsReference.c independently expresses equivalent C signatures/computations. The 43 signatures include 215 simple parameter-return probes. A probe returns a selected scalar from the complete signature, allowing its actual incoming register/stack location and native return convention to be inspected against Clang without implementing a calling convention. Wrapper programs call the probes and order-sensitive leaf computations. Raw Debug IR retains actual call boundaries; optimized builds may inline/eliminate calls while externally visible probe definitions remain inspectable.
+
+| Coverage | Inputs / boundaries | Host evidence | Cortex-M7 evidence |
+|---|---|---|---|
+| Primitive signatures | Boolean, SByte, Byte, Int16, UInt16, Char, Int32, UInt32, Int64, UInt64, Single, Double; Void and zero-argument value returns | Exact typed results for all representations; successful Void returns | Definitions, call-site extension attributes and scalar return probes against Clang |
+| Integer exhaustion | 3/4/5/6/7 I32; 1/2/3/5/6/7 I64 | Below/at/above SysV six core-argument slots; full-width extrema/bit patterns | Below/at/above four core registers and two I64 register pairs; incoming stack offsets |
+| Single exhaustion | 7/8/9/15/16/17 arguments | Below/at/above eight FP slots | s0–s15, then stack offset 0 |
+| Double exhaustion | 7/8/9 arguments | Below/at/above eight FP slots | d0–d7, then aligned stack offset 0 |
+| Heterogeneous signatures | 21 mixed scalars; three I32/I64 pairing arrangements | Order-sensitive managed/native results | Core-pair alignment/gaps, VFP Single/Double sharing/backfill, stack holes and offsets |
+| Narrow/Boolean stack | Eight I32 arguments followed by six small primitives; six raw noncanonical stack fixtures | Signed/unsigned truncation/extension and Boolean nonzero normalization, including explicit cross-assembly calls | Per-position offsets, signext/zeroext definitions/calls and 8-byte caller alignment |
+| Composition/state | Nested/repeated calls, lower evaluation values, recursive/mutually recursive callees, mutable arguments/local snapshots, branch-carried evaluation values | Independent managed recursion/frame results and control-flow transport | Real calls, internal targets/relocations, function-local frames and target attributes; no runtime ARM claim |
+| Explicit dependencies | SByte, Boolean, Integer7, Single17, Double9, Mixed, NarrowStack, Frames across a supplied library; all six raw stack fixtures | Closed-context production compilation and execution | Matching production/library signatures and internal call relocations |
+
+The ordinary fixture-shape tests confirm that Frames retains starg, locals and recursive identity, Transport has nonempty incoming evaluation stacks, and Mutual retains both recursive bodies. Inputs use 64 boundary rows and 256 full-width SplitMix64 rows per nonzero-argument matrix program. Boundaries explicitly include narrow extrema, integer extrema/alternating bits, signed FP zeros, subnormals/minimum normals, maximum finite values, infinities and signed quiet/signaling NaNs. Primitive FP transport compares exact bits including NaN payloads; arithmetic follows existing exact-bit comparisons with NaN equivalence and no tolerance. All three native configurations remain Debug, Release and ReleaseSmall.
+
+Seeds are `0xC6600000 + index in AbiCallCases.Names()`, plus `0x1000` for explicit cross-assembly variants. Raw stack fixtures use `0xC66F0000 + MetadataType`, eight explicit noncanonical values and 256 full-width random values. Recursive depths are bounded to 0–8. Mixed floating computations explicitly truncate I64 to I32 before converting to Double, preserving Cortex-M7's existing rejection of unsupported I64-to-FP runtime helpers; separate wide-integer fixtures verify all 64 bits.
+
+### Independent references and object evidence
+
+Host execution uses production Compiler output, the existing verified-bitcode/shared-library path and strongly typed unmanaged delegate declarations; reflection only selects/invokes those fixed delegates and managed reference methods. The C reference is compiled independently with the established target, CPU, Thumb, FPv5-D16, hard-float AAPCS, freestanding, wrapping-integer and no-FP-contraction flags. Reference bodies use O0/O2/Os as applicable. Minimal Clang parameter probes additionally use O2 to remove its O0 spills; this changes body allocation, not the declared ABI. Existing ArmObjectInspection captures each unchanged object once and all artifacts have independent deterministic cleanup.
+
+There are **861 Clang-versus-Citadel parameter-location comparisons** in the signature matrix and **18** further raw-stack comparisons per runner. Probes establish incoming core/VFP locations, I64 pairing and stack-relative ordering/alignment. Actual unoptimized callers are checked for stack stores and eight-byte stack-pointer alignment at their first call. Definitions and production call attributes match the independent reference signatures; Debug also compares retained Clang call-site attributes. ELF architecture/FPU attributes, complete decoding, absence of fused FP arithmetic, internal executable call relocations and external dependencies are checked. Tests compare these properties rather than demanding identical register choices throughout computations or byte-identical functions.
+
+Actual generated Boolean caller excerpt, including definition/call ABI attributes and normalization (the complete verified module also defines both callees):
+
+```llvm
+target triple = "thumbv7em-none-eabihf"
+
+define zeroext i1 @NativeAbi_Boolean__Boolean_71F3E391E2670989(i1 zeroext %arg0) {
+entry:
+    %tmp0 = zext i1 %arg0 to i32
+    %tmp1 = icmp ne i32 %tmp0, 0
+    %tmp2 = call zeroext i1 @NativeAbi_BooleanProbe0__Boolean_AB31F6C25912514E(i1 zeroext %tmp1)
+    %tmp3 = zext i1 %tmp2 to i32
+    %tmp4 = zext i1 %arg0 to i32
+    %tmp5 = icmp ne i32 %tmp4, 0
+    %tmp6 = call zeroext i1 @NativeAbi_BooleanLeaf__Boolean_24EAAF6E90A90DC3(i1 zeroext %tmp5)
+    %tmp7 = zext i1 %tmp6 to i32
+    %tmp8 = icmp ne i32 %tmp7, 0
+    ret i1 %tmp8
+}
+
+```
+
+Representative decoded Debug probe instructions, with labels abbreviated to their C# method names:
+
+```asm
+; PairGap(int, long, int, long, int): second argument uses r2:r3
+PairGapProbe1:
+    mov r1, r3
+    mov r0, r2
+    bx lr
+; Fourth argument begins at sp+8, preserving the I64 alignment hole
+PairGapProbe3:
+    ldr r1, [sp, #0xc]
+    ldr r0, [sp, #0x8]
+    bx lr
+Single17Probe15:
+    vmov.f32 s0, s15
+    bx lr
+Single17Probe16:
+    vldr s0, [sp]
+    bx lr
+Double9Probe7:
+    vmov.f64 d0, d7
+    bx lr
+Double9Probe8:
+    vldr d0, [sp]
+    bx lr
+```
+
+Clang independently reports the same locations. PairGap's five arguments are r0, r2:r3, stack+0, stack+8 and stack+16. Mixed demonstrates VFP backfill: its first Single is s0, following Double d1, next Single s1, with later Doubles through d7. NarrowStack's six small trailing arguments occupy stack offsets 16/20/24/28/32/36. The raw noncanonical fixtures place their last small argument at stack+16. Unoptimized executable relocations are R_ARM_THM_CALL to internal emitted functions; optimized transformations are permitted.
+
+### Findings, counts and verification
+
+No production compiler defect was demonstrated, so no production correction was made. The first ARM matrix run passed 145/153 cases and exposed an existing inspection assumption in eight larger Debug frames: EHABI also uses __aeabi_unwind_cpp_pr1, alongside pr0. Investigation confirmed metadata-only R_ARM_NONE references. Existing regression checks retain their original pr0-only assertions; the new larger-frame matrix permits exactly pr0/pr1 in Debug, requires unwind metadata, rejects executable relocations to either and rejects all undefined dependencies in Release/ReleaseSmall. Negative tests cover an unexpected symbol, executable relocation, non-Debug metadata, unsupported/constant probe bodies and misalignment. D-072 records the expanded observation; an unwind runtime was not introduced.
+
+New coverage is **363 cases**: 21 ordinary, 171 host-native and 171 Cortex-M7. Per runner, new native programs perform **51,795 numerical result comparisons**, plus three successful Void-return completions. Of the numerical comparisons, 47,043 are the signature/composition matrix and 4,752 are noncanonical stack values. ARM/structural assertions and probe locations are not numerical execution counts. Existing coverage is unchanged.
+
+- Final focused host/fixture/helper/noncanonical selection: **210 passed**, tests 8 seconds.
+- Final focused Cortex-M7 matrix: **171 passed**, tests 22 seconds, total command 24.68 seconds.
+- `./scripts/test.sh quick`: **1,966 passed**, build 0.93 seconds, tests 719 ms, total command **3.92 seconds**.
+- `./scripts/test.sh standard`: **5,876 passed**, no failures/skips; build 0.92 seconds, tests 43 seconds, total command **47.25 seconds**. The complete Debug runner includes 1,966 ordinary, 2,148 native and 1,762 Cortex-M7 cases.
+- Final `git diff --check` passes. No production source changes were made.
+
+### Remaining limits
+
+Host execution establishes observed x86-64 call results/state preservation for the bounded samples. ARM object inspection establishes the reported ABI encodings, probe locations, alignment evidence, attributes and relocation/dependency properties. It does **not** execute ARM call paths, prove all dynamic outgoing argument values or recursive frame preservation on silicon, establish worst-case stack usage, or validate live FP environment settings. The limited move/load probe reader is test inspection, not register allocation, emulation or a general ABI engine. Inspection and Clang share LLVM's backend and do not constitute independent hardware execution. This is systematic coverage of the current primitive subset, not exhaustive calling-convention or ECMA-335 compliance.
+
+No Full dual-runner run, emulation, hardware execution, firmware startup or native ARM linking was performed. Under A-77, systematic physical target execution remains deferred until Milestone 10 exports/linking/startup; broader external/native/aggregate ABI forms remain unsupported. Raw Debug firmware linking still requires the explicit D-072 unwind metadata policy. Milestone 6.7 integrated stress verification remains pending. Stop after 6.6.

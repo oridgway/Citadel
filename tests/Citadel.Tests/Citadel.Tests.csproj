@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="CortexM7/AbiCallsReference.c" CopyToOutputDirectory="PreserveNewest" />
     <None Update="CortexM7/ArithmeticReference.c" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

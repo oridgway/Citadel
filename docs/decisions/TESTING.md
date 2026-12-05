@@ -76,3 +76,28 @@ Verification scope should be proportionate to the change, without compromising t
 - Preserve A-03, A-12, A-13, A-16 and A-63.
 
 Optimize the cost of verification, not away the verification itself.
+
+### A-77 — Native call boundary verification
+
+**Decision: Option B — Comprehensive host execution and target ABI verification.**
+
+- Verify supported native call boundaries using complementary structural, differential execution and target-specific code-generation tests.
+- Exercise all supported primitive parameter and return representations, including Void returns.
+- Verify signed and unsigned narrow integer extension, truncation and Boolean normalization.
+- Exercise signatures exceeding available integer and floating-point argument registers.
+- Include mixed integer/floating-point signatures and 64-bit argument alignment requirements.
+- Verify nested calls, recursion, preservation of unrelated evaluation values and independent function-local storage.
+- Verify native call behaviour across explicitly supplied assembly boundaries.
+- Compare target-specific ABI characteristics against independently compiled Clang reference implementations.
+- Verify definition and call-site ABI attributes, internal call targets, relocations and unexpected external dependencies.
+- Preserve all supported native optimization configurations.
+- Permit LLVM to inline or eliminate calls during optimization.
+- Do not require byte-identical machine code where different instruction sequences satisfy equivalent semantics and ABI requirements.
+- Distinguish native host execution, target object inspection and physical target execution evidence.
+- Keep automated verification independent of physical target hardware.
+- Defer ARM execution emulation infrastructure until a demonstrated requirement justifies its introduction.
+- Defer systematic physical target execution until completion of Milestone 10, when native exports, linking and startup infrastructure are available.
+- Do not introduce custom calling convention machinery merely to satisfy verification expectations.
+- Preserve A-03, A-12, A-13, A-16, A-22, A-63 through A-65 and A-74.
+
+Verify that Citadel correctly expresses native call semantics and ABI requirements, while leaving physical calling convention implementation to LLVM. Hardware execution will subsequently complement, rather than replace, existing automated verification.

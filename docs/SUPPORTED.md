@@ -1,6 +1,6 @@
 # Citadel — Supported features
 
-This is the authoritative production capability description through Milestone 6.5. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
+This is the authoritative production capability description through Milestone 6.6. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
 
 ## Method forms and types
 
@@ -94,7 +94,7 @@ Production lowering does not yet support instance/virtual/indirect/native calls,
 
 Milestone 6.1 adds immutable native function signatures, module-owned function handles, separate reservation/definition and typed direct Call/CallVoid emission. Manual LLVM modules can contain forward calls, previously defined callees and bounded recursion with exact native types and ABI attributes. All internally reserved functions must be defined before module retrieval.
 
-Milestone 6.5 integrates this infrastructure into production static CIL call lowering; callvirt/calli remain unsupported. Representative native/ARM caller-callee verification does not complete the broader ABI work planned for 6.6. See [Milestone 6.1](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission).
+Milestone 6.5 integrates this infrastructure into production static CIL call lowering; callvirt/calli remain unsupported. Representative native/ARM caller-callee verification is complemented by the systematic production matrix completed in 6.6. See [Milestone 6.1](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission).
 
 ## Compilation assembly inputs
 
@@ -124,7 +124,7 @@ The immutable CilProgramAnalysis retains the canonical entry, ordered completed 
 
 Milestone 6.5 completes whole-program analysis and target preparation before emitting any function body. All functions are reserved before deterministic discovery-order lowering, supporting forward, repeated, shared, self-recursive and mutually recursive static dependencies. Calls preserve argument order, lower stack values, exact scalar precision, Boolean normalization and narrow signedness/ABI attributes. Structurally unreachable calls are validated but do not discover callee bodies. Required unresolved methods, unsupported reachable bodies or target-ineligible signatures/conversions fail the entire compilation. Existing call-free public APIs and standalone translation remain compatible.
 
-Representative production programs are verified and executed on Linux x86-64 at all three native optimization configurations, with Cortex-M7 object inspection. Systematic ABI matrices and integrated stress verification remain stages 6.6/6.7; physical ARM execution is outstanding. See the [6.5 report](milestones/06-static-method-calls.md#milestone-65--production-multi-method-compilation).
+Representative production programs are verified and executed on Linux x86-64 at all three native optimization configurations, with Cortex-M7 object inspection. Milestone 6.6 establishes systematic native execution and Cortex-M7 ABI object verification across all supported primitives, register-capacity boundaries and stack arguments. Integrated stress verification remains stage 6.7. Under A-77, systematic physical ARM execution is deferred until Milestone 10 exports/linking/startup infrastructure; no emulation or hardware harness is provided. See the [6.6 verification report](milestones/06-static-method-calls.md#milestone-66--native-calling-convention-verification).
 
 ## CLI
 

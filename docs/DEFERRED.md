@@ -195,9 +195,9 @@ References: A-17, A-34, A-35, A-42.
 
 Establish correct calling conventions for Citadel-generated functions.
 
-Milestone 6.1 verifies representative manual caller/callee modules with integer, floating, mixed, narrow and Boolean signatures against Clang definitions, call-site attributes and internal relocation targets. Milestone 6.5 additionally verifies representative production static-call programs, including Boolean/narrow boundaries, recursion and mixed scalar signatures, at all three native optimization configurations. Comprehensive ABI verification remains pending in 6.6; physical Cortex-M7 execution remains outstanding.
+Milestone 6.1 verifies representative manual caller/callee modules with integer, floating, mixed, narrow and Boolean signatures against Clang definitions, call-site attributes and internal relocation targets. Milestone 6.5 additionally verifies representative production static-call programs, including Boolean/narrow boundaries, recursion and mixed scalar signatures, at all three native optimization configurations. Milestone 6.6 adds the systematic primitive/register-exhaustion/stack-argument matrix, production host execution, Clang definition/call-site attributes and ARM argument-location/alignment probes. Physical Cortex-M7 execution remains outstanding under A-77 until Milestone 10.
 
-Extend ABI verification to actual calls, mixed signatures, stack arguments, return values and recursive calls.
+Automated supported-primitive boundary verification is complete through 6.6. Preserve D-018 for future target execution and ABI expansion when concrete requirements justify them.
 
 References: A-19, A-22.
 
@@ -661,9 +661,9 @@ Dependencies include deferred numerical operations and exception support.
 
 ### D-072 — Debug EHABI metadata
 
-Unoptimized Cortex-M7 objects may contain the `__aeabi_unwind_cpp_pr0` metadata dependency.
+Unoptimized Cortex-M7 objects may contain the `__aeabi_unwind_cpp_pr0` metadata dependency. Larger 6.6 call frames also expose `__aeabi_unwind_cpp_pr1`.
 
-Current verification permits only the documented exact symbol and relocation pattern.
+Existing checks retain their exact pr0 allowance. The 6.6 matrix permits only pr0/pr1 undefined symbols in Debug, requires R_ARM_NONE unwind metadata relocations and rejects executable relocations to them. Release/ReleaseSmall must remain free of undefined dependencies. This is metadata inspection, not provision of an unwind runtime.
 
 Before production Debug firmware linking, establish whether unused unwind metadata should be omitted, discarded or supported explicitly.
 
@@ -1050,7 +1050,7 @@ References: A-69, A-70, A-71.
 
 ### D-015 — Static method calls
 
-Resolved in 6.5 for direct calls between supported ordinary static methods. Retained exact call identities feed shared prepared lowering; argument/return conversions and ABI attributes preserve existing primitive semantics. Instance/virtual/indirect/generic/native calls remain outside this resolved subset, as documented in SUPPORTED.md. Systematic calling-convention verification remains D-018/stage 6.6.
+Resolved in 6.5 for direct calls between supported ordinary static methods. Retained exact call identities feed shared prepared lowering; argument/return conversions and ABI attributes preserve existing primitive semantics. Instance/virtual/indirect/generic/native calls remain outside this resolved subset, as documented in SUPPORTED.md. Systematic automated calling-convention verification is complete in 6.6; target execution and future ABI expansion remain D-018.
 
 ### D-017 — Multi-method compilation
 

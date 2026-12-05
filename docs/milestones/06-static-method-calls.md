@@ -571,3 +571,39 @@ Focused filter: `FullyQualifiedName~StaticCall|FullyQualifiedName~CilMethodAnaly
 Added CilResolvedCall.cs and CilMethodAnalyzer.Calls.cs; extended CilMethodAnalyzer.cs, its Blocks partial and CilMethodAnalysis.cs. Added CallAnalysisFixture.cs, StaticCallAnalysisTests.cs, StaticCallValidationTests.cs and StaticCallControlFlowTests.cs. Architecture, supported infrastructure, roadmap and deferred entries describe semantic progress while retaining production calls, method reachability and multi-method compilation as pending. Roadmap 6.3 is complete following verification; 6.4 onward remain pending.
 
 Approved decision wording and the maintainer's INDEX.md changes are preserved. Only one extra EOF blank line in the newly supplied CONTROL-FLOW.md was removed for diff hygiene. Earlier milestone text is unchanged. Existing resolver/type mapping, shared encoding rules, translator, emitter, compiler orchestration, CLI, numerical tests, target configuration and test scheduling are unchanged. Supported analysis does not imply executable call support: callvirt/calli, instance/generic substitution, callee-body traversal, reachability and native call lowering remain outside this stage. No release tag or subsequent milestone work is introduced.
+
+## Milestone 6.4 — Method reachability and call graphs
+
+Implemented A-69 through A-71 as independent, target-independent program analysis. Production Compiler/CLI orchestration remains single-method and continues rejecting CIL calls before publishing LLVM IR. No symbol assignment, LLVM function reservation, ABI mapping, lowering, topological sorting, strongly connected components, persistent analysis cache or general-purpose graph framework is added.
+
+### API, ownership and completed results
+
+`CilProgramAnalyzer.TryAnalyze(CompilationContext context, MethodDefinition entryMethod, out CilProgramAnalysis? analysis, DiagnosticCollection diagnostics)` accepts an explicit canonical entry from any participating assembly/module. Foreign, unowned or detached entries fail with contextual PRG001 and null analysis. Disposed contexts throw ObjectDisposedException; null infrastructure arguments are programmer errors. The resolver's existing canonical-membership implementation was moved unchanged into internal CompilationContext.ContainsMethod and reused, avoiding entry re-resolution or duplicate ownership rules.
+
+Successful CilProgramAnalysis contains canonical EntryMethod, read-only ordered Methods and reference-identity MethodsByDefinition lookup. Collections are defensively copied, while each completed CilMethodAnalysis and its existing CilResolvedCall records are retained directly. No independently maintained edge/adjacency representation duplicates call-site metadata. Results borrow Cecil identities and the context's read-only/lifetime contract; they neither own/dispose the context nor extend its usable lifetime.
+
+### Discovery and failures
+
+A FIFO queue plus a reference-identity HashSet records discovery before enqueueing. Each discovered method is analyzed exactly once with the context-aware CilMethodAnalyzer and retained before its outgoing dependencies are considered. Completed graph blocks and instructions are traversed in original method instruction order, rather than dictionary order, declaration order, IL-offset sorting or execution-path order. Only existing call records whose IsReachable flag is true enqueue targets. This yields deterministic breadth-first discovery and supports repeated sites, diamonds, self-recursion and mutual recursion without recursive compiler traversal.
+
+Individual method analysis remains authoritative for whole-body validation, including invalid calls in unreachable blocks. Valid unreachable call sites retain their records but do not cause callee-body discovery. Unsupported bodies in unrelated or exclusively unreachable-call targets remain unanalyzed; reachable unsupported bodies fail with their original contextual diagnostics. No constant-based pruning or speculative dependencies are introduced. A failure after earlier methods complete still returns null program analysis; no state is cached between independent invocations.
+
+### Verification
+
+Added **22 program-analysis cases** using the existing persisted call/assembly/netmodule fixtures. They cover single-method programs; direct/transitive/repeated/shared/diamond dependencies; declaration/offset-independent call ordering; self/mutual recursion; a **2,048-method chain**; overloaded and same-named targets in different types/assemblies; canonical cross-assembly and actual persisted cross-module MemberRef dependencies with equal module-local token values; branches/loops without constant pruning; valid/invalid unreachable calls; unsupported reachable versus unrelated/dead-only bodies; reference-assembly entries, foreign/detached/unowned entries, disposal, immutable lookup/ordered collections and independent repeat analysis. Failure after earlier successful methods and subsequent repair proves no partial result or persistent cache. Existing method analyses and call-site metadata are preserved.
+
+Production compatibility tests compare byte-identical call-free LLVM IR before/after independent program analysis and verify that call-containing production compilation still returns false with CIL004 and null IR. No existing verification assertion or numerical case was weakened.
+
+| Check | Result |
+|---|---|
+| Focused program + static-call + existing analyzer + resolver/characterization selection | **434 passed**, zero failures/skips |
+| Final `./scripts/test.sh quick` | **1,872 passed**, zero failures/skips; build zero warnings/errors |
+| `git diff --check`, documentation and preservation checks | Passed |
+
+Focused filter: `FullyQualifiedName~CilProgramAnalyzer|FullyQualifiedName~StaticCall|FullyQualifiedName~CilMethodAnalyzerTests|FullyQualifiedName~CilMethodResolver|FullyQualifiedName~CecilMethodResolution`. Evidence: milestone64-final-focused.trx in the ignored TestResults directory; temporary logs under /tmp/citadel64. All 412 prior focused analyzer/resolver cases remain, with 22 new program cases. Standard/Full, native differential execution and ARM code generation were not rerun: the new component is outside production orchestration, the shared ownership code is a verbatim move, and existing ownership/resolution/analysis compatibility is covered by focused and Quick verification. No target semantics or lowering changed.
+
+### Documentation and remaining work
+
+Added CilProgramAnalyzer.cs, CilProgramAnalysis.cs, CilProgramAnalyzerTests.cs and CilProgramAnalyzerDependenciesTests.cs; reused ownership validation in CompilationContext.cs/CilMethodResolver.cs. Architecture, supported infrastructure, roadmap and deferred-work documentation now distinguish completed program analysis from pending production integration. D-016 is recorded in the resolved section with Milestone 6.4; production calls and multi-method integration remain D-015/D-017 work. Stable deferred identifiers are retained.
+
+Roadmap 6.4 is complete following verification; 6.5 onward remain pending. Earlier milestone text and the maintainer's INDEX.md edits are preserved. Approved decision wording is unchanged; only the extra EOF blank line in the supplied CONTROL-FLOW.md was removed for diff hygiene. Production compiler/translator/emitter, method analysis, numerical tests, ABI policy, target configuration and verification scheduling remain unchanged. Metadata snapshots still require callers to keep the context alive and avoid mutation. Production multi-method compilation, native calls, symbols/reservation and CLI integration remain outside this stage. No release tag or work beyond 6.4 is introduced.

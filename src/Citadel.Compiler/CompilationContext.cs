@@ -20,6 +20,29 @@ public sealed class CompilationContext : IDisposable
         this.resolver = resolver;
     }
 
+    internal bool ContainsMethod(MethodDefinition method)
+    {
+        if (!this.Modules.Any(module => object.ReferenceEquals(module, method.Module))
+            || method.DeclaringType == null || !method.DeclaringType.Methods.Any(candidate => object.ReferenceEquals(candidate, method)))
+        {
+            return false;
+        }
+
+        HashSet<TypeDefinition> visited = new HashSet<TypeDefinition>(ReferenceEqualityComparer.Instance);
+        TypeDefinition type = method.DeclaringType;
+        while (type.DeclaringType != null)
+        {
+            if (!visited.Add(type) || !type.DeclaringType.NestedTypes.Any(candidate => object.ReferenceEquals(candidate, type)))
+            {
+                return false;
+            }
+
+            type = type.DeclaringType;
+        }
+
+        return method.Module.Types.Any(candidate => object.ReferenceEquals(candidate, type));
+    }
+
     public AssemblyDefinition RootAssembly
     {
         get

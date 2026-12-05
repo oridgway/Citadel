@@ -29,7 +29,7 @@ public sealed partial class CilMethodResolver
         method = null;
         try
         {
-            if (!this.IsCanonical(caller))
+            if (!this.context.ContainsMethod(caller))
             {
                 return CilMethodResolver.Fail(caller, instruction, reference, diagnostics, "MTH002", "The caller is not a canonical method in this compilation context.");
             }
@@ -52,7 +52,7 @@ public sealed partial class CilMethodResolver
 
             if (reference is MethodDefinition definition)
             {
-                if (!this.IsCanonical(definition))
+                if (!this.context.ContainsMethod(definition))
                 {
                     return CilMethodResolver.Fail(caller, instruction, reference, diagnostics, "MTH002", "A MethodDefinition operand must be owned by the compilation context.");
                 }
@@ -87,7 +87,7 @@ public sealed partial class CilMethodResolver
             }
 
             method = exact[0];
-            if (!this.IsCanonical(method!))
+            if (!this.context.ContainsMethod(method!))
             {
                 throw new InvalidOperationException("Declared-method resolution must return a canonical context-owned definition.");
             }
@@ -102,29 +102,6 @@ public sealed partial class CilMethodResolver
         {
             return CilMethodResolver.Fail(caller, instruction, reference, diagnostics, "MTH001", "Invalid method metadata: " + exception.Message);
         }
-    }
-
-    private bool IsCanonical(MethodDefinition method)
-    {
-        if (!this.context.Modules.Any(module => object.ReferenceEquals(module, method.Module))
-            || method.DeclaringType == null || !method.DeclaringType.Methods.Any(candidate => object.ReferenceEquals(candidate, method)))
-        {
-            return false;
-        }
-
-        HashSet<TypeDefinition> visited = new HashSet<TypeDefinition>(ReferenceEqualityComparer.Instance);
-        TypeDefinition type = method.DeclaringType;
-        while (type.DeclaringType != null)
-        {
-            if (!visited.Add(type) || !type.DeclaringType.NestedTypes.Any(candidate => object.ReferenceEquals(candidate, type)))
-            {
-                return false;
-            }
-
-            type = type.DeclaringType;
-        }
-
-        return method.Module.Types.Any(candidate => object.ReferenceEquals(candidate, type));
     }
 
     private static bool Fail(MethodDefinition caller, Instruction? instruction, MethodReference? reference, DiagnosticCollection diagnostics, string code, string message)

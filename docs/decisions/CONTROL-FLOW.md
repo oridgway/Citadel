@@ -249,3 +249,43 @@ Approved architectural decisions. See [INDEX.md](INDEX.md) for status and naviga
 - Keep semantic analysis independent of LLVM values, function handles and target-specific ABI representations.
 - Publish no partial successful analysis when validation fails.
 - Preserve A-02, A-36, A-39, A-41, A-42, A-60 and A-61.
+
+### A-69 — Method reachability
+
+- Discover executable method dependencies beginning from the selected compilation entry method.
+- Use completed CilMethodAnalysis results and their retained resolved call information.
+- Traverse only calls originating from structurally reachable instructions.
+- Analyze every discovered method according to the existing semantic analysis requirements.
+- Identify discovered methods by canonical context-owned MethodDefinition identity.
+- Analyze each reachable method once per program analysis.
+- Exclude methods not reachable from the selected entry method.
+- Preserve whole-body validation of every discovered method, including unreachable call operand validation.
+- Do not analyze unrelated methods merely because their assemblies are supplied to the compilation context.
+- Do not introduce constant propagation, speculative dependency discovery or implicit runtime dependencies.
+- Preserve A-35, A-39, A-42, A-59, A-60, A-67 and A-68.
+
+### A-70 — Deterministic dependency traversal
+
+- Discover reachable methods using an iterative worklist rather than recursive method traversal.
+- Record method discovery before processing its outgoing call dependencies.
+- Permit self-recursive and mutually recursive method graphs.
+- Preserve deterministic method discovery and call-site ordering.
+- Use the original method instruction order when traversing reachable call sites.
+- Preserve individual call-site identities when multiple instructions target the same method.
+- Do not require an acyclic call graph or topological method ordering.
+- Do not introduce inlining, recursion transformation or call graph optimization.
+- Preserve A-16, A-39, A-55, A-57, A-60 and A-69.
+
+### A-71 — Completed program analysis
+
+- Represent successful reachable-program analysis using an immutable analysis result.
+- Retain the canonical entry method and deterministically ordered completed method analyses.
+- Provide lookup of method analyses by canonical method identity.
+- Reuse resolved call records within individual method analyses as the authoritative call-site relationships.
+- Do not duplicate call metadata into an independently maintained graph representation without a demonstrated requirement.
+- Borrow metadata identities from the owning compilation context without assuming ownership or extending its lifetime.
+- Require successful semantic analysis of every discovered method before publishing a completed program analysis.
+- Propagate contextual diagnostics from failed reachable method analysis.
+- Publish no partial successful program analysis following a validation failure.
+- Keep program analysis independent of LLVM emission, function handles, symbol mangling and target-specific ABI lowering.
+- Preserve A-02, A-36, A-41, A-61, A-62, A-68, A-69 and A-70.

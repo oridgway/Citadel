@@ -1,6 +1,6 @@
 # Citadel — Architecture
 
-This document describes the implementation through Milestone 6.3. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
+This document describes the implementation through Milestone 6.4. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
 
 ## Purpose and philosophy
 
@@ -40,6 +40,7 @@ flowchart TD
 | MethodSelector | Resolve exact `Namespace.Type::MethodName` selectors and reject ambiguity |
 | SymbolMangler | Deterministic method identity and readable LLVM-safe symbols |
 | CilControlFlowGraphBuilder | Structural block discovery, edges, operand validation and reachability |
+| CilProgramAnalyzer / CilProgramAnalysis | Iterative reachable-method discovery and immutable completed method analyses, independently of production orchestration |
 | CilMethodAnalyzer | Abstract stack compatibility and definite initialization |
 | CilInstructionSemantics | Shared declaration, operand, evaluation-type and instruction validation |
 | CilTranslator | Target eligibility, concrete CIL semantics, storage and evaluation value transport |
@@ -111,6 +112,14 @@ Reachable calls consume arguments in reverse signature order using existing eval
 
 Production translation still invokes the context-independent analyzer and rejects calls before function emission; callvirt/calli and native call lowering remain unsupported. See the [6.3 report](milestones/06-static-method-calls.md#milestone-63--static-call-semantic-analysis).
 
+## Reachable-program analysis
+
+A-69 through A-71 are implemented by `CilProgramAnalyzer.TryAnalyze(context, entryMethod, out analysis, diagnostics)`. The entry must be an actual canonical definition in a participating module; invalid entry ownership receives PRG001 and disposed contexts throw ObjectDisposedException. CompilationContext's internal membership check is shared with the resolver. Neither analyzer nor result owns or extends the context lifetime.
+
+A FIFO queue and reference-identity discovered set produce deterministic breadth-first discovery. Discovery is recorded before enqueueing, and each method is analyzed exactly once with the context-aware CilMethodAnalyzer. Completed graph blocks/instructions are scanned in original instruction order; only retained CilResolvedCall records with IsReachable are followed. Whole-body validation still rejects invalid unreachable calls within discovered methods, while unsupported bodies in unrelated or exclusively dead-call targets are not traversed. There is no constant pruning, repeated method resolution, topological sorting, recursive compiler traversal or separate call-edge representation.
+
+CilProgramAnalysis exposes canonical EntryMethod, read-only ordered Methods and MethodsByDefinition lookup using reference identity. Existing method analyses and call records are retained directly; collections are defensively copied. Failure propagates original method diagnostics and returns no program result, even after earlier analyses completed. The component is independent of production Compiler/CLI orchestration, symbols, function reservation, ABI mapping and call lowering. See the [6.4 report](milestones/06-static-method-calls.md#milestone-64--method-reachability-and-call-graphs).
+
 ## Target eligibility and concrete translation
 
 After analysis, target conversion and ABI eligibility are checked before emission. The temporary CIL022 empty-boundary restriction was removed in 5.6, and the CIL023 switch restriction in 5.7. Conversion checks use analyzed inputs and explicit target identity; native ABI mapping validates supported signatures before emission. A-26 unsigned conversion pairs remain adjacent within one CIL block.
@@ -145,7 +154,7 @@ ReserveFunction registers a symbol/signature without emitting text. BeginFunctio
 
 Call and CallVoid validate the target, return mode and complete exact-width argument list before emission or state changes. Return and parameter ABI extension attributes come from the registered signature at definitions and call sites. Value results belong to the caller/current block. Calls close allocation but do not terminate a block. Forward calls and direct/mutual recursion are supported by manually constructed LLVM modules, without external declarations or custom call optimization.
 
-Production orchestration still selects/translates one CIL method; CIL call/callvirt, reachability and multi-method orchestration remain deferred; the resolver is integrated into independent context-aware semantic analysis, while production call integration remains pending. The translator itself was not changed for this infrastructure stage. See the [6.1 report](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission) for lifecycle and verification evidence.
+Production orchestration still selects/translates one CIL method; CIL call/callvirt and production multi-method orchestration remain deferred; the resolver is integrated into independent context-aware semantic analysis, while production call integration remains pending. The translator itself was not changed for this infrastructure stage. See the [6.1 report](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission) for lifecycle and verification evidence.
 
 ## Native verification
 

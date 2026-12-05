@@ -87,6 +87,9 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-66 | [Static call eligibility](CONTROL-FLOW.md#a-66--static-call-eligibility) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-67 | [Call evaluation stack semantics](CONTROL-FLOW.md#a-67--call-evaluation-stack-semantics) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-68 | [Resolved call analysis](CONTROL-FLOW.md#a-68--resolved-call-analysis) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-69 | [Method reachability](CONTROL-FLOW.md#a-69--method-reachability) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-70 | [Deterministic dependency traversal](CONTROL-FLOW.md#a-70--deterministic-dependency-traversal) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-71 | [Completed program analysis](CONTROL-FLOW.md#a-71--completed-program-analysis) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 
 ## Historical initial milestone scope
 

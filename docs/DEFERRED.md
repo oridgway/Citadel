@@ -1,6 +1,6 @@
 # Citadel — Deferred Work
 
-**Baseline:** Milestone 5 completed; Milestone 6.1 emitter infrastructure is complete. Production CIL calls and later Milestone 6 stages remain outstanding.
+**Baseline:** Milestone 5 completed; Milestone 6 infrastructure through 6.4 is complete. Production CIL calls and multi-method compilation remain outstanding.
 
 ## Purpose
 
@@ -185,7 +185,6 @@ References: A-17, A-34, A-35, A-42.
 | ID | Category | Deferred work |
 |---|---|---|
 | D-015 | Planned | Static method calls |
-| D-016 | Planned | Method reachability and dependency discovery |
 | D-017 | Planned | Multi-method and whole-program compilation |
 | D-018 | Planned | Internal native calling conventions |
 | D-019 | Planned | Native exports |
@@ -206,21 +205,11 @@ Target milestone: 6.
 
 References: A-08, A-22.
 
-### D-016 — Method reachability
-
-Discover required methods from explicitly selected compilation roots.
-
-Support transitive dependencies, repeated references, recursive calls and mutually recursive call graphs. Milestone 6.3 retains resolved canonical call sites and structural reachability within a method for later traversal; it does not discover or analyze callee dependencies.
-
-Do not compile unrelated methods merely because they exist in an input assembly.
-
-Target milestone: 6.
-
 ### D-017 — Multi-method compilation
 
 Extend compilation beyond isolated selected functions.
 
-The 6.1 emitter can reserve and define multiple LLVM functions, but production orchestration still selects a single CIL method. Reachability and production multi-method compilation remain pending through 6.5.
+The 6.1 emitter can reserve and define multiple LLVM functions, but production orchestration still selects a single CIL method. Milestone 6.4 supplies independent reachable-program analysis; its production integration and multi-method compilation remain pending through 6.5.
 
 Generate complete LLVM modules containing required declarations and definitions.
 
@@ -276,7 +265,7 @@ References: A-10.
 
 ### D-023 — Assembly dependency resolution
 
-Milestone 6.2.1 establishes exact assembly identity matching, explicitly permitted root/reference inputs, canonical instances, closed resolution and context-owned disposal under A-59 through A-62. Milestone 6.2.2 adds exact individual method resolution and canonical definitions across participating modules, with contextual failure diagnostics. General type resolution, generic substitution, forwarding, reachability and production multi-method orchestration remain outstanding. The closed permitted set is unchanged; no executable framework or additional assembly discovery is introduced.
+Milestone 6.2.1 establishes exact assembly identity matching, explicitly permitted root/reference inputs, canonical instances, closed resolution and context-owned disposal under A-59 through A-62. Milestone 6.2.2 adds exact individual method resolution and canonical definitions across participating modules, with contextual failure diagnostics. General type resolution, generic substitution, forwarding and production multi-method orchestration remain outstanding; independent reachable-program analysis is available in 6.4. The closed permitted set is unchanged; no executable framework or additional assembly discovery is introduced.
 
 The CLI has no reference option yet; the compiler API accepts explicit reference paths. No automatic framework, directory or NuGet discovery is authorized.
 
@@ -1071,5 +1060,14 @@ The following previously deferred work has been addressed through Milestone 5.8:
 | D-011 — Production switch lowering | 5.7 |
 | D-012 — Comprehensive loop and switch verification | 5.7 |
 | D-013 — Integrated control-flow verification | 5.8 |
+| D-016 — Method reachability analysis | 6.4 |
 
 Explicit PHI construction was not required to resolve cross-block value transport. It remains a conditional architectural alternative rather than an unfinished correctness requirement.
+
+### D-016 — Method reachability
+
+Resolved by Milestone 6.4 for target-independent reachable-program analysis. CilProgramAnalyzer discovers direct/transitive dependencies from a canonical entry, preserves per-call-site relationships, supports shared/self/mutual recursion and excludes unrelated methods. Whole-body call validation remains mandatory for every discovered method, including unreachable instructions. Discovery is iterative and deterministic, and no partial program is published on failure.
+
+Production integration, LLVM emission and multi-method compilation remain D-015/D-017 work; the resolved analysis API does not imply native program call support.
+
+References: A-69, A-70, A-71.

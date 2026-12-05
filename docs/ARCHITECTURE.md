@@ -1,6 +1,6 @@
 # Citadel — Architecture
 
-This document describes the implementation through Milestone 6.2.1. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
+This document describes the implementation through Milestone 6.2.2. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
 
 ## Purpose and philosophy
 
@@ -36,6 +36,7 @@ flowchart TD
 | Compiler | Own the context and compose root selection, mangling, translation and complete-IR retrieval |
 | CompilationContext | Own canonical assemblies/modules, validate exact identities and control assembly resolution |
 | AssemblyLoader / AssemblyInspector | Load metadata through Cecil / display assembly methods and CIL |
+| CilMethodResolver | Resolve exact individual CIL references to canonical context-owned definitions, independently of eligibility |
 | MethodSelector | Resolve exact `Namespace.Type::MethodName` selectors and reject ambiguity |
 | SymbolMangler | Deterministic method identity and readable LLVM-safe symbols |
 | CilControlFlowGraphBuilder | Structural block discovery, edges, operand validation and reachability |
@@ -58,7 +59,15 @@ Identity uses ordinal name/culture text, exact Version and public-key token byte
 
 The context owns every assembly and exposes read-only assembly/module views containing borrowed Cecil objects. Factory failures dispose earlier loads. Context disposal closes all owned images and disables its resolver; post-disposal API access fails. Readers reuse canonical objects and may not mutate/dispose borrowed metadata. See the [6.2.1 report](milestones/06-static-method-calls.md#milestone-621--compilation-assembly-context-and-explicit-dependencies) for exception boundaries and path/lifetime details.
 
-The existing TryCompile overload supplies no references; a focused overload accepts an explicit path list. MethodSelector still searches only the root assembly, and production translates one selected method. CilMethodResolver, calls/reachability and CLI --reference are not implemented.
+The existing TryCompile overload supplies no references; a focused overload accepts an explicit path list. MethodSelector still searches only the root assembly, and production translates one selected method. Calls/reachability and CLI --reference are not implemented.
+
+## Exact CIL method resolution
+
+`CilMethodResolver(CompilationContext)` borrows the context. `TryResolve(caller, instruction, out method, diagnostics)` reads a method operand; an overload accepts an explicit MethodReference and optional instruction. Callers must be canonical context members; supplied instructions must belong to them. Success returns the actual context-owned MethodDefinition. No cache, assembly reload, body eligibility analysis, symbol assignment or LLVM emission occurs. Post-disposal construction/use throws ObjectDisposedException.
+
+Declaring scopes resolve through the closed assembly resolver or canonical constituent modules. Independently loaded reference origins map by exact assembly identity plus module name/MVID. Nested type chains and declared method signatures are matched exactly, including ordered parameters, return, generic arity, calling convention, HasThis and ExplicitThis. Intrinsic signature encodings need no framework implementation; named signature types retain exact scope. Arrays, pointers, by-reference shapes and unsubstituted generic parameters are compared structurally.
+
+Cecil 0.11.6's public declared-collection lookup supplies a candidate without inherited traversal. It ignores calling convention/ExplicitThis and returns the first match; an exact declared-only scan verifies all identity fields and uniqueness. Inherited fallback, exported-type indirection/forwarding, generic instantiation/substitution, varargs and advanced signature forms are rejected. Instance/generic definitions and unsupported bodies may resolve independently of compilation eligibility. MTH001–MTH006 report contextual operand, scope, type, method, unsupported-form and ambiguity failures, leaving no result and preserving the context. See the [6.2.2 report](milestones/06-static-method-calls.md#milestone-622--exact-cil-method-resolution).
 
 ## Symbols
 
@@ -126,7 +135,7 @@ ReserveFunction registers a symbol/signature without emitting text. BeginFunctio
 
 Call and CallVoid validate the target, return mode and complete exact-width argument list before emission or state changes. Return and parameter ABI extension attributes come from the registered signature at definitions and call sites. Value results belong to the caller/current block. Calls close allocation but do not terminate a block. Forward calls and direct/mutual recursion are supported by manually constructed LLVM modules, without external declarations or custom call optimization.
 
-Production orchestration still selects/translates one CIL method; CIL call/callvirt, method resolution, reachability and multi-method orchestration remain deferred. The translator itself was not changed for this infrastructure stage. See the [6.1 report](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission) for lifecycle and verification evidence.
+Production orchestration still selects/translates one CIL method; CIL call/callvirt, reachability and multi-method orchestration remain deferred; the independent resolver is available for later integration. The translator itself was not changed for this infrastructure stage. See the [6.1 report](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission) for lifecycle and verification evidence.
 
 ## Native verification
 

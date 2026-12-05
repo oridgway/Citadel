@@ -384,3 +384,116 @@ CHANGELOG.md records the explicit-context compiler API addition. The owner's pre
 Living documentation records the actual closed-set/identity/ownership policy. Roadmap 6.2 is split into 6.2.1 context/explicit dependencies and 6.2.2 exact CIL method resolution; 6.2.1 is complete following successful verification, while 6.2.2 remains pending. D-023 records assembly-context progress without claiming broader metadata/method resolution completion; D-015/D-016/D-017 and CLI configuration remain outstanding. D-100 records the lexical path/alias limitation under its existing stable identifier.
 
 Remaining limitations: borrowed Cecil metadata is mutable and must not be edited/disposed while owned by a context; physical path aliases are not coalesced; complete CLR metadata/strong-name verification is not added. Method reference resolution, generic substitution/type forwarding, executable dependency discovery, CIL calls, reachability, cross-assembly emission, production multi-method orchestration, CLI --reference configuration, implicit framework/NuGet discovery, standard library implementations and native linking remain unimplemented. No generated-program runtime dependency is introduced. Work stops after 6.2.1; 6.2.2 has not begun.
+
+## Milestone 6.2.2 — Exact CIL method resolution
+
+### Scope and API
+
+This stage implements the focused CilMethodResolver under A-59 through A-62. It establishes individual method identity independently of method eligibility and leaves production compilation single-method. No CIL call/callvirt semantics, lowering, dependency traversal, reachability, call graph, CLI reference option or multi-method orchestration is added.
+
+The public API is:
+
+```csharp
+public CilMethodResolver(CompilationContext context);
+
+public bool TryResolve(
+    MethodDefinition caller,
+    Instruction? instruction,
+    out MethodDefinition? method,
+    DiagnosticCollection diagnostics);
+
+public bool TryResolve(
+    MethodReference? reference,
+    MethodDefinition caller,
+    Instruction? instruction,
+    out MethodDefinition? method,
+    DiagnosticCollection diagnostics);
+```
+
+Successful out parameters carry NotNullWhen(true). The first overload obtains the method reference from the instruction operand; the second supports explicit reference metadata with optional instruction context. A supplied instruction must belong to the supplied caller. Neither overload interprets the opcode or evaluates its stack semantics. The resolver borrows its context, has no disposal responsibility or resolution cache, and loads no assemblies. Construction/use after context disposal throws ObjectDisposedException; null infrastructure arguments are programmer errors. Ordinary resolution failure returns false, leaves method null, adds a contextual diagnostic and preserves the context.
+
+### Exact identity and canonicalization
+
+The caller must be an actual context-owned method in its declaring type's canonical module/type collections. Direct MethodDefinition operands must also be canonical. Metadata references must originate from the calling module; an independently loaded copy of that origin maps back through exact assembly identity, module name and MVID. These checks distinguish metadata reference reuse from admitting independently owned method definitions.
+
+Assembly-scoped declaring types use the existing controlled assembly resolver. ModuleDefinition scopes map to canonical modules; ModuleReference scopes select a unique named constituent module of the origin assembly. No filesystem/default-resolver discovery or version substitution is performed. Nested declaring types are selected by their complete outer-to-inner namespace/name chain in the selected module. Duplicate declaring types or exact method signatures are ambiguous, including direct-definition operands.
+
+Method identity preserves name, exact return type, ordered parameter types/count, generic arity, full calling convention, HasThis and ExplicitThis. Intrinsic primitive signature element encodings compare directly without resolving executable framework implementations. Named types retain namespace/name/nesting, class/value representation and exact assembly/module scope. Signature-only named metadata dependencies are compared symbolically and need not be loaded. Arrays retain vector/rank/dimensions and element identity; pointers and by-reference types retain their element identity. Unsubstituted generic parameters retain type/method kind, position and valid owner context.
+
+Success returns an existing MethodDefinition from the selected canonical declared-method collection. Repeated references return the same object, while identical names/signatures/tokens in distinct modules remain distinct. No token, display string or simple assembly name is a global key; no method or external LLVM declaration is manufactured. Symbol mangling is unchanged and remains separate.
+
+### Cecil investigation and additional validation
+
+Focused characterization verifies Mono.Cecil 0.11.6 behaviour rather than trusting Resolve success:
+
+- Public `MetadataResolver.GetMethod(type.Methods, reference)` searches a supplied declared-method collection. It compares HasThis but ignores calling convention and ExplicitThis, and returns the first compatible declaration.
+- Unbounded method Resolve falls back to base types. A mismatched HasThis reference can trigger a request for unsupplied mscorlib through System.Object. A local derived-type reference can resolve an inherited base method.
+- The resolver therefore bounds Cecil lookup to the exact declaring type's collection, independently checks all required signature/scope fields and requires exactly one exact declaration. If Cecil's candidate differs, the uniquely exact declaration is authoritative. It never invokes inherited lookup.
+
+This narrow declared-method check is the demonstrated additional validation around Cecil, not a general replacement metadata resolver. Cecil continues to own metadata reading, signature representation and collection lookup; CompilationContext owns assembly resolution. No generic substitution, type forwarding or type-system/ABI engine is introduced.
+
+### Supported and rejected forms
+
+Supported identity resolution includes static and ordinary instance methods, zero-argument/Void signatures, overloads including return-only metadata distinctions, nested declaring types, unsubstituted generic method/type definitions, methods with unsupported bodies, permitted cross-assembly references and constituent-module references. Resolution does not inspect callee bodies, validate compilation eligibility, map ABI types or modify the evaluation stack. Resolving a definition makes no claim that Citadel can compile or invoke it.
+
+GenericInstanceMethod/other MethodSpecification forms, GenericInstanceType substitution, exported-type indirection/type forwarding, varargs, modifiers, sentinel/pinned signatures and function pointers are explicitly rejected. Inherited/virtual/interface dispatch is absent. Missing declared methods receive failure without inherited or alternative-overload fallback. Complete CLR metadata validation is outside this stage; borrowed Cecil metadata remains read-only by contract. Negative tests intentionally construct malformed metadata to exercise rejection.
+
+### Diagnostics and integrity
+
+| Diagnostic | Meaning |
+|---|---|
+| MTH001 | Missing/malformed operand, inconsistent ExplicitThis/HasThis or instruction outside the caller |
+| MTH002 | Foreign caller/definition, inconsistent origin/module scope or missing/unsupplied exact assembly identity |
+| MTH003 | Missing declaring type |
+| MTH004 | No declared method with the exact signature |
+| MTH005 | Unsupported resolution form |
+| MTH006 | Ambiguous declaring type or exact method identity |
+
+Diagnostics retain calling assembly identity, calling method identity, supplied instruction offset and referenced method identity/scope where available. Only AssemblyResolutionException and BadImageFormatException are translated at this boundary. Programming errors, unexpected exceptions and broken canonical-result invariants remain exceptions. No broad exception swallowing, error recovery, partial method result, fallback declaration or additional assembly admission occurs.
+
+### Verification
+
+Forty-three new focused cases cover direct definitions and genuine MemberRef tokens, explicit same-module references, repeated and independently loaded reference metadata, both integer overload representations/counts, return-only distinctions, nested/different owners, instance/generic definitions and unsupported bodies. Persisted temporary assemblies exercise root-to-library and library-to-library references, same-simple-name exact versions, equal token values in distinct modules and actual cross-constituent-module MemberRef/ModuleRef tokens. The existing multi-module fixture builder is extended with optional population callbacks; no package or project is added.
+
+Negative cases cover missing/malformed operands, absent assembly/type/method, wrong versions, unsupplied DLLs on disk, signature order/representation/return/convention/instance flags, duplicate exact metadata, named signature scope mismatches, foreign definitions/callers/instructions/origin MVID, missing module names, inherited fallback, forwarding, generic substitution and advanced signatures. Failures have no result and subsequent valid resolution succeeds. Post-disposal construction/use is tested. Structural array/pointer/by-reference signatures preserve exact shape; generic definitions resolve without substitution.
+
+The compatibility test compares unchanged single-method compiler IR before and after independent resolution, verifies no assemblies are added and confirms production call compilation still fails without IR. Existing compiler orchestration, method selection, symbols, semantic analysis, translator, emitter and CLI are unchanged. The complete regressions retain existing LLVM verification, native differential optimization configurations and Cortex-M7 checks. This metadata-only stage introduces no new native instruction or numerical execution policy.
+
+Complete verification on 2026-12-05:
+
+| Command | Result | Duration |
+|---|---|---|
+| `dotnet build -m:1` | Passed, zero warnings/errors | 00:00:05.38 |
+| `dotnet test -m:1 --no-build` | **5,222 passed**, zero failures/skips | **3m49s** |
+| `dotnet build -c Release -m:1` | Passed, zero warnings/errors | 00:00:10.55 |
+| `dotnet test -c Release -m:1 --no-build` | **5,222 passed**, zero failures/skips | **3m53s** |
+| `git diff --check` | Passed | — |
+
+Both complete runners preserve all 5,179 baseline tests and add 43 passing cases. The final focused suite passed all 43 cases. Reports are `milestone622-focused.trx`, `milestone622-debug.trx` and `milestone622-release.trx` in the ignored TestResults directory. All implementation/test edits preceded the complete builds/runs. Existing LLVM verification, native differential and Cortex-M7 regressions passed. No physical hardware execution or exhaustive ECMA-335 compliance is claimed.
+
+### Files and documentation
+
+Files created (8):
+
+- `src/Citadel.Compiler/CilMethodResolver.cs`
+- `src/Citadel.Compiler/CilMethodResolver.Scopes.cs`
+- `src/Citadel.Compiler/CilMethodResolver.Signatures.cs`
+- `tests/Citadel.Tests/MethodResolutionFixture.cs`
+- `tests/Citadel.Tests/CecilMethodResolutionTests.cs`
+- `tests/Citadel.Tests/CilMethodResolverTests.cs`
+- `tests/Citadel.Tests/CilMethodResolverBoundaryTests.cs`
+- `tests/Citadel.Tests/CilMethodResolverSignatureTests.cs`
+
+Files modified (7):
+
+- `tests/Citadel.Tests/CompilationContextIntegrationTests.cs`
+- `docs/ARCHITECTURE.md`
+- `docs/SUPPORTED.md`
+- `docs/ROADMAP.md`
+- `docs/DEFERRED.md`
+- `docs/milestones/06-static-method-calls.md`
+- `CHANGELOG.md`
+
+Living documentation describes the independent resolver, exact/canonical identity guarantees, ownership, diagnostics and limitations. D-023 records partial metadata-resolution progress; D-015/D-016/D-017 remain outstanding. Approved decisions and all prior milestone report text remain unchanged. Roadmap 6.2.2 is complete only after successful full verification; 6.3 and all production call/reachability/multi-method stages remain pending. No release tag is created.
+
+Remaining work includes integration into call semantic analysis, reachability, production multi-method lowering, generic substitution, forwarding/advanced metadata forms, dispatch and CLI reference configuration. Work stops after 6.2.2.

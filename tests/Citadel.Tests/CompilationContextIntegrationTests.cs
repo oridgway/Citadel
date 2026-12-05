@@ -158,11 +158,12 @@ public sealed class CompilationContextIntegrationTests
         Assert.Contains("part.netmodule", diagnostics.Single().Message);
     }
 
-    private static void WriteMultiModule(string root, string directory)
+    internal static void WriteMultiModule(string root, string directory, Action<ModuleDefinition>? populate = null, Action<ModuleDefinition>? populateCaller = null)
     {
         string part = Path.Combine(directory, "part.netmodule");
         using (ModuleDefinition module = ModuleDefinition.CreateModule("part.netmodule", ModuleKind.NetModule))
         {
+            populate?.Invoke(module);
             module.Write(part);
         }
 
@@ -174,6 +175,15 @@ public sealed class CompilationContextIntegrationTests
         metadata.AddTypeDefinition((System.Reflection.TypeAttributes)0, default, metadata.GetOrAddString("<Module>"), default,
             System.Reflection.Metadata.Ecma335.MetadataTokens.FieldDefinitionHandle(1), System.Reflection.Metadata.Ecma335.MetadataTokens.MethodDefinitionHandle(1));
         metadata.AddAssemblyFile(metadata.GetOrAddString("part.netmodule"), metadata.GetOrAddBlob(System.Security.Cryptography.SHA1.HashData(File.ReadAllBytes(part))), true);
+        if (populateCaller != null)
+        {
+            string callerPath = Path.Combine(directory, "caller.netmodule");
+            using ModuleDefinition caller = ModuleDefinition.CreateModule("caller.netmodule", ModuleKind.NetModule);
+            populateCaller(caller);
+            caller.Write(callerPath);
+            metadata.AddAssemblyFile(metadata.GetOrAddString("caller.netmodule"), metadata.GetOrAddBlob(System.Security.Cryptography.SHA1.HashData(File.ReadAllBytes(callerPath))), true);
+        }
+
         System.Reflection.PortableExecutable.ManagedPEBuilder image = new System.Reflection.PortableExecutable.ManagedPEBuilder(
             System.Reflection.PortableExecutable.PEHeaderBuilder.CreateLibraryHeader(), new System.Reflection.Metadata.Ecma335.MetadataRootBuilder(metadata), new System.Reflection.Metadata.BlobBuilder());
         System.Reflection.Metadata.BlobBuilder bytes = new System.Reflection.Metadata.BlobBuilder();

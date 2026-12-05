@@ -6,6 +6,8 @@ Significant user-facing changes are recorded here. Detailed implementation and v
 
 ### Added
 
+- Exact CIL method resolution to canonical context-owned definitions with contextual diagnostics; production calls and reachability remain pending.
+
 - Controlled compilation assembly contexts and an explicit-reference compiler API, with exact identity lookup and no implicit dependency discovery; production CIL calls remain pending.
 
 - Typed LLVM function signatures/handles, reservation and direct call emission infrastructure; production CIL calls remain pending.

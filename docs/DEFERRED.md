@@ -198,7 +198,7 @@ References: A-17, A-34, A-35, A-42.
 
 Support direct calls between supported Citadel methods.
 
-Milestone 6.1 supplies immutable LLVM signatures, module-owned function handles, reservation/definition and typed calls, verified with manual modules. Production CIL call/callvirt translation and method resolution remain unsupported; this entry is not resolved by emitter infrastructure.
+Milestone 6.1 supplies immutable LLVM signatures, module-owned function handles, reservation/definition and typed calls, verified with manual modules. Milestone 6.2.2 additionally supplies independent exact method resolution. Production CIL call/callvirt translation remains unsupported; this entry is not resolved by emitter/resolver infrastructure.
 
 Preserve argument evaluation order, parameter representations, return semantics and caller/callee compatibility.
 
@@ -276,7 +276,7 @@ References: A-10.
 
 ### D-023 — Assembly dependency resolution
 
-Milestone 6.2.1 establishes exact assembly identity matching, explicitly permitted root/reference inputs, canonical instances, closed resolution and context-owned disposal under A-59 through A-62. It does not complete exact CIL method/type resolution, reachability or production multi-method orchestration. Keep those metadata/dependency extensions outstanding through later stages.
+Milestone 6.2.1 establishes exact assembly identity matching, explicitly permitted root/reference inputs, canonical instances, closed resolution and context-owned disposal under A-59 through A-62. Milestone 6.2.2 adds exact individual method resolution and canonical definitions across participating modules, with contextual failure diagnostics. General type resolution, generic substitution, forwarding, reachability and production multi-method orchestration remain outstanding. The closed permitted set is unchanged; no executable framework or additional assembly discovery is introduced.
 
 The CLI has no reference option yet; the compiler API accepts explicit reference paths. No automatic framework, directory or NuGet discovery is authorized.
 

@@ -1,6 +1,6 @@
 # Citadel — Supported features
 
-This is the authoritative production capability description through Milestone 6.2.1. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
+This is the authoritative production capability description through Milestone 6.2.2. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
 
 ## Method forms and types
 
@@ -93,13 +93,19 @@ Production lowering does not yet support calls/whole-program reachability, integ
 
 Milestone 6.1 adds immutable native function signatures, module-owned function handles, separate reservation/definition and typed direct Call/CallVoid emission. Manual LLVM modules can contain forward calls, previously defined callees and bounded recursion with exact native types and ABI attributes. All internally reserved functions must be defined before module retrieval.
 
-This is emitter infrastructure, not new production CIL support: call/callvirt translation, resolution, reachability and production multi-method compilation remain unsupported. Representative native/ARM caller-callee verification does not complete the broader ABI work planned for 6.6. See [Milestone 6.1](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission).
+This is emitter infrastructure, not new production CIL support: call/callvirt translation, reachability and production multi-method compilation remain unsupported. Representative native/ARM caller-callee verification does not complete the broader ABI work planned for 6.6. See [Milestone 6.1](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission).
 
 ## Compilation assembly inputs
 
-Milestone 6.2.1 provides CompilationContext with one root and zero or more explicit reference assemblies, canonical module/assembly instances and exact metadata identity resolution. Compiler.TryCompile retains its existing API and adds an overload accepting reference paths. It still selects/emits only one method from the root; referenced method resolution/calls/reachability are not supported yet.
+Milestone 6.2.1 provides CompilationContext with one root and zero or more explicit reference assemblies, canonical module/assembly instances and exact metadata identity resolution. Compiler.TryCompile retains its existing API and adds an overload accepting reference paths. It still selects/emits only one method from the root; production calls/reachability are not supported yet.
 
 Resolution is restricted to supplied identities, without version substitution or filesystem/framework discovery. Unresolved unused metadata references do not require runtime implementations to load/compile a supported root method. Invalid explicit references or conflicting identities fail the whole compilation. Input normalization, alias limitations, identity fields, ownership and diagnostics are documented in the [6.2.1 report](milestones/06-static-method-calls.md#milestone-621--compilation-assembly-context-and-explicit-dependencies). There is no CLI --reference option in this stage.
+
+## Exact method resolution infrastructure
+
+Milestone 6.2.2 adds independently usable CilMethodResolver APIs over an existing CompilationContext. Exact supported references resolve to canonical MethodDefinition instances across permitted assemblies and constituent modules. Assembly/module scope, nested declaring types and complete method signatures are preserved. Ordinary primitive signatures require no supplied framework implementation. Resolution is separate from eligibility: instance methods, unsubstituted generic definitions and unsupported bodies can have resolvable identities.
+
+Generic instantiation/substitution, forwarding/exported indirection, inherited/virtual dispatch, varargs and advanced signature forms remain unsupported and receive contextual diagnostics. Resolver success adds no production instruction support or dependency traversal. Calling assembly/method/IL offset and referenced identity are reported on failure; no method is returned. The resolver borrows its context and rejects use after disposal. See the [6.2.2 report](milestones/06-static-method-calls.md#milestone-622--exact-cil-method-resolution) for exact forms, Cecil validation and verification.
 
 ## CLI
 

@@ -269,3 +269,42 @@ Use `CITADEL_TEST_WORKERS=6 ./scripts/test.sh standard` to override the cap for 
 - `git diff --check`, original-case/assertion/data comparisons, documentation links and prior-report preservation passed. No production code, numerical iterations/seeds, test assertions, LLVM verification, ABI/dependency/instruction checks or architectural decisions changed. Release comprehensive verification was not run.
 
 Evidence: ignored TRX reports di04-2/4/6/12.trx, repeated-selection reports and di04-standard.trx; transient monitors, timers and summaries under /tmp/di04. Measurements use standard runner configuration only; no instrumentation is retained in test helpers. Historical source-link destinations were retargeted to the moved helpers; earlier DI prose and measurement evidence are unchanged. Changes comprise the renamed domain classes, nine arithmetic classes, version class, shared helper, one ownership regression, runner JSON/project copy item, script override and workflow/report documentation. DI-05 comprehensive final benchmarking and Milestone 6.3 remain unstarted.
+
+## DI-05 — Final verification and performance assessment
+
+Completed 2026-12-05 under A-63 through A-65. Ran Quick once and `./scripts/test.sh full` **once**, using the checked-in conservative **12-worker** configuration without a worker override. No optimization, production source, test coverage, assertion, seed, iteration count or approved decision was changed.
+
+A temporary transparent dotnet forwarder under /tmp/di05 invoked the real executable with the script's original arguments, recorded monotonic child-command durations and selected logger-only runsettings to retain separate TRX files. `/usr/bin/time` and an outer monotonic timer measured complete profile wall time. No test-helper instrumentation or timing code is retained in the repository. These are single-host incremental/warm-build measurements with small, uncalibrated forwarding/logging overhead, not hardware-independent performance guarantees.
+
+### Final timings and outcomes
+
+Build/test columns are **complete dotnet command wall times**, including startup; the execution column is the test runner's rounded reported duration. All builds completed with **zero warnings/errors**.
+
+| Profile / runner | Build command | Test command | Reported test execution | Passed |
+|---|---:|---:|---:|---:|
+| Quick / Debug | 3.92 s | 2.69 s | 591 ms | **1,729** |
+| Full / Debug | 1.01 s | 45.00 s | 41 s | **5,234** |
+| Full / Release | 2.02 s | 45.94 s | 42 s | **5,234** |
+
+**Complete Quick wall time: 6.66 s. Complete Full wall time: 94.07 s (1m34.07s)**, including both builds, both test commands and script/forwarder overhead. Full therefore passed **10,468 case executions**, zero failures/skips. No complete suite was repeated to obtain these results.
+
+Each complete runner's case-name/input multiset exactly matches the DI-04 baseline, including duplicate display-label multiplicities. Each passed **1,729 ordinary, 1,932 Native-category and 1,573 Cortex-M7 cases**. ARM coverage retains **524 cases at each native Debug, Release and ReleaseSmall optimization**, plus tool-version reporting. These native optimization axes remain separate from the .NET Debug/Release runner configurations. Native numerical-count/seed tokens emitted by **1,629 cases per runner** also match DI-04 exactly; other cases do not uniformly emit such counters. Unchanged test sources and identical executed case identities preserve existing boundaries, numerical iterations, reproducible seeds, LLVM verification and ABI/dependency/instruction assertions.
+
+Both complete runners reached a measured peak of **12 active test intervals**; mean active-test counts were 8.61 Debug and 8.44 Release. No unexpected concurrency, ownership, cleanup or external-toolchain failure occurred. Expected negative/failure-path tests passed. Before/after artifact inventories found no newly remaining arithmetic-reference fixture directories; existing ownership/disposal assertions also passed. No additional hardware execution is claimed.
+
+### Comparison with DI-01
+
+DI-01 recorded 5,222 cases per runner; the final baseline has **5,234**, adding twelve fixture/ownership regressions without removing prior coverage. Reported complete test-execution durations changed from **229 → 41 s Debug** and **233 → 42 s Release**, approximately **82% lower**, or about **5.5× faster**. Combined reported test execution fell from **462 to 83 s**. DI-03's intermediate 134-second Debug duration and DI-04's 45 seconds are consistent with the large reduction in serialized/redundant ARM work; run-to-run load and scheduling still vary.
+
+DI-01 did not measure an equivalent complete Full script wall time, so 94.07 s establishes that baseline rather than a directly measured Full-wall speedup. Its ordinary Debug test command took 4.26 s without a build; the final corresponding command took 2.69 s. The final **6.66-second Quick profile includes a build**, so it must not be compared directly with that older test-only figure. Build costs depend strongly on incremental state; the short Full builds reused Quick's Debug build and existing Release artifacts.
+
+### Routine workflow and remaining conditional work
+
+- Use `./scripts/test.sh` (Quick) for ordinary feedback during edits; use appropriate documentation/diff checks for documentation-only work.
+- During implementation/debugging, build the matching configuration and run targeted `dotnet test ... --no-build --filter ...` checks. Include positive, negative, boundary and regression cases, and relevant native/ARM checks for semantic, ABI or code-generation changes.
+- Use `./scripts/test.sh standard` for complete one-runner integration verification. Quick alone is not evidence of native or target-specific correctness.
+- Use `./scripts/test.sh full` at major compiler milestone boundaries, before releases and when shared changes or uncertain risk warrant both runners. Do not repeat it after every intermediate edit. Quick/Standard default to Debug, accept an explicit Release configuration, and preserve all native optimization configurations where applicable. `CITADEL_TEST_WORKERS` remains available for constrained/shared hosts.
+
+Further work is **conditional on new measurements**, not required before compiler development resumes: assess residual branch/control-flow class imbalance if it becomes material, remeasure worker caps on different hardware or CI resource limits, and investigate remaining preparation/process overhead only where it dominates real development latency. Preserve independent reference implementations, artifact identity, mutation checks and ownership tests in any future proposal. **Native fixture batching and persistent caches remain deferred unless future measurements demonstrate a concrete need**; this stage introduces neither.
+
+Evidence: di05-quick-Debug.trx, di05-full-Debug.trx and di05-full-Release.trx in the ignored TestResults directory; command timers, original logs and temporary forwarding code under /tmp/di05. `git diff --check`, documentation link/whitespace checks, prior-report preservation and unchanged source/test/settings/decision checks passed. Only this summary is appended. DI-01 through DI-05 verification-performance work is concluded with the automated baseline above; Milestone 6.3 remains unstarted.

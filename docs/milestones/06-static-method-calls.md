@@ -770,3 +770,138 @@ New coverage is **363 cases**: 21 ordinary, 171 host-native and 171 Cortex-M7. P
 Host execution establishes observed x86-64 call results/state preservation for the bounded samples. ARM object inspection establishes the reported ABI encodings, probe locations, alignment evidence, attributes and relocation/dependency properties. It does **not** execute ARM call paths, prove all dynamic outgoing argument values or recursive frame preservation on silicon, establish worst-case stack usage, or validate live FP environment settings. The limited move/load probe reader is test inspection, not register allocation, emulation or a general ABI engine. Inspection and Clang share LLVM's backend and do not constitute independent hardware execution. This is systematic coverage of the current primitive subset, not exhaustive calling-convention or ECMA-335 compliance.
 
 No Full dual-runner run, emulation, hardware execution, firmware startup or native ARM linking was performed. Under A-77, systematic physical target execution remains deferred until Milestone 10 exports/linking/startup; broader external/native/aggregate ABI forms remain unsupported. Raw Debug firmware linking still requires the explicit D-072 unwind metadata policy. Milestone 6.7 integrated stress verification remains pending. Stop after 6.6.
+
+## Milestone 6.7 — Integrated program verification and Milestone 6 completion
+
+Milestone 6 is complete following successful Full verification in both .NET runner configurations. This closing stage adds integrated supported-scalar programs and production graph stress; no production compiler code, supported CIL/types, symbols, ABI machinery, runtime facilities or architectural decisions were changed. No Milestone 7 work was begun.
+
+### Integrated coverage
+
+| Program | Interactions and independent execution reference |
+|---|---|
+| Dsp | Recurrent signal state, nested Tick/Gain calls, phase bit tests, Boolean call boundaries, Single arithmetic and loop locals; managed C# reference |
+| Sequencer | Wrapping phase/stride calculations, masked shifts/bitwise rotation, signed comparisons, repeated calls and switch-based transitions; managed C# reference |
+| State | Boolean input selection, branches/switches, narrow signed conversion, accumulated local state and shared helpers; managed C# reference |
+| Conversions | Single→Double→Single calculations, guarded saturating Float→I32 conversion, shifts and I32→floating call/return interactions; managed C# explicitly guards NaN/out-of-range cases so its results also implement A-25 |
+| Recursive | Self-recursion, independent saved locals, mutable arguments, nested transitions and bounded depths 0–8; managed C# reference |
+| Assemblies | Serialized root plus two explicit libraries; root→processing→deep/shared dependencies and a second root→shared path; independent managed arithmetic reference |
+
+Each program executes 128 deterministic boundary rows and 512 SplitMix64 random rows at all three native optimization configurations. Seeds are `0xC6700000 + program index` in the order above. Boundaries include integer extrema/alternating patterns, narrow boundaries, signed FP zeros, subnormals, infinities, NaN and maximum finite values. Loop bounds range 0–12 and recursive depths 0–8. Comparisons preserve existing exact binary32/binary64 policies with arithmetic NaN equivalence; integer wraparound is exact. **11,520 new numerical comparisons per runner**, or **23,040 across both runners**, are added without changing any previous inputs, iterations or seeds.
+
+Five ordinary checks verify that compiled C# retains the intended call, switch, nonempty cross-block stack, conversion, starg/local and recursive interactions. Native execution uses production Compiler output through the existing verified-bitcode/shared-library/delegate infrastructure. Eighteen Cortex-M7 cases reuse LLVM assembly/verification, O2/Os verification, complete object decoding and the 6.6 architecture/dependency checks. They require internal executable relocation targets, real Debug calls, supported FP precision and absence of fused operations/unexpected dependencies; optimized calls may inline/disappear. Target-specific restrictions remain covered by the old suite and a late target-preparation failure.
+
+### Complete production graph stress
+
+Five graph shapes compile twice through the same public Compiler instance using newly owned contexts, including reversed reference input order. Assertions compare complete IR, exact BFS definition order from the fixture's declared edges, unique symbols, ordered per-method calls and absence of unrelated/dead targets. Every successful graph passes LLVM assembly and verification. Nonterminating cyclic groups and the deep chain are compilation-only fixtures.
+
+| Shape | Reachable methods | Properties | Debug first compile | Release first compile |
+|---|---:|---|---:|---:|
+| Chain | 2,048 | Deep iterative discovery/preparation/reservation/lowering | 1,508.889 ms | 700.508 ms |
+| Wide | 130 | 128 root dependencies sharing one leaf | 19.922 ms | 9.316 ms |
+| Cyclic | 8 | Self-recursion, mutual group and shared/transitive dependencies | 0.905 ms | 0.853 ms |
+| Distributed | 8 | Same cyclic/shared graph distributed over three assemblies | 0.746 ms | 0.677 ms |
+| Assembly diamond | 4 | Three assemblies with shared/transitive calls; also executed natively | 0.566 ms | 0.457 ms |
+
+These timings include production compilation, exclude fixture construction and LLVM tooling, and were measured during parallel regression load. They are informational observations, not timing assertions or optimization targets. Three additional 2,048-method fixtures fail at M2047: unsupported body, unresolved operand and Cortex-M7-ineligible Int64→Double conversion. They return null IR, preserve an existing CLI output file, write no stdout and leave subsequent valid compilation working. Whole-body validation accepts the valid dead call operand but never discovers its unsupported target body; unrelated invalid methods are likewise excluded.
+
+The first focused run passed 25/26 cases and found an error in the test fixture's expected diamond edge list: its processing body calls both deep and shared methods. The expected graph was corrected; numerical execution had already passed. Final focused verification passed all **49** new cases in 3 seconds. No production defect was demonstrated or production correction required. A NaN guard uses a copied local rather than a same-variable expression to avoid a Roslyn warning while retaining the intended comparison.
+
+### Representative generated code
+
+Actual production Tick function excerpt from the DSP module, before external optimization:
+
+```llvm
+define float @IntegratedPrograms_Tick__Single_Single_Int32_26BC243A0F0ED918(float %arg0, float %arg1, i32 %arg2) {
+entry:
+    %local0 = alloca float
+    %local1 = alloca float
+    store float 0x0000000000000000, ptr %local0
+    store float 0x0000000000000000, ptr %local1
+    %tmp0 = and i32 %arg2, 1
+    %tmp1 = icmp eq i32 %tmp0, 0
+    %tmp2 = zext i1 %tmp1 to i32
+    %tmp3 = icmp ne i32 %tmp2, 0
+    %tmp4 = call float @IntegratedPrograms_Gain__Single_Boolean_A0D697967484DC74(float %arg1, i1 zeroext %tmp3)
+    store float %tmp4, ptr %local0
+    %tmp5 = fmul float %arg0, 0x3FE8000000000000
+    %tmp6 = load float, ptr %local0
+    %tmp7 = fadd float %tmp5, %tmp6
+    store float %tmp7, ptr %local1
+    %tmp8 = load float, ptr %local1
+    %tmp9 = fmul float %arg0, 0x3FC0000000000000
+    %tmp10 = fsub float %tmp8, %tmp9
+    ret float %tmp10
+}
+```
+
+External O2 optimization inlines Gain into Tick; representative x86-64 code from that verified module uses scalar SSE operations without fusion:
+
+```asm
+xorl  %eax, %eax
+testb $1, %dil
+sete  %al
+mulss .LCPI1_0(,%rax,4), %xmm1
+movss .LCPI1_1(%rip), %xmm2
+mulss %xmm0, %xmm2
+addss %xmm1, %xmm2
+mulss .LCPI1_2(%rip), %xmm0
+addss %xmm2, %xmm0
+retq
+```
+
+The raw Cortex-M7 DSP entry is 80 bytes, Tick 76 bytes and Gain 50 bytes. Representative entry instructions preserve loop state and pass the phase/core and signal/VFP values to Tick:
+
+```asm
+push {r7, lr}
+sub sp, #0x18
+; entry-local initialization and loop control omitted
+vldr s1, [sp, #8]
+vldr s0, [sp, #20]
+ldr r0, [sp, #0x10]
+bl 0x2e
+vstr s0, [sp, #20]
+```
+
+The object has R_ARM_THM_CALL at text offset 0x2e to `IntegratedPrograms_Tick__Single_Single_Int32_26BC243A0F0ED918` and at 0x70 to `IntegratedPrograms_Gain__Single_Boolean_A0D697967484DC74`. The objdump displacement is unresolved until relocation; it is not a self-call. R_ARM_NONE references to the existing `__aeabi_unwind_cpp_pr0` personality belong to unwind metadata. The established strict Debug pr0/pr1 metadata allowance remains unchanged; optimized objects reject undefined dependencies. Reproducing these representative artifacts from the Full run's captured IR also passed LLVM assembly/verification. Code size and instruction choices are evidence, not correctness thresholds.
+
+### Final Full verification
+
+After all source/test changes and focused checks, `./scripts/test.sh full` completed once. A transparent temporary dotnet launcher forwarded to the real SDK unchanged, adding TRX logging and timing each build/test subprocess. It did not stub commands, change coverage, alter native optimization configurations or introduce persistent repository tooling.
+
+| .NET runner | Ordinary | Native category | Cortex-M7 | Total passed | Build command / MSBuild elapsed | Test command / reported execution |
+|---|---:|---:|---:|---:|---|---|
+| Debug | 1,971 | 2,174 | 1,780 | **5,925** | 1.01 s / 0.88 s | 43.40 s / 39 s |
+| Release | 1,971 | 2,174 | 1,780 | **5,925** | 2.16 s / 2.03 s | 53.18 s / 49 s |
+
+Complete Full wall time: **99.82 seconds**. Both builds have zero warnings/errors; both runners have zero failures, skips, aborts or runner warnings. All **5,876 previous cases** remain intact; 49 new cases comprise five ordinary, 26 Native-category (18 execution plus eight compile/failure stress) and 18 Cortex-M7 cases. Category counts were independently confirmed with filtered test discovery; both Full case-identity multisets match across all 5,925 rows. Category counts are not numerical comparison counts. Existing native Debug, Release and ReleaseSmall configurations execute in each .NET runner. No verification command failed in the final Full run, and no required tool was unavailable. Final `git diff --check` passes.
+
+### Cumulative numerical audit
+
+Each runner performs **20,394,613 native numerical result comparisons**; both together perform **40,789,226**. This comprises **20,383,093 retained comparisons plus 11,520 new comparisons per runner**. Structural/ABI/object assertions, compile-only graphs, managed-only oracle checks, expected-output checks on the managed side, and three 6.6 Void-return completions are excluded. One numerical count denotes one checked native result, not every assertion in its oracle.
+
+The Debug and Release TRX counters independently agree: **19,225,551** results are directly reported by existing `total`, `results`, `comparisons`, `round-trips`, `exhaustive` and exact-result counters. A source audit adds **1,169,062** unlogged native results: Boolean differential/normalization 498; mutable comparison composition 30,000; narrow comparisons 774,360; Roslyn comparisons 362,196; native local storage 57; compiler execution/ownership smoke checks 31; production 6.5 call cases 1,920. For example, narrow comparisons are 75×(18²+10,000)+15×4, while Roslyn comparisons are 18×(11²+20,000)+18. All other uncounted Native-category cases were checked as compile/inspection/infrastructure-only or deliberate nonexecution.
+
+| Numerical family | Results per runner |
+|---|---:|
+| Arithmetic and constants | 1,945,083 |
+| Small primitive and Boolean | 2,229,567 |
+| Bitwise | 1,727,586 |
+| Shifts | 1,013,910 |
+| Conversions and saturation | 3,411,669 |
+| Arguments, locals and stack | 2,565,300 |
+| Comparisons | 3,970,596 |
+| Branches and returns | 2,787,525 |
+| Transport and LLVM blocks | 227,643 |
+| Loops and switches | 225,564 |
+| Earlier integrated/composition | 188,544 |
+| Static call and integrated programs | 101,595 |
+| Native ownership/smoke | 31 |
+| **Total** | **20,394,613** |
+
+### Consolidated Milestone 6 closure and remaining scope
+
+Milestone 6 now supplies typed module-owned LLVM function identities and ABI signatures; a closed explicit assembly context and exact canonical resolver; whole-body static-call semantics and immutable call-site information; iterative deterministic reachability; all-method target preparation and immutable function reservation validation; shared scalar argument/return lowering; deterministic complete-module publication; and repeatable CLI references. Forward/shared dependencies, self/mutual recursion and supported primitive call boundaries are integrated into production compilation. Single-method and multi-method inputs share one pipeline. Failed analysis, resolution or preparation publishes no partial IR/output.
+
+Verification progresses from the 6.1 manual-call infrastructure through exact metadata and semantic/graph tests, representative 6.5 production programs, the systematic 6.6 ABI matrix and these integrated programs/large graphs. The new Milestone 6 native programs cumulatively add **101,595 numerical comparisons per runner**, included in the overall audited total above. Architecture, supported capabilities, roadmap, deferred-work register, README status and Unreleased changelog now reflect completion, preserving earlier reports and stable identifiers.
+
+This closes the supported direct-static primitive subset, not general C#/.NET or complete ECMA-335 compliance. Instance/virtual/indirect/generic/native calls, type initialization, exceptions, native integers, pointers, aggregates/objects/arrays/static state and external native interfaces remain deferred or unsupported as documented. No new forms were introduced. Native host execution establishes sampled x86-64 results; Cortex-M7 evidence is object/ABI inspection, not target execution, live FP-environment validation or a worst-case stack bound. A-77 defers systematic physical execution until Milestone 10 exports/linking/startup infrastructure; no emulation, hardware harness, firmware linking or runtime allocation was added. D-018 and D-072 retain future target-execution/ABI and Debug unwind-linking policy work. No timing-driven optimization or general graph framework was introduced. Stop after Milestone 6; Milestone 7 was not begun.

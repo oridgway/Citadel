@@ -1,6 +1,6 @@
 # Citadel — Supported features
 
-This is the authoritative production capability description through Milestone 6.6. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
+This is the authoritative production capability description through Milestone 6.7. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
 
 ## Method forms and types
 
@@ -124,7 +124,7 @@ The immutable CilProgramAnalysis retains the canonical entry, ordered completed 
 
 Milestone 6.5 completes whole-program analysis and target preparation before emitting any function body. All functions are reserved before deterministic discovery-order lowering, supporting forward, repeated, shared, self-recursive and mutually recursive static dependencies. Calls preserve argument order, lower stack values, exact scalar precision, Boolean normalization and narrow signedness/ABI attributes. Structurally unreachable calls are validated but do not discover callee bodies. Required unresolved methods, unsupported reachable bodies or target-ineligible signatures/conversions fail the entire compilation. Existing call-free public APIs and standalone translation remain compatible.
 
-Representative production programs are verified and executed on Linux x86-64 at all three native optimization configurations, with Cortex-M7 object inspection. Milestone 6.6 establishes systematic native execution and Cortex-M7 ABI object verification across all supported primitives, register-capacity boundaries and stack arguments. Integrated stress verification remains stage 6.7. Under A-77, systematic physical ARM execution is deferred until Milestone 10 exports/linking/startup infrastructure; no emulation or hardware harness is provided. See the [6.6 verification report](milestones/06-static-method-calls.md#milestone-66--native-calling-convention-verification).
+Representative production programs are verified and executed on Linux x86-64 at all three native optimization configurations, with Cortex-M7 object inspection. Milestone 6.6 establishes systematic native execution and Cortex-M7 ABI object verification across all supported primitives, register-capacity boundaries and stack arguments. Integrated production-program and large-graph verification is complete in 6.7. Under A-77, systematic physical ARM execution is deferred until Milestone 10 exports/linking/startup infrastructure; no emulation or hardware harness is provided. See the [6.6 verification report](milestones/06-static-method-calls.md#milestone-66--native-calling-convention-verification).
 
 ## CLI
 
@@ -146,6 +146,8 @@ Milestone 5.6 recorded 4,507 passing tests in each Debug/Release runner and 445,
 Milestone 5.7 recorded 4,838 passing tests per Debug/Release runner, including 331 added cases and 451,128 new native result checks across both. The [5.7 report](milestones/05-control-flow.md#milestone-57--loops-and-switch-statements) includes TBB/TBH and lookup-table observations, and a retained switch-controlled accumulator optimization difference. Integrated control-flow verification is complete in 5.8.
 
 Milestone 5.8 adds verification without new instruction/type support: both full runners passed **5,045** tests, including 207 new cases and 377,088 new native result checks across both. [The final Milestone 5 report](milestones/05-control-flow.md#milestone-58--integrated-control-flow-verification-and-milestone-5-completion) records bounded seeded programs, integrated primitive/storage/control-flow fixtures, malformed-input and determinism checks, and 42 additional Cortex-M7 cases. Hardware execution, runtime/ABI expansion and the existing production optimization policy remain deferred.
+
+Milestone 6 is complete through 6.7, with no additional instruction/type support introduced by the closing verification stage. Both final Debug and Release runners passed **5,925** cases: 1,971 ordinary, 2,174 Native-category and 1,780 Cortex-M7 cases. Production compilation was verified with a 2,048-method chain, wide/shared/cyclic/distributed graphs, dead dependency exclusion and late failure integrity. Integrated scalar programs execute DSP/state/timing, precision/conversion and recursive-frame calculations against managed references; ARM evidence remains object inspection. The [6.7 report](milestones/06-static-method-calls.md#milestone-67--integrated-program-verification-and-milestone-6-completion) includes the cumulative numerical audit and explicit limits.
 
 Useful test selections:
 

@@ -1054,4 +1054,4 @@ Resolved in 6.5 for direct calls between supported ordinary static methods. Reta
 
 ### D-017 — Multi-method compilation
 
-Resolved in 6.5 for complete structurally reachable supported programs, using one context, deterministic iterative discovery, all-method preparation and reservation, and discovery-order body emission. Explicit CLI references use the same closed assembly set. No implicit dependencies, external declarations or native linking were introduced. Integrated program stress verification remains stage 6.7; external exports/linking/startup remain D-019 and the existing toolchain entries.
+Resolved in 6.5 for complete structurally reachable supported programs, using one context, deterministic iterative discovery, all-method preparation and reservation, and discovery-order body emission. Explicit CLI references use the same closed assembly set. No implicit dependencies, external declarations or native linking were introduced. Integrated production-program/stress verification was completed in 6.7; external exports/linking/startup remain D-019 and the existing toolchain entries.

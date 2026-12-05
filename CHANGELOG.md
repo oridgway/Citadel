@@ -6,11 +6,10 @@ Significant user-facing changes are recorded here. Detailed implementation and v
 
 ### Added
 
-- Exact CIL method resolution to canonical context-owned definitions with contextual diagnostics; production calls and reachability remain pending.
-
-- Controlled compilation assembly contexts and an explicit-reference compiler API, with exact identity lookup and no implicit dependency discovery; production CIL calls remain pending.
-
-- Typed LLVM function signatures/handles, reservation and direct call emission infrastructure; production CIL calls remain pending.
+- Production direct static calls and deterministic reachable multi-method compilation, including shared/transitive dependencies and recursion.
+- Exact canonical method resolution within controlled assembly contexts, with repeatable CLI `--reference` arguments and no implicit dependency discovery.
+- Immutable method preparation and function reservations, preserving scalar ABI attributes, Boolean normalization, narrow integer semantics and all-or-nothing IR publication.
+- Systematic primitive/register-exhaustion/stack-argument ABI verification, integrated DSP/state/timing/conversion programs and production graph stress through 2,048 reachable methods. Milestone 6's final Full verification passes in both Debug and Release runners.
 
 - Integer and floating-point comparisons, conditional/unconditional branches, and compatible cyclic control flow.
 - Structural control-flow graph construction, cross-path stack validation and definite local initialization analysis.

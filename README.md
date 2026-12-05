@@ -45,6 +45,8 @@ Citadel is in early development and currently supports a growing subset of C# an
 
 The compiler already supports primitive integer and floating-point operations, local variables, mutable arguments, comparisons, conditional branches, integral switches, loops within the supported instruction subset, evaluation value transport across control-flow boundaries, and direct static calls across complete reachable programs.
 
+Milestone 6 is complete: supported static methods compile as complete reachable programs with explicit assembly dependencies, verified through integrated native execution and Cortex-M7 object inspection. See the [Milestone 6 completion report](docs/milestones/06-static-method-calls.md#milestone-67--integrated-program-verification-and-milestone-6-completion).
+
 Citadel is not yet a complete production firmware toolchain. See the [supported features](docs/SUPPORTED.md) and [development roadmap](docs/ROADMAP.md) for current capabilities and planned functionality.
 
 ## Getting started

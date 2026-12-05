@@ -75,34 +75,18 @@ public sealed partial class CilMethodResolver
                 return CilMethodResolver.Fail(caller, instruction, reference, diagnostics, code, error);
             }
 
-            // Cecil's public declared-collection lookup avoids its inherited fallback.
-            MethodReference bounded = new MethodReference(reference.Name, reference.ReturnType, type)
-            {
-                HasThis = reference.HasThis,
-                ExplicitThis = reference.ExplicitThis,
-                CallingConvention = reference.CallingConvention
-            };
-            foreach (GenericParameter parameter in reference.GenericParameters)
-            {
-                bounded.GenericParameters.Add(new GenericParameter(parameter.Name, bounded));
-            }
-
-            foreach (ParameterDefinition parameter in reference.Parameters)
-            {
-                bounded.Parameters.Add(new ParameterDefinition(parameter.ParameterType));
-            }
-
-            MethodDefinition? cecil = MetadataResolver.GetMethod(type.Methods, bounded);
-            MethodDefinition[] exact = type.Methods.Where(candidate => CilMethodResolver.SameSignature(reference, candidate)).ToArray();
+            // Only validated declarations participate in exact matching or ambiguity.
+            // Cecil's preliminary lookup is neither exact nor a validation boundary.
+            MethodDefinition[] exact = type.Methods.Where(candidate => candidate.Name == reference.Name
+                && CilMethodResolver.SupportedShape(candidate, out string? candidateReason)
+                && CilMethodResolver.SameSignature(reference, candidate)).ToArray();
             if (exact.Length != 1)
             {
                 return CilMethodResolver.Fail(caller, instruction, reference, diagnostics, exact.Length == 0 ? "MTH004" : "MTH006",
-                    exact.Length == 0 ? "No declared method has this exact metadata signature; inherited lookup is not performed." : "Multiple declarations have the same exact method identity.");
+                    exact.Length == 0 ? "No supported, valid declared method has this exact metadata signature; inherited lookup is not performed." : "Multiple declarations have the same exact method identity.");
             }
 
-            // Cecil ignores some identity fields and returns the first match. The
-            // exact declared-only scan is authoritative when that match differs.
-            method = object.ReferenceEquals(cecil, exact[0]) ? cecil : exact[0];
+            method = exact[0];
             if (!this.IsCanonical(method!))
             {
                 throw new InvalidOperationException("Declared-method resolution must return a canonical context-owned definition.");

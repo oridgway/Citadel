@@ -497,3 +497,27 @@ Files modified (7):
 Living documentation describes the independent resolver, exact/canonical identity guarantees, ownership, diagnostics and limitations. D-023 records partial metadata-resolution progress; D-015/D-016/D-017 remain outstanding. Approved decisions and all prior milestone report text remain unchanged. Roadmap 6.2.2 is complete only after successful full verification; 6.3 and all production call/reachability/multi-method stages remain pending. No release tag is created.
 
 Remaining work includes integration into call semantic analysis, reachability, production multi-method lowering, generic substitution, forwarding/advanced metadata forms, dispatch and CLI reference configuration. Work stops after 6.2.2.
+
+### Milestone 6.2.2 corrective pass — Candidate signature validation
+
+The original scan validated the incoming reference but not candidate definitions. Regressions reproduced acceptance of foreign-owned method generic parameters in both return and parameter signatures, false ambiguity from a malformed generic duplicate, and a NullReferenceException when scanning a candidate with a null parameter type. Unused generic declarations with inconsistent owners/slots could also pass on either side. Inspection additionally identified type parameters from different levels of a nested declaring chain being compared solely by kind/position.
+
+Both references and candidates now use the existing supported-shape validation before exact comparison. Method and declaring-type generic declaration collections require the correct owner, kind and zero-based position, including unused declarations. Generic uses must refer to the actual owned collection slot. Method parameters remain compared positionally within their independently validated method contexts; type parameters additionally retain exact declaring-owner identity. Renamed parameters, nonzero positions, nested owners and independently imported generic references remain supported within the existing unsubstituted scope. No new signature form, general CLR metadata verifier or method eligibility rule is introduced.
+
+Only supported, valid candidate declarations participate in exact matching and ambiguity detection. A malformed duplicate cannot create false ambiguity or displace a valid canonical match; two valid exact declarations still produce MTH006. With no valid exact candidate, resolution returns MTH004 and no method. Invalid incoming generic signatures remain MTH005; existing basic malformed-operand MTH001 behaviour is retained. Calling assembly/method, instruction offset and referenced identity remain contextual, and failures leave the context usable.
+
+The non-authoritative preliminary MetadataResolver.GetMethod call was removed. It supplied no additional exactness guarantee, ignored some identity fields and operated before candidate validation. The existing exact declared-only scan is now the sole method selection path, so preliminary Cecil lookup cannot select or fail ahead of validated matching. Cecil still supplies metadata representation/loading and controlled scope resolution; there is no replacement general-purpose metadata resolver, inherited lookup, generic substitution, cache, reachability or production call translation. Canonical context-owned MethodDefinition checks and public APIs are unchanged.
+
+Added **27 focused regression cases** in CilMethodResolverCandidateTests.cs: foreign method/type owners, generic declaration owner/kind/position on both sides, malformed/unsupported neighbouring signatures, valid versus malformed duplicates, genuine ambiguity, nested type-owner distinctions, renamed parameters and valid nonzero positions. Cases check null results, contextual diagnostics and subsequent successful resolution. Malformed metadata is intentionally constructed through public Cecil APIs in these negative fixtures; normal borrowed context metadata remains read-only by contract. Cecil collection insertion normalizes generic kind, so wrong-kind fixtures transfer a declaration to a provider of the other kind rather than relying on an invalid fixture assumption.
+
+Verification under A-63 through A-65:
+
+| Check | Result |
+|---|---|
+| Final focused resolver/characterization selection | **70 passed**, zero failures/skips, including all 43 pre-existing resolver/characterization cases |
+| `./scripts/test.sh quick` | **1,756 passed**, zero failures/skips; build passed with zero warnings/errors |
+| `git diff --check` and documentation checks | Passed |
+
+Focused filter: `FullyQualifiedName~CilMethodResolver|FullyQualifiedName~CecilMethodResolution`. Evidence: milestone622-correction-final-focused.trx in the ignored TestResults directory and temporary red/green logs under /tmp/citadel622-correction. Initial red checks demonstrated the corrected acceptance/ambiguity/null-handling issues; final regression assertions were not weakened.
+
+Changes are limited to CilMethodResolver.cs, CilMethodResolver.Signatures.cs, the new regression file, the living architecture description and this appended report. Existing persisted metadata, overload, generic definition, cross-assembly/module, scope and lifetime tests are retained. Standard/Full/native/ARM execution was not repeated: this independently tested resolver remains outside production single-method orchestration, and neither lowering nor ABI/code-generation behaviour changed. Approved decisions and earlier milestone text are preserved. Work stops before 6.3.

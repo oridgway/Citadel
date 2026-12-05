@@ -12,10 +12,20 @@ public sealed partial class CilMethodResolver
             return false;
         }
 
+        reason = "The method signature or generic parameter declarations are malformed.";
+        if (method.DeclaringType == null || string.IsNullOrEmpty(method.Name) || method.ReturnType == null
+            || method.Parameters.Any(parameter => parameter.ParameterType == null) || method.ExplicitThis && !method.HasThis
+            || !CilMethodResolver.ValidGenericParameters(method, GenericParameterType.Method))
+        {
+            return false;
+        }
+
+        reason = "Generic instantiation, varargs and advanced signature forms are not supported.";
         HashSet<TypeReference> active = new HashSet<TypeReference>(ReferenceEqualityComparer.Instance);
         for (TypeReference? type = method.DeclaringType; type != null; type = type.DeclaringType)
         {
-            if (type is TypeSpecification || !active.Add(type) || string.IsNullOrEmpty(type.Name))
+            if (type is TypeSpecification || type is GenericParameter || !active.Add(type) || string.IsNullOrEmpty(type.Name)
+                || !CilMethodResolver.ValidGenericParameters(type, GenericParameterType.Type))
             {
                 reason = "The declaring type is substituted, malformed or cyclic.";
                 return false;
@@ -62,10 +72,12 @@ public sealed partial class CilMethodResolver
                 supported = false;
                 break;
             case GenericParameter parameter:
-                supported = parameter.Position >= 0 && (parameter.Type == GenericParameterType.Method
-                    ? object.ReferenceEquals(parameter.Owner, method) && parameter.Position < method.GenericParameters.Count
-                    : parameter.Owner is TypeReference owner && parameter.Position < owner.GenericParameters.Count
-                        && CilMethodResolver.DeclaringChain(method.DeclaringType).Any(type => object.ReferenceEquals(type, owner)));
+                supported = (parameter.Type == GenericParameterType.Method && object.ReferenceEquals(parameter.Owner, method)
+                        || parameter.Type == GenericParameterType.Type && parameter.Owner is TypeReference owner
+                            && CilMethodResolver.DeclaringChain(method.DeclaringType).Any(type => object.ReferenceEquals(type, owner)))
+                    && parameter.Position >= 0 && parameter.Owner != null
+                    && parameter.Position < parameter.Owner.GenericParameters.Count
+                    && object.ReferenceEquals(parameter.Owner.GenericParameters[parameter.Position], parameter);
                 break;
             default:
                 supported = !string.IsNullOrEmpty(type.Name) && (type.DeclaringType == null || CilMethodResolver.SupportedType(type.DeclaringType, method, active));
@@ -74,6 +86,20 @@ public sealed partial class CilMethodResolver
 
         active.Remove(type);
         return supported;
+    }
+
+    private static bool ValidGenericParameters(IGenericParameterProvider owner, GenericParameterType kind)
+    {
+        for (int index = 0; index < owner.GenericParameters.Count; index++)
+        {
+            GenericParameter parameter = owner.GenericParameters[index];
+            if (!object.ReferenceEquals(parameter.Owner, owner) || parameter.Type != kind || parameter.Position != index)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static IEnumerable<TypeReference> DeclaringChain(TypeReference? type)
@@ -115,7 +141,9 @@ public sealed partial class CilMethodResolver
         switch (left)
         {
             case GenericParameter parameter:
-                return right is GenericParameter other && parameter.Type == other.Type && parameter.Position == other.Position;
+                return right is GenericParameter other && parameter.Type == other.Type && parameter.Position == other.Position
+                    && (parameter.Type == GenericParameterType.Method
+                        || parameter.Owner is TypeReference owner && other.Owner is TypeReference otherOwner && CilMethodResolver.SameType(owner, otherOwner));
             case ArrayType array:
                 return right is ArrayType otherArray && array.IsVector == otherArray.IsVector && array.Rank == otherArray.Rank
                     && array.Dimensions.SequenceEqual(otherArray.Dimensions) && CilMethodResolver.SameType(array.ElementType, otherArray.ElementType);

@@ -232,3 +232,155 @@ Verification on 2026-12-04:
 The full suites preserve all 5,045 baseline tests and add 98. Both final TRX reports independently contain exactly 36,360 new CALL61-CHECKS numerical results from CallDifferentialTests, for 72,720 across runners. Required LLVM/Clang tools were available. Reports are `milestone61-debug.trx`, `milestone61-release.trx` and `milestone61-final-focused.trx` under the ignored test TestResults directory. The initial ordinary/native run identified the Void-parameter exception compatibility regression described above; its original assertion is preserved and both complete final runs pass. All final code/test edits preceded the final builds and full runs. Documentation links/fences, preserved owner decisions and absence of translator changes were checked.
 
 Remaining limitations: production CIL call/callvirt translation, method resolution, call-graph/reachability analysis and multi-method orchestration are not implemented. Externally declared functions, indirect calls/function pointers, instance methods/constructors, generics, alternate conventions, variadics, custom call optimization, production linking and runtime facilities remain unsupported. Function completeness applies to internally reserved functions; existing intrinsic declarations remain the separate established mechanism. No new ABI layout engine, dominance analysis or SSA construction was introduced. Module/SSA APIs retain their existing single-threaded usage model. Work stops after 6.1; 6.2 has not begun.
+
+## Milestone 6.2.1 — Compilation assembly context and explicit dependencies
+
+This stage implements controlled assembly loading, canonical identity, ownership and resolution infrastructure under A-59 through A-62. It does not implement CilMethodResolver, CIL call/callvirt translation, method reachability or production multi-method compilation. Entry selection still uses the unchanged MethodSelector on the root assembly. SymbolMangler and LLVM translation/emission are unchanged.
+
+### APIs and integration
+
+```csharp
+public static bool CompilationContext.TryCreate(
+    string rootAssemblyPath,
+    IReadOnlyList<string> referenceAssemblyPaths,
+    out CompilationContext? context,
+    DiagnosticCollection diagnostics);
+
+public static bool CompilationContext.TryCreate(
+    string rootAssemblyPath,
+    out CompilationContext? context,
+    DiagnosticCollection diagnostics);
+
+public bool TryResolveAssembly(
+    AssemblyNameReference reference,
+    out AssemblyDefinition? assembly,
+    DiagnosticCollection diagnostics);
+
+public AssemblyDefinition RootAssembly { get; }
+public IReadOnlyList<AssemblyDefinition> Assemblies { get; }
+public IReadOnlyList<ModuleDefinition> Modules { get; }
+public void Dispose();
+```
+
+The factory publishes a context only after all explicit inputs and constituent modules load and identity checks succeed. Assemblies is a read-only snapshot in root-first, first-supplied-reference order; Modules is the corresponding read-only canonical module snapshot. Collections cannot be modified, but underlying Cecil metadata objects are borrowed mutable library objects: callers must not mutate or individually dispose them or their resolver while owned by the context. No ownership transfer is implied by a property or successful resolution.
+
+CompilationAssemblyResolver is an internal concrete IAssemblyResolver attached through ReaderParameters to every participating assembly/module. Its two Resolve overloads return only canonical assemblies registered by that context. ReaderParameters supplied to Resolve do not authorize a new load, another resolver or different reading options. Missing identities throw Cecil AssemblyResolutionException at the low-level interface; TryResolveAssembly translates that identified expected failure into CTX002. No general method/type resolver, additional method cache, dependency injection interface or project was introduced.
+
+Compiler retains its existing TryCompile overload by forwarding an empty reference list to:
+
+```csharp
+public bool TryCompile(
+    string assemblyPath,
+    IReadOnlyList<string> referenceAssemblyPaths,
+    string methodSelector,
+    TargetConfiguration target,
+    out string? ir,
+    DiagnosticCollection diagnostics);
+```
+
+Compiler owns/disposes the successfully constructed context, selects the root entry exactly as before and continues single-method translation. Reference assemblies are not searched for the entry and their bodies are not compiled merely because supplied. Invalid explicit references still fail construction even when unused. There is no CLI --reference option; that option is explicitly rejected, preserving output. Production CLI dependency configuration remains later work.
+
+AssemblyLoader reuses its existing public loading interface and adds an internal resolver-aware overload. Reading remains in-memory with symbols disabled. It now reads a ModuleDefinition first so a standalone managed netmodule can be identified as lacking an assembly manifest, diagnosed, and disposed explicitly; this avoids treating Cecil's manifest-rejection argument exception as an unexpected compiler failure. Standalone assembly inspection keeps its existing loading API; compiler input loading always uses the controlled context resolver.
+
+### Exact identity and deterministic input handling
+
+AssemblyIdentity snapshots these metadata fields for dictionary equality:
+
+| Field | Matching rule |
+|---|---|
+| Name | Ordinal, case-sensitive text |
+| Version | Exact Version components; no substitution, redirect or range matching |
+| Culture | Ordinal, case-sensitive; null/empty both represent neutral |
+| Public key token | Exact byte representation, snapshotted as uppercase hex; null/empty both mean unsigned |
+| Retargetable | Exact flag equality, without implementing retargeting |
+| Windows Runtime content type | Exact flag equality |
+
+Cecil supplies the public-key token for definitions carrying full public keys, allowing the corresponding token-only references to match. The PublicKey representation flag itself is not an extra identity discriminator. Filename, physical path, module MVID, file hash, hash-algorithm metadata and JIT flags do not substitute for assembly identity. Token comparison is identity matching, not strong-name signature authentication. No assembly binding redirects, version substitution or name-only fallback are performed.
+
+Retargetable/content-type bits are compared directly rather than through Cecil FullName text: development tests demonstrated that its display-name/parser round trip does not preserve those flags. Positive tests construct those flags explicitly, and mismatch diagnostics print them alongside the requested display name. Persisted same-simple-name inputs with distinct versions, cultures or public keys coexist and resolve separately. Distinct candidate input paths claiming one complete identity are rejected as CTX001, including byte-identical copies; no MVID-based conflation is allowed.
+
+Every assembly input is normalized with Path.GetFullPath relative to the caller's current working directory, not searched relative to the root. Repeated normalized paths are loaded once, including the root repeated as a reference, relative/absolute spellings, dot and parent components. Windows path keys use OrdinalIgnoreCase; other hosts use Ordinal. The first normalized input controls order. Symlink/hard-link aliases and filesystem-specific case aliases are not coalesced through a physical-file identity engine: different normalized spellings are distinct candidates and an identity collision is rejected. This deterministic limitation is recorded under the existing D-100 filesystem-identity work; it does not weaken metadata identity validation.
+
+### Closed resolution and metadata references
+
+Only the explicitly loaded root/reference assembly set is eligible. No DefaultAssemblyResolver, directory search, installed Microsoft/Mono runtime, NuGet cache, network or environment-specific framework discovery participates in context lookup. A DLL beside the root is not eligible merely because it exists. Tests additionally construct a separate default resolver that can find a temporary DLL in a search directory, then show that passing it through ReaderParameters cannot make the controlled resolver accept that unsupplied DLL.
+
+AssemblyReference rows are not eagerly resolved during construction. Synthetic inputs contain a deliberately unsupplied UnrelatedMetadata reference; ordinary Roslyn input also carries unsupplied framework references. Both load and supported root methods compile without supplying runtime implementations. Explicit lookup of those absent references fails rather than discovering a framework assembly. These are metadata references, not automatically authorized executable dependencies.
+
+Constituent modules named by an explicitly supplied assembly manifest are materialized once into its canonical module collection and share the controlled resolver. This reads the assembly's own manifest File entries, not a dependency-directory search. A missing constituent module fails context construction as CTX003. Standalone netmodules supplied as root/reference assembly inputs are rejected as CMP001. Exact CIL method identity, generic substitution and type forwarding remain deferred; canonical assemblies/modules are infrastructure for that future work, not its implementation.
+
+### Ownership, disposal and exception boundaries
+
+The factory initially owns each successfully read assembly immediately, before registration/module validation. On any false result or unexpected exception, its finally block disposes every loaded assembly and then the resolver. Only complete construction transfers that list to CompilationContext. Duplicate normalized inputs are not loaded twice. A conflicting separately loaded candidate is in the cleanup list even when registration fails. Constituent modules are disposed by their owning Cecil assembly rather than independently disposed a second time.
+
+On success the context is the sole assembly owner. Dispose is idempotent, marks the context unavailable, disables/clears the resolver, then disposes every owned assembly. Resolver.Dispose does not dispose assemblies. RootAssembly, Assemblies, Modules and TryResolveAssembly reject post-disposal use with ObjectDisposedException; captured resolver references also reject subsequent resolution. Previously borrowed Cecil objects must not be used after disposal, although Cecil may still serve some cached metadata. Such cached reads are not evidence that an I/O resource remains open.
+
+A disposal test checks all owned lazy image streams transition from readable to closed. It uses a small, test-only reflection probe of pinned Cecil 0.11.6's image-stream holder, because public cached Types access was experimentally shown not to be a reliable disposal observer. No production test seam or ownership abstraction was introduced. Partial-failure tests verify null context publication, exclusive access to earlier input files and successful subsequent independent construction; cleanup code uses the same assembly disposal path. File access alone is not claimed to prove all in-memory image disposal.
+
+| Boundary | Expected result |
+|---|---|
+| Blank/invalid paths, missing/unreadable files, invalid managed images, standalone netmodule inputs | CMP001, preserving the existing compiler input diagnostic |
+| Distinct explicit candidates with the same exact identity | CTX001 with conflicting path/identity and root assembly context |
+| Requested assembly identity absent from permitted set | CTX002 through TryResolveAssembly; low-level resolver throws AssemblyResolutionException |
+| Expected I/O, permission or BadImageFormat failure reading explicit assembly metadata/constituent modules | CTX003 with path, underlying failure and root context |
+| Existing selected-method metadata boundary | Existing CMP002 behavior retained |
+| Null API infrastructure arguments or use after disposal | Programming exceptions, not synthesized input diagnostics |
+
+Path argument exceptions are translated only at path validation. AssemblyLoader.IsInputError retains its narrow IOException/UnauthorizedAccessException/BadImageFormatException filter; context resolution catches only AssemblyResolutionException. Unexpected exceptions and broken resolver-association invariants are not indiscriminately converted into expected diagnostics. There is no recovery framework, alternate assembly substitution or manufactured native declaration. Compiler failure keeps ir null; existing successful-publication/output-preservation rules remain in force.
+
+### Verification
+
+Thirty-six new unit/integration cases use temporary persisted managed inputs, plus the actual Roslyn fixture:
+
+- Root-only and explicit-reference sets, canonical assembly/module identities, both resolver overloads, repeated lookup and immutable collection views.
+- Exact version/culture/token matching, same-simple-name coexistence, ordinal text comparison, neutral/unsigned normalization, culture-independent lookup and positive/negative identity flags.
+- Conflicting identities, duplicate root/reference paths and equivalent lexical spellings.
+- Missing/invalid/blank roots and references, standalone netmodules, partial failure after multiple successful loads, missing constituent modules, no partially published context and successful reconstruction.
+- Idempotent disposal, actual owned image stream closure, post-disposal context/resolver rejection and independent contexts with separate canonical objects/lifetimes.
+- Unsupplied DLLs beside the root or in a functioning alternative resolver search directory, no framework fallback, no version substitution and unresolved unused metadata references.
+- Unchanged compiler API, explicit-reference overload/root-only selection, unsupported unused reference bodies, unchanged root IR, invalid/conflicting references failing the entire compilation and continued CLI rejection of --reference.
+
+The persisted multi-module manifest uses System.Reflection.Metadata's small File-table fixture builder because Cecil's netstandard writer rejected multi-module manifest generation with NotSupportedException. The constituent netmodule itself is written by Cecil. No installed framework location, SDK compiler discovery, new project or package is needed for that fixture. Initial disposal/flag tests were corrected to observe real stream ownership and preserve metadata flags rather than depend on lossy cached/display representations; production identity/disposal rules were not weakened to satisfy those assumptions.
+
+Four representative legacy CLI translations were compared between the pre-rebuild Release compiler and the new Debug compiler using the same managed input: Arithmetic.Add, IntegratedFlow.Saturating, LoopSwitch.Dense and IntegratedFlow.MixedPrecision. All LLVM outputs were byte-identical. The pre-rebuild compiler SHA-256 was `a4916647a6782e50692e4c8a1ef119e5ef461747a70dfa79dc95e840c7d4d043`. The compiler-reference test additionally compares empty-reference, explicit-reference and direct translator IR for the same persisted root method. No newly supported instruction or new native numerical suite is introduced; existing native differential and ARM verification remain part of the complete regressions.
+
+Complete verification on 2026-12-05:
+
+| Command | Result | Duration |
+|---|---|---|
+| `dotnet build -m:1` | Passed, zero warnings/errors | 00:00:00.95 |
+| `dotnet test -m:1 --no-build` | **5,179 passed**, zero failures/skips | **3m54s** |
+| `dotnet build -c Release -m:1` | Passed, zero warnings/errors | 00:00:04.84 |
+| `dotnet test -c Release -m:1 --no-build` | **5,179 passed**, zero failures/skips | **3m53s** |
+| `git diff --check` | Passed | — |
+
+The full suites preserve all 5,143 baseline cases and add 36 passing context tests in each runner. The final focused suite also passed all 36 cases. Reports are `milestone621-debug.trx`, `milestone621-release.trx` and `milestone621-final-focused.trx` in the ignored test TestResults directory. All final implementation/test edits preceded these complete builds/runs. Existing LLVM/native/ARM regressions passed; this stage adds no new numerical execution count or generated-program runtime dependency. MethodSelector, SymbolMangler, translator, emitter, CLI parsing and build configuration remain unchanged. Documentation links/fences and all 104 unique deferred identifiers were checked. Approved decision wording and prior milestone text are preserved, with the documented EOF-only cleanup.
+
+### Files and documentation
+
+Files created (6):
+
+- `src/Citadel.Compiler/AssemblyIdentity.cs`
+- `src/Citadel.Compiler/CompilationAssemblyResolver.cs`
+- `src/Citadel.Compiler/CompilationContext.cs`
+- `tests/Citadel.Tests/AssemblyContextFixture.cs`
+- `tests/Citadel.Tests/CompilationContextTests.cs`
+- `tests/Citadel.Tests/CompilationContextIntegrationTests.cs`
+
+Files modified (9, including formatting-only cleanup):
+
+- `src/Citadel.Compiler/AssemblyLoader.cs`
+- `src/Citadel.Compiler/Compiler.cs`
+- `docs/ARCHITECTURE.md`
+- `docs/SUPPORTED.md`
+- `docs/ROADMAP.md`
+- `docs/DEFERRED.md`
+- `docs/milestones/06-static-method-calls.md`
+- `CHANGELOG.md`
+- `docs/decisions/TOOLCHAIN.md` — extra EOF blank line only; approved wording retained.
+
+CHANGELOG.md records the explicit-context compiler API addition. The owner's pre-existing INDEX.md additions remain byte-identical. The approved TOOLCHAIN.md decision wording is preserved; only its extra final blank line was removed to satisfy git diff --check. AGENTS.md, method selection, symbol mangling, translator/emitter, CLI parsing, build/package configuration, README and prior milestone reports remain unchanged. No release tag is created.
+
+Living documentation records the actual closed-set/identity/ownership policy. Roadmap 6.2 is split into 6.2.1 context/explicit dependencies and 6.2.2 exact CIL method resolution; 6.2.1 is complete following successful verification, while 6.2.2 remains pending. D-023 records assembly-context progress without claiming broader metadata/method resolution completion; D-015/D-016/D-017 and CLI configuration remain outstanding. D-100 records the lexical path/alias limitation under its existing stable identifier.
+
+Remaining limitations: borrowed Cecil metadata is mutable and must not be edited/disposed while owned by a context; physical path aliases are not coalesced; complete CLR metadata/strong-name verification is not added. Method reference resolution, generic substitution/type forwarding, executable dependency discovery, CIL calls, reachability, cross-assembly emission, production multi-method orchestration, CLI --reference configuration, implicit framework/NuGet discovery, standard library implementations and native linking remain unimplemented. No generated-program runtime dependency is introduced. Work stops after 6.2.1; 6.2.2 has not begun.

@@ -77,6 +77,11 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-56 | [LLVM function signatures](LLVM-EMISSION.md#a-56--llvm-function-signatures) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
 | A-57 | [LLVM function reservation and definition](LLVM-EMISSION.md#a-57--llvm-function-reservation-and-definition) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
 | A-58 | [Typed LLVM call emission](LLVM-EMISSION.md#a-58--typed-llvm-call-emission) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-59 | [Explicit multi-assembly compilation](TOOLCHAIN.md#a-59--explicit-multi-assembly-compilation) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-60 | [Exact method resolution and canonical identity](TOOLCHAIN.md#a-60--exact-method-resolution-and-canonical-identity) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-61 | [Compilation context and method resolver responsibilities](TOOLCHAIN.md#a-61--compilation-context-and-method-resolver-responsibilities) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-62 | [Resolution failures and compilation integrity](TOOLCHAIN.md#a-62--resolution-failures-and-compilation-integrity) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+
 
 ## Historical initial milestone scope
 

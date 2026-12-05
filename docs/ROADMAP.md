@@ -1,6 +1,6 @@
 # Citadel — Roadmap
 
-Milestone 5, including stage 5.8, is complete. Milestone 6 (static method calls and reachability) is in progress; stage 6.1 emitter infrastructure is complete. Production method resolution/calls remain pending. Subsequent work is subject to architectural review and concrete application requirements; this roadmap does not commit dates or release schedules. See [supported features](SUPPORTED.md) for implemented capabilities and [deferred work](DEFERRED.md) for outstanding items.
+Milestone 5, including stage 5.8, is complete. Milestone 6 (static method calls and reachability) is in progress; stage 6.1 emitter infrastructure is complete and 6.2.1 assembly context is complete. Production method resolution/calls remain pending. Subsequent work is subject to architectural review and concrete application requirements; this roadmap does not commit dates or release schedules. See [supported features](SUPPORTED.md) for implemented capabilities and [deferred work](DEFERRED.md) for outstanding items.
 
 | Milestone | Scope | Status |
 |---|---|---|
@@ -35,12 +35,13 @@ Existing cyclic control flow and loop-carried evaluation values are supported wi
 
 ## Static-method-call progress
 
-Later stages remain subject to architectural review. Only stage 6.1 is implemented in this task; no production CIL calls or reachability are implied by emitter infrastructure.
+Later stages remain subject to architectural review. Emitter infrastructure and explicit assembly-context work do not imply production CIL calls or reachability.
 
 | Stage | Scope | Status |
 |---|---|---|
 | 6.1 | Function signatures and typed call emission | Complete |
-| 6.2 | CIL method resolution | Pending |
+| 6.2.1 | Compilation assembly context and explicit dependencies | Complete |
+| 6.2.2 | Exact CIL method resolution | Pending |
 | 6.3 | Static call semantic analysis | Pending |
 | 6.4 | Method reachability and call graphs | Pending |
 | 6.5 | Production multi-method compilation | Pending |

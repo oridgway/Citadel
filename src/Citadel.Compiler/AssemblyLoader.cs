@@ -8,6 +8,11 @@ public sealed class AssemblyLoader
     /// <summary>On success, the caller owns and must dispose the returned assembly.</summary>
     public bool TryLoad(string path, [NotNullWhen(true)] out AssemblyDefinition? assembly, out string? diagnostic)
     {
+        return this.TryLoad(path, null, out assembly, out diagnostic);
+    }
+
+    internal bool TryLoad(string path, IAssemblyResolver? resolver, [NotNullWhen(true)] out AssemblyDefinition? assembly, out string? diagnostic)
+    {
         assembly = null;
         diagnostic = null;
         if (string.IsNullOrWhiteSpace(path))
@@ -30,11 +35,20 @@ public sealed class AssemblyLoader
 
         try
         {
-            assembly = AssemblyDefinition.ReadAssembly(path, new ReaderParameters
+            ModuleDefinition module = ModuleDefinition.ReadModule(path, new ReaderParameters
             {
                 InMemory = true,
+                AssemblyResolver = resolver,
                 ReadSymbols = false
             });
+            assembly = module.Assembly;
+            if (assembly == null)
+            {
+                module.Dispose();
+                diagnostic = $"error: Cannot load assembly '{path}': a managed module without an assembly manifest is not an assembly input.";
+                return false;
+            }
+
             return true;
         }
         catch (Exception exception) when (AssemblyLoader.IsInputError(exception))

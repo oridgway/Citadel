@@ -276,7 +276,9 @@ References: A-10.
 
 ### D-023 — Assembly dependency resolution
 
-Establish assembly identity, reference resolution and dependency ownership policies as multi-method and multi-assembly compilation mature.
+Milestone 6.2.1 establishes exact assembly identity matching, explicitly permitted root/reference inputs, canonical instances, closed resolution and context-owned disposal under A-59 through A-62. It does not complete exact CIL method/type resolution, reachability or production multi-method orchestration. Keep those metadata/dependency extensions outstanding through later stages.
+
+The CLI has no reference option yet; the compiler API accepts explicit reference paths. No automatic framework, directory or NuGet discovery is authorized.
 
 Avoid accidentally introducing implicit .NET runtime dependencies.
 
@@ -978,6 +980,8 @@ Current output safety checks use normalized paths and symbolic link resolution.
 Documented limitations include hard-link identity, unusual case-insensitive filesystems and platform-specific path aliases.
 
 Revisit if stronger file identity guarantees become necessary.
+
+Milestone 6.2.1 input handling coalesces lexical Path.GetFullPath spellings (Windows case-insensitive keys, ordinal elsewhere), but does not identify symlink/hard-link or filesystem-specific case aliases physically. Distinct normalized candidates claiming the same assembly identity are rejected. Physical alias coalescing remains conditional future work rather than an independent file-identity engine added to this stage.
 
 ### D-101 — Filesystem races
 

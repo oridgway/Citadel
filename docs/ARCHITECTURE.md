@@ -1,6 +1,6 @@
 # Citadel — Architecture
 
-This document describes the implementation through Milestone 6.1. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
+This document describes the implementation through Milestone 6.2.1. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
 
 ## Purpose and philosophy
 
@@ -13,7 +13,8 @@ Express semantics correctly and let LLVM optimize them (A-16). There is no custo
 ```mermaid
 flowchart TD
     CLI[Program: CLI arguments] --> Compiler
-    Compiler --> Load[AssemblyLoader and MethodSelector]
+    Compiler --> Context[CompilationContext and AssemblyLoader]
+    Context --> Load[Root MethodSelector]
     Load --> Symbol[SymbolMangler]
     Symbol --> Analysis[CilMethodAnalyzer]
     Analysis --> Graph[CilControlFlowGraphBuilder]
@@ -25,14 +26,15 @@ flowchart TD
     Publish -. manually or in tests .-> LLVM[External LLVM optimization and native generation]
 ```
 
-`Compiler.TryCompile` loads one assembly, selects one method, assigns its symbol, creates the emitter and invokes translation. Analysis and lowering validation occur inside the translator before function emission. Only successful translation retrieves IR; failed compilation discards the emitter. No production process orchestration invokes LLVM (A-01, A-02, A-14, A-41).
+`Compiler.TryCompile` creates a CompilationContext for one root and explicitly supplied references, selects one method from the root, assigns its symbol, creates the emitter and invokes translation. Analysis and lowering validation occur inside the translator before function emission. Only successful translation retrieves IR; failed compilation discards the emitter. No production process orchestration invokes LLVM (A-01, A-02, A-14, A-41).
 
 ## Components and input boundaries
 
 | Component | Responsibility |
 |---|---|
 | Program | Parse inspect/compile commands, report diagnostics and process exit codes, safely publish output files |
-| Compiler | Compose loading, selection, mangling, translation and complete-IR retrieval |
+| Compiler | Own the context and compose root selection, mangling, translation and complete-IR retrieval |
+| CompilationContext | Own canonical assemblies/modules, validate exact identities and control assembly resolution |
 | AssemblyLoader / AssemblyInspector | Load metadata through Cecil / display assembly methods and CIL |
 | MethodSelector | Resolve exact `Namespace.Type::MethodName` selectors and reject ambiguity |
 | SymbolMangler | Deterministic method identity and readable LLVM-safe symbols |
@@ -47,6 +49,16 @@ flowchart TD
 Expected assembly/input failures become diagnostics at loading/metadata boundaries. Internal invariant failures remain exceptions. Selectors are case-sensitive, nested names use Cecil's `Outer/Nested` notation, and overload ambiguity is rejected even when some overloads are unsupported (A-01, A-08).
 
 Output is written to a temporary file in the destination directory only after successful compilation, then replaces the destination through rename. Input/output path checks include symlink resolution; hard-link identity, filesystem races and crash durability remain limitations. See the preserved [output-safety report](milestones/02-native-compilation.md#output-file-safety) and D-100 through D-103 in the [register](DEFERRED.md).
+
+## Compilation assembly context
+
+A-59 through A-62 are implemented at the assembly boundary by CompilationContext and its internal IAssemblyResolver. The factory loads one root and explicit reference paths, rejects identity conflicts, attaches the controlled resolver to all constituent modules, and publishes only a complete context. No AssemblyReference is eagerly resolved and no filesystem/framework/NuGet discovery is a fallback. Missing identity lookup is CTX002; input failures/conflicts prevent successful compilation.
+
+Identity uses ordinal name/culture text, exact Version and public-key token bytes, plus retargetable/content-type flags. Neutral culture and unsigned tokens normalize null/empty representations. Module MVID and path are not assembly identity. FullName display text alone is insufficient for all metadata flags. Normalized paths use Path.GetFullPath (Windows case-insensitive keys, ordinal elsewhere); repeat paths are coalesced in first-supplied order, while distinct candidates claiming the same identity fail. Physical aliases are not coalesced.
+
+The context owns every assembly and exposes read-only assembly/module views containing borrowed Cecil objects. Factory failures dispose earlier loads. Context disposal closes all owned images and disables its resolver; post-disposal API access fails. Readers reuse canonical objects and may not mutate/dispose borrowed metadata. See the [6.2.1 report](milestones/06-static-method-calls.md#milestone-621--compilation-assembly-context-and-explicit-dependencies) for exception boundaries and path/lifetime details.
+
+The existing TryCompile overload supplies no references; a focused overload accepts an explicit path list. MethodSelector still searches only the root assembly, and production translates one selected method. CilMethodResolver, calls/reachability and CLI --reference are not implemented.
 
 ## Symbols
 

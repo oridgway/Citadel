@@ -8,18 +8,22 @@ public sealed class Compiler
     /// <summary>Returns complete IR only on success; loaded assemblies are owned by this call.</summary>
     public bool TryCompile(string assemblyPath, string methodSelector, TargetConfiguration target, [NotNullWhen(true)] out string? ir, DiagnosticCollection diagnostics)
     {
+        return this.TryCompile(assemblyPath, Array.Empty<string>(), methodSelector, target, out ir, diagnostics);
+    }
+
+    public bool TryCompile(string assemblyPath, IReadOnlyList<string> referenceAssemblyPaths, string methodSelector, TargetConfiguration target, [NotNullWhen(true)] out string? ir, DiagnosticCollection diagnostics)
+    {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(diagnostics);
         ir = null;
-        AssemblyLoader loader = new AssemblyLoader();
-        if (!loader.TryLoad(assemblyPath, out AssemblyDefinition? assembly, out string? loadDiagnostic))
+        if (!CompilationContext.TryCreate(assemblyPath, referenceAssemblyPaths, out CompilationContext? context, diagnostics))
         {
-            diagnostics.Add(new Diagnostic("CMP001", loadDiagnostic!, null));
             return false;
         }
 
-        using (assembly)
+        using (context)
         {
+            AssemblyDefinition assembly = context.RootAssembly;
             try
             {
                 MethodSelector selector = new MethodSelector();

@@ -1,10 +1,17 @@
+using Xunit.Abstractions;
 using Citadel.Tests.Native;
 using Mono.Cecil;
 
 namespace Citadel.Tests.CortexM7;
 
-public sealed partial class CortexM7CodegenTests
+[Trait("Category", "CortexM7")]
+public sealed class CortexM7IntegratedTests : CortexM7Verification, IClassFixture<ArithmeticReferenceFixture>
 {
+    public CortexM7IntegratedTests(ITestOutputHelper output, ArithmeticReferenceFixture arithmeticReference)
+        : base(output, arithmeticReference)
+    {
+    }
+
     public static IEnumerable<object[]> IntegratedCasesForArm()
     {
         foreach (string name in IntegratedDifferentialTests.Names())
@@ -28,14 +35,14 @@ public sealed partial class CortexM7CodegenTests
     }
 
     [Theory]
-    [MemberData(nameof(CortexM7CodegenTests.IntegratedCasesForArm))]
+    [MemberData(nameof(CortexM7IntegratedTests.IntegratedCasesForArm))]
     public void IntegratedRoslynMethodsPreserveArmArchitectureAndNumericalRepresentations(string name, NativeOptimization optimization)
     {
         this.VerifyControlFlowObject(IntegratedDifferentialTests.PathFor(true), "Citadel.TestAssembly.IntegratedFlow::" + name, IntegratedReference.Roslyn(name), optimization);
     }
 
     [Theory]
-    [MemberData(nameof(CortexM7CodegenTests.CompositionCasesForArm))]
+    [MemberData(nameof(CortexM7IntegratedTests.CompositionCasesForArm))]
     public void SeededCompositionsPreserveArmArchitectureAndTransport(ulong seed, NativeOptimization optimization)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();

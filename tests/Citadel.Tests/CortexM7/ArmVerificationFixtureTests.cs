@@ -220,6 +220,35 @@ public sealed class ArmVerificationFixtureTests
         Assert.False(Directory.Exists(Path.Combine(fixture.WorkingDirectory, "llvm")));
     }
 
+    [Fact]
+    public async Task IndependentlyOwnedParallelFixturesCannotDisposeEachOthersArtifacts()
+    {
+        using AssemblyContextFixture files = new AssemblyContextFixture();
+        string source = Path.Combine(files.DirectoryPath, "ArithmeticReference.c");
+        File.WriteAllText(source, "reference");
+        Func<string, string, string[], string> run = (tool, directory, arguments) =>
+        {
+            if (tool == "clang")
+            {
+                File.WriteAllText(Path.Combine(directory, "reference.o"), "object");
+            }
+
+            return ArmVerificationFixtureTests.Output(tool);
+        };
+        using ArithmeticReferenceFixture first = new ArithmeticReferenceFixture(source, files.DirectoryPath, run);
+        using ArithmeticReferenceFixture second = new ArithmeticReferenceFixture(source, files.DirectoryPath, run);
+        Assert.NotEqual(first.WorkingDirectory, second.WorkingDirectory);
+        ArmObjectReport[] reports = await Task.WhenAll(
+            Task.Run(() => first.GetReport(NativeOptimization.Release, "One")),
+            Task.Run(() => second.GetReport(NativeOptimization.Release, "Other")));
+        Assert.All(reports, report => Assert.Equal(2, report.Bytes.Length));
+        first.Dispose();
+        Assert.False(Directory.Exists(first.WorkingDirectory));
+        Assert.True(Directory.Exists(second.WorkingDirectory));
+        Assert.Equal(2, second.GetReport(NativeOptimization.Release, "One").Bytes.Length);
+        Assert.Throws<ObjectDisposedException>(() => first.GetReport(NativeOptimization.Release, "One"));
+    }
+
     private static string Output(string tool)
     {
         switch (tool)

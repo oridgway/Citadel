@@ -9,6 +9,7 @@ Usage: scripts/test.sh [quick|standard|full] [-c|--configuration Debug|Release]
   standard  Complete suite in one configuration.
   full      Complete suite in Debug and Release; no configuration override.
 Quick and Standard default to Debug. Use -h or --help for this usage.
+Override test workers with CITADEL_TEST_WORKERS=<positive integer>.
 USAGE
 }
 
@@ -62,6 +63,16 @@ if [[ "$profile" == full && "$configuration_supplied" == true ]]; then
     invalid_argument 'Full always uses both Debug and Release; omit the configuration.'
 fi
 
+worker_override="${CITADEL_TEST_WORKERS:-}"
+if [[ -n "$worker_override" ]]; then
+    if [[ ! "$worker_override" =~ ^[1-9][0-9]*$ || ${#worker_override} -gt 10 ]]; then
+        invalid_argument 'CITADEL_TEST_WORKERS must be a positive integer.'
+    fi
+    if ((worker_override > 2147483647)); then
+        invalid_argument 'CITADEL_TEST_WORKERS exceeds the supported integer range.'
+    fi
+fi
+
 repository_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd -- "$repository_root"
 
@@ -71,6 +82,10 @@ run_configuration()
     local -a test_arguments=(test Citadel.slnx -m:1 --no-build --configuration "$runner_configuration")
     if [[ "$profile" == quick ]]; then
         test_arguments+=(--filter 'Category!=Native&Category!=CortexM7')
+    fi
+
+    if [[ -n "$worker_override" ]]; then
+        test_arguments+=(-- "xUnit.MaxParallelThreads=$worker_override")
     fi
 
     printf 'Running %s verification (%s).\n' "$profile" "$runner_configuration"

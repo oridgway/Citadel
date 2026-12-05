@@ -1,11 +1,17 @@
+using Xunit.Abstractions;
 using System.Text.RegularExpressions;
 using Citadel.Compiler;
 using Citadel.Tests.Native;
 
 namespace Citadel.Tests.CortexM7;
 
-public sealed partial class CortexM7CodegenTests
+[Trait("Category", "CortexM7")]
+public sealed class CortexM7BlocksTests : CortexM7Verification, IClassFixture<ArithmeticReferenceFixture>
 {
+    public CortexM7BlocksTests(ITestOutputHelper output, ArithmeticReferenceFixture arithmeticReference)
+        : base(output, arithmeticReference)
+    {
+    }
     [Theory]
     [MemberData(nameof(LlvmBlockExecutionTests.Cases), MemberType = typeof(LlvmBlockExecutionTests))]
     public void BasicBlocksUseVerifiedArchitectureStorageAndBranching(string name, NativeOptimization optimization)
@@ -15,15 +21,15 @@ public sealed partial class CortexM7CodegenTests
         try
         {
             LlvmToolchain tools = new LlvmToolchain();
-            string ir = BlockFixtures.Create(name, new TargetConfiguration(CortexM7CodegenTests.TRIPLE, CortexM7CodegenTests.CPU));
+            string ir = BlockFixtures.Create(name, new TargetConfiguration(CortexM7Verification.TRIPLE, CortexM7Verification.CPU));
             (string bitcode, string backend) = LlvmCompilation.CompileIr(ir, optimization, tools, directory);
             tools.Run("llvm-dis", directory, bitcode, "-o", "inspected.ll");
             this.output.WriteLine(ir);
             this.output.WriteLine(File.ReadAllText(Path.Combine(directory, "inspected.ll")));
-            tools.Run("llc", directory, bitcode, "-mtriple=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mattr=" + CortexM7CodegenTests.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
-            ArmObjectReport report = CortexM7CodegenTests.Inspect(tools, directory, "method.o", name);
-            CortexM7CodegenTests.VerifyArchitecture(report);
-            CortexM7CodegenTests.VerifyDependencies(report, optimization, true);
+            tools.Run("llc", directory, bitcode, "-mtriple=" + CortexM7Verification.TRIPLE, "-mcpu=" + CortexM7Verification.CPU, "-mattr=" + CortexM7Verification.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
+            ArmObjectReport report = CortexM7Verification.Inspect(tools, directory, "method.o", name);
+            CortexM7Verification.VerifyArchitecture(report);
+            CortexM7Verification.VerifyDependencies(report, optimization, true);
             Assert.NotEmpty(report.Instructions);
             this.output.WriteLine($"{name} {optimization}: {report.Bytes.Length} bytes; {report.Instructions.Count} instructions");
             this.output.WriteLine(string.Join("\n", report.Instructions));

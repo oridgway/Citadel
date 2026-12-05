@@ -1,3 +1,4 @@
+using Xunit.Abstractions;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Citadel.Compiler;
@@ -6,15 +7,21 @@ using Mono.Cecil;
 
 namespace Citadel.Tests.CortexM7;
 
-public sealed partial class CortexM7CodegenTests
+[Trait("Category", "CortexM7")]
+public sealed class CortexM7StackTests : CortexM7Verification, IClassFixture<ArithmeticReferenceFixture>
 {
+    public CortexM7StackTests(ITestOutputHelper output, ArithmeticReferenceFixture arithmeticReference)
+        : base(output, arithmeticReference)
+    {
+    }
+
     public static IEnumerable<object[]> StackCases()
     {
         return CilStackDifferentialTests.Cases();
     }
 
     [Theory]
-    [MemberData(nameof(CortexM7CodegenTests.StackCases))]
+    [MemberData(nameof(CortexM7StackTests.StackCases))]
     public void IntegratedStackOperationsUseVerifiedArchitectureAbiAndStorageSemantics(string name, NativeOptimization optimization)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
@@ -39,7 +46,7 @@ public sealed partial class CortexM7CodegenTests
 
             this.output.WriteLine("Actual CIL:\n" + string.Join("\n", method.Body.Instructions));
             LlvmToolchain tools = new LlvmToolchain();
-            (string symbol, string bitcode, string backend) = LlvmCompilation.Compile(fixture, declaringType + "::" + name, new TargetConfiguration(CortexM7CodegenTests.TRIPLE, CortexM7CodegenTests.CPU), optimization, tools, directory);
+            (string symbol, string bitcode, string backend) = LlvmCompilation.Compile(fixture, declaringType + "::" + name, new TargetConfiguration(CortexM7Verification.TRIPLE, CortexM7Verification.CPU), optimization, tools, directory);
             string ir = File.ReadAllText(Path.Combine(directory, "method.ll"));
             this.output.WriteLine(ir);
             int storageCount = method.Body.Variables.Count + mutableCount;
@@ -77,15 +84,15 @@ public sealed partial class CortexM7CodegenTests
                 Assert.DoesNotContain("fadd double", optimized); // LLVM owns dead-code elimination.
             }
 
-            tools.Run("llc", directory, bitcode, "-mtriple=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mattr=" + CortexM7CodegenTests.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
-            Assert.Equal(CortexM7CodegenTests.LocalSignature(this.arithmeticReference.GetLlvmIr(), name), CortexM7CodegenTests.LocalSignature(ir, symbol));
-            ArmObjectReport citadel = CortexM7CodegenTests.Inspect(tools, directory, "method.o", symbol);
+            tools.Run("llc", directory, bitcode, "-mtriple=" + CortexM7Verification.TRIPLE, "-mcpu=" + CortexM7Verification.CPU, "-mattr=" + CortexM7Verification.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
+            Assert.Equal(CortexM7Verification.LocalSignature(this.arithmeticReference.GetLlvmIr(), name), CortexM7Verification.LocalSignature(ir, symbol));
+            ArmObjectReport citadel = CortexM7Verification.Inspect(tools, directory, "method.o", symbol);
             ArmObjectReport clang = this.arithmeticReference.GetReport(optimization, name);
             this.Report(name, optimization, citadel, clang, elapsed.Elapsed);
-            CortexM7CodegenTests.VerifyArchitecture(citadel);
-            CortexM7CodegenTests.VerifyArchitecture(clang);
-            CortexM7CodegenTests.VerifyDependencies(citadel, optimization, true);
-            CortexM7CodegenTests.VerifyDependencies(clang, optimization, false);
+            CortexM7Verification.VerifyArchitecture(citadel);
+            CortexM7Verification.VerifyArchitecture(clang);
+            CortexM7Verification.VerifyDependencies(citadel, optimization, true);
+            CortexM7Verification.VerifyDependencies(clang, optimization, false);
             foreach (ArmObjectReport report in new ArmObjectReport[] { citadel, clang })
             {
                 foreach (string instruction in report.Instructions)

@@ -1,3 +1,4 @@
+using Xunit.Abstractions;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Citadel.Compiler;
@@ -7,8 +8,14 @@ using Mono.Cecil.Cil;
 
 namespace Citadel.Tests.CortexM7;
 
-public sealed partial class CortexM7CodegenTests
+[Trait("Category", "CortexM7")]
+public sealed class CortexM7BranchesTests : CortexM7Verification, IClassFixture<ArithmeticReferenceFixture>
 {
+    public CortexM7BranchesTests(ITestOutputHelper output, ArithmeticReferenceFixture arithmeticReference)
+        : base(output, arithmeticReference)
+    {
+    }
+
     public static IEnumerable<object[]> BranchCasesForArm()
     {
         for (int type = 0; type < 4; type++)
@@ -24,7 +31,7 @@ public sealed partial class CortexM7CodegenTests
     }
 
     [Theory]
-    [MemberData(nameof(CortexM7CodegenTests.BranchCasesForArm))]
+    [MemberData(nameof(CortexM7BranchesTests.BranchCasesForArm))]
     public void CilComparisonBranchesUseVerifiedArmPrecisionAndDependencies(int type, int family, NativeOptimization optimization)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
@@ -56,7 +63,7 @@ public sealed partial class CortexM7CodegenTests
     }
 
     [Theory]
-    [MemberData(nameof(CortexM7CodegenTests.BranchStorageCases))]
+    [MemberData(nameof(CortexM7BranchesTests.BranchStorageCases))]
     public void CilInitializationBackwardAndBooleanBranchesUseVerifiedArmStorage(string name, NativeOptimization optimization)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
@@ -137,25 +144,25 @@ public sealed partial class CortexM7CodegenTests
             string[] selection = selector.Split("::", StringSplitOptions.None);
             MethodDefinition method = input.MainModule.GetType(selection[0]).Methods.Single(candidate => candidate.Name == selection[1]);
             this.output.WriteLine(string.Join("\n", method.Body.Instructions));
-            (string symbol, string bitcode, string backend) = LlvmCompilation.Compile(path, selector, new TargetConfiguration(CortexM7CodegenTests.TRIPLE, CortexM7CodegenTests.CPU), optimization, tools, directory);
+            (string symbol, string bitcode, string backend) = LlvmCompilation.Compile(path, selector, new TargetConfiguration(CortexM7Verification.TRIPLE, CortexM7Verification.CPU), optimization, tools, directory);
             string ir = File.ReadAllText(Path.Combine(directory, "method.ll"));
             BranchTranslationTests.VerifyIr(ir);
             this.output.WriteLine(ir);
             tools.Run("llvm-dis", directory, bitcode, "-o", "inspected.ll");
             this.output.WriteLine(File.ReadAllText(Path.Combine(directory, "inspected.ll")));
-            tools.Run("llc", directory, bitcode, "-mtriple=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mattr=" + CortexM7CodegenTests.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
+            tools.Run("llc", directory, bitcode, "-mtriple=" + CortexM7Verification.TRIPLE, "-mcpu=" + CortexM7Verification.CPU, "-mattr=" + CortexM7Verification.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
             File.WriteAllText(Path.Combine(directory, "reference.c"), reference);
             string clangOptimization = optimization == NativeOptimization.Debug ? "-O0" : optimization == NativeOptimization.Release ? "-O2" : "-Os";
-            string[] common = new string[] { "--target=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-mabi=aapcs", "-ffreestanding", "-fwrapv", "-ffp-contract=off", clangOptimization };
+            string[] common = new string[] { "--target=" + CortexM7Verification.TRIPLE, "-mcpu=" + CortexM7Verification.CPU, "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-mabi=aapcs", "-ffreestanding", "-fwrapv", "-ffp-contract=off", clangOptimization };
             tools.Run("clang", directory, common.Concat(new string[] { "-c", "reference.c", "-o", "reference.o" }).ToArray());
             tools.Run("clang", directory, common.Concat(new string[] { "-S", "-emit-llvm", "reference.c", "-o", "reference.ll" }).ToArray());
-            Assert.Equal(CortexM7CodegenTests.LocalSignature(File.ReadAllText(Path.Combine(directory, "reference.ll")), "Reference"), CortexM7CodegenTests.LocalSignature(ir, symbol));
-            ArmObjectReport citadel = CortexM7CodegenTests.Inspect(tools, directory, "method.o", symbol);
-            ArmObjectReport clang = CortexM7CodegenTests.Inspect(tools, directory, "reference.o", "Reference");
-            CortexM7CodegenTests.VerifyArchitecture(citadel);
-            CortexM7CodegenTests.VerifyArchitecture(clang);
-            CortexM7CodegenTests.VerifyDependencies(citadel, optimization, true);
-            CortexM7CodegenTests.VerifyDependencies(clang, optimization, false);
+            Assert.Equal(CortexM7Verification.LocalSignature(File.ReadAllText(Path.Combine(directory, "reference.ll")), "Reference"), CortexM7Verification.LocalSignature(ir, symbol));
+            ArmObjectReport citadel = CortexM7Verification.Inspect(tools, directory, "method.o", symbol);
+            ArmObjectReport clang = CortexM7Verification.Inspect(tools, directory, "reference.o", "Reference");
+            CortexM7Verification.VerifyArchitecture(citadel);
+            CortexM7Verification.VerifyArchitecture(clang);
+            CortexM7Verification.VerifyDependencies(citadel, optimization, true);
+            CortexM7Verification.VerifyDependencies(clang, optimization, false);
             this.Report(selector, optimization, citadel, clang, elapsed.Elapsed);
             foreach (ArmObjectReport report in new ArmObjectReport[] { citadel, clang })
             {

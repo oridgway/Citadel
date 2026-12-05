@@ -1,0 +1,91 @@
+using Citadel.Tests.Native;
+using Xunit.Abstractions;
+
+namespace Citadel.Tests.CortexM7;
+
+[Trait("Category", "CortexM7")]
+public sealed class CortexM7SaturatingConversionsTests : CortexM7Verification, IClassFixture<ArithmeticReferenceFixture>
+{
+    public CortexM7SaturatingConversionsTests(ITestOutputHelper output, ArithmeticReferenceFixture arithmeticReference)
+        : base(output, arithmeticReference)
+    {
+    }
+
+    [Theory]
+    [InlineData("SatConvertSingleI1", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleI1", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleI1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleU1", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleU1", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleU1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleI2", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleI2", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleI2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleU2", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleU2", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleU2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleI4", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleI4", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleI4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertSingleU4", NativeOptimization.Debug)]
+    [InlineData("SatConvertSingleU4", NativeOptimization.Release)]
+    [InlineData("SatConvertSingleU4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleI1", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleI1", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleI1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleU1", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleU1", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleU1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleI2", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleI2", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleI2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleU2", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleU2", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleU2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleI4", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleI4", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleI4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatConvertDoubleU4", NativeOptimization.Debug)]
+    [InlineData("SatConvertDoubleU4", NativeOptimization.Release)]
+    [InlineData("SatConvertDoubleU4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleI1", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleI1", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleI1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleU1", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleU1", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleU1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleI2", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleI2", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleI2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleU2", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleU2", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleU2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleI4", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleI4", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleI4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticSingleU4", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticSingleU4", NativeOptimization.Release)]
+    [InlineData("SatSyntheticSingleU4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleI1", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleI1", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleI1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleU1", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleU1", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleU1", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleI2", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleI2", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleI2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleU2", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleU2", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleU2", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleI4", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleI4", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleI4", NativeOptimization.ReleaseSmall)]
+    [InlineData("SatSyntheticDoubleU4", NativeOptimization.Debug)]
+    [InlineData("SatSyntheticDoubleU4", NativeOptimization.Release)]
+    [InlineData("SatSyntheticDoubleU4", NativeOptimization.ReleaseSmall)]
+    public void VerifiesArmCodeAndComparesClang(string method, NativeOptimization optimization)
+    {
+        this.VerifyArithmetic(method, optimization);
+    }
+}

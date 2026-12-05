@@ -145,7 +145,7 @@ Do not add these estimated savings together: parallelism changes the critical pa
 
 ## Evidence, limitations and completion
 
-Sources: [testing decisions](../decisions/TESTING.md), [toolchain decisions](../decisions/TOOLCHAIN.md), [6.2.2 baseline](../milestones/06-static-method-calls.md#milestone-622--exact-cil-method-resolution), [test project](../../tests/Citadel.Tests/Citadel.Tests.csproj), [LLVM pipeline](../../tests/Citadel.Tests/Native/LlvmCompilation.cs), [native compilation](../../tests/Citadel.Tests/Native/NativeCompiler.cs), [native lifetime](../../tests/Citadel.Tests/Native/NativeModule.cs), [ARM comparison/inspection](../../tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.cs) and [typed-call inspections](../../tests/Citadel.Tests/CortexM7/CortexM7CodegenTests.Calls.cs).
+Sources: [testing decisions](../decisions/TESTING.md), [toolchain decisions](../decisions/TOOLCHAIN.md), [6.2.2 baseline](../milestones/06-static-method-calls.md#milestone-622--exact-cil-method-resolution), [test project](../../tests/Citadel.Tests/Citadel.Tests.csproj), [LLVM pipeline](../../tests/Citadel.Tests/Native/LlvmCompilation.cs), [native compilation](../../tests/Citadel.Tests/Native/NativeCompiler.cs), [native lifetime](../../tests/Citadel.Tests/Native/NativeModule.cs), [ARM comparison/inspection](../../tests/Citadel.Tests/CortexM7/CortexM7Verification.cs) and [typed-call inspections](../../tests/Citadel.Tests/CortexM7/CortexM7CallsTests.cs).
 
 Raw existing reports: milestone622-debug.trx and milestone622-release.trx. New ignored reports: di01-native-final.trx, di01-arm.trx, di01-quick-release.trx and di01-restored-quick.trx, under tests/Citadel.Tests/TestResults. Local raw timers/hash summaries are under /tmp/di01; these transient files are not required project infrastructure. Commands used the ordinary filter above and FullyQualifiedName selections for IntegerDifferentialTests, TypedCallsPreserveArmDefinitionsCallSitesAndInternalTargets and BasicBlocksUseVerifiedArchitectureStorageAndBranching.
 
@@ -216,3 +216,56 @@ Eleven new ordinary tests cover immutable output/reports, unchanged parser diagn
 Files added: ArithmeticReferenceFixture.cs, ArmObjectInspection.cs and ArmVerificationFixtureTests.cs under tests/Citadel.Tests/CortexM7. Existing CortexM7CodegenTests.cs and its Calls/Locals/Arguments/Stack partials now use the focused helpers. This section is appended to the development report; earlier DI evidence is preserved. Temporary timers/logs are under /tmp/di03 and ignored test reports include di03-before.trx and di03-after.trx.
 
 Remaining costs include serialized CortexM7CodegenTests scheduling, independent Citadel compilation, generated domain-specific C references and per-symbol parsing/content validation. The conservative fixture monitor also serializes reference report access; no concurrency throughput claim is made. No persistent cache, native batching, artifact reuse across runners, DI-04 work or Milestone 6.3 work is introduced.
+
+## DI-04 — Parallel ARM verification
+
+The 1,573 ARM cases now occupy **20 independent xUnit classes**, rather than one partial class/collection. Ten existing domains retain their methods/data providers; the 765-case arithmetic theory is divided into nine operation-family classes, and tool-version reporting has its own class. No shared serial collection or custom scheduler was introduced.
+
+| Workload | Cases |
+|---|---:|
+| Arithmetic / wide integers / double | 84 / 84 / 57 |
+| Bitwise / shifts / small integers | 99 / 78 / 108 |
+| Saturating / floating / integer conversions | 72 / 66 / 117 |
+| Arguments / locals / evaluation stack | 54 / 90 / 30 |
+| Blocks / branches / comparisons | 27 / 189 / 114 |
+| Calls / integrated / switches / transport / versions | 36 / 42 / 105 / 120 / 1 |
+
+CortexM7Verification is an abstract shared verification helper with no test attributes. Concrete arithmetic wrappers retain the original InlineData and method name and delegate to the unchanged arithmetic verification body. Existing control-flow helpers and ABI signature extraction are shared instead of copied. Every original ARM assertion line and all 765 InlineData rows were mechanically compared with their pre-refactor text/multiplicities, normalizing type qualifiers only. Full discovery and final TRX comparison normalize ARM class names while retaining method names, argument display strings and duplicate-label multiplicities: **all 5,233 original cases remain**, including all 1,573 ARM cases.
+
+Each class independently owns an ArithmeticReferenceFixture through IClassFixture; the helper does not own or dispose it. No global owner, leases, static artifact cache or cross-class mutable reports are required. Per-case GUID directories, emitter/compiler/metadata instances and output helpers remain independent. The DI-03 source snapshot, lazy initialization, mutation checks, failure propagation, cleanup and per-object inspection reuse are retained. An additional ordinary regression concurrently initializes two fixtures, disposes one and proves the other remains usable.
+
+Independent ownership trades a small amount of repeated preparation for simple parallel lifetimes. Across a complete run, twelve classes actually need arithmetic objects: at most **36 object compilations** (three configurations per class), versus DI-03's three and the original 939. LLVM text is emitted once in each of three storage-related classes, versus DI-03's one and the original 174. These are source-derived counts, not a new full-suite tool trace. Typed-call object inspection still captures once per unchanged object before per-symbol parsing. Classes that do not request reference objects never compile them. No native fixture batching or persistent reuse is added.
+
+### Bounded worker measurements
+
+Measured on the DI-01 Ryzen 5 7600X host (six physical cores, twelve logical processors, approximately 32 GiB RAM). Each trial runs the **same 524 existing ARM cases**, one Release native-optimization slice spanning all 19 codegen classes; versions are excluded. The filter is `Category=CortexM7&DisplayName~optimization: Release&DisplayName!~optimization: ReleaseSmall`. This is a benchmark selection, not a reduction in the test suite: complete verification retains native Debug, Release and ReleaseSmall.
+
+Commands use `dotnet test Citadel.slnx -m:1 --no-build --filter '<filter>' --logger 'trx;LogFileName=...' -- xUnit.MaxParallelThreads=N`. `/usr/bin/time -v` measures workload CPU and wall time; a temporary psutil monitor samples RSS summed across the command's entire process tree, sleeping 10 ms between traversals. Sampling can miss short-lived peaks and summing RSS counts shared mappings more than once; these are **sampled aggregate RSS figures**, not unique physical-memory usage or a guaranteed upper bound. Monitor CPU is excluded from the workload CPU numerator but its uncalibrated overhead can affect timings.
+
+| Workers | Command wall | Test interval span | Mean / peak active tests | CPU, one core = 100% | Peak sampled tree RSS |
+|---|---:|---:|---:|---:|---:|
+| 2 | 24.67 s | 22.63 s | 1.97 / 2 | 215% | 587 MiB |
+| 4 | 18.41 s | 16.40 s | 2.79 / 4 | 293% | 649 MiB |
+| 6 | 15.68 s | 13.64 s | 3.59 / 6 | 362% | 724 MiB |
+| 12 | 11.64 s | 9.54 s | 7.19 / 12 | 538% | 981 MiB |
+
+All four trials passed 524/524. Mean concurrency is cumulative test duration divided by execution span, not CPU utilization. Timestamp peaks matching the requested limits verify that the runner override is effective. Classes still serialize internally, and unequal class costs leave idle worker slots late in runs; the branch and transport workloads were prominent tails. CPU/process-start contention increases with worker count, so wall time alone does not imply proportional efficiency.
+
+Isolated cross-checks passed again: six workers took **12.06 and 14.48 s** (472%/393% CPU, 668/638 MiB sampled RSS); twelve took **11.97 s** (536% CPU, 955 MiB). Together with the initial trials these establish repeated successful execution at both leading limits. A further twelve-worker repeat also passed, but its **timing is excluded** because it overlapped Quick's build. In total eight representative invocations passed 4,192 case executions. No intermittent assertion, tool timeout, ownership or cleanup failure was observed. No comprehensive suite was run per worker experiment.
+
+### Selected default and override
+
+The checked-in `tests/Citadel.Tests/xunit.runner.json` enables parallel collections with the conservative algorithm and an explicit **12-worker cap**. It is copied to test output by the existing test project. Selection is based on the measured 11.64–11.97 s isolated results versus 12.06–15.68 s at six workers, with less than 1 GiB sampled aggregate RSS on this host. Twelve was not assumed optimal merely because it is the largest candidate. This is a host-specific development default, not a universal optimum; six workers uses less memory/CPU and remains useful on shared or constrained machines.
+
+Use `CITADEL_TEST_WORKERS=6 ./scripts/test.sh standard` to override the cap for any profile, or use the native `-- xUnit.MaxParallelThreads=6` override with direct dotnet test selections. The script validates a positive Int32 value before building and forwards the override to every applicable runner. Default/profile/build/failure semantics are unchanged. Bash syntax, the existing 33 controlled profile cases and eleven worker-argument cases passed, including forwarding to both Full runners and rejecting invalid values before invoking dotnet. AGENTS.md records the default and override. No approved decision changed.
+
+### Complete regression and DI-03 comparison
+
+- Quick: **1,729 passed**, zero failures/skips; build passed with zero warnings/errors.
+- One complete Standard using the selected default: **5,234 passed**, zero failures/skips, including every original case and all 1,573 ARM cases. The additional case tests independent fixture ownership. Build passed with zero warnings/errors.
+- Standard test execution: **45 s**, versus DI-03's **134 s**: an observed **89 s / 66% reduction**, approximately 3× faster. Complete script wall time including build/startup was **49.46 s** (/usr/bin/time; Python monitor measured 49.48 s), versus DI-03's 140.74 s. These single-host observations include differing machine load, warm-up, brief discovery work during startup and sampling overhead; they are not comprehensive controlled final benchmarks.
+- Standard consumed **328.59 CPU seconds**, approximately **664%** average utilization, with **863 MiB sampled peak aggregate process-tree RSS**. The time tool's 337 MiB maximum RSS is a single-process statistic and is not substituted for the tree measurement. Relative to DI-03's approximately 305 CPU seconds, total CPU work did not fall; parallelism primarily shortened the critical path and independently owned fixtures add preparation.
+- Standard timestamp analysis: overall mean **9.07 active tests**, peak **12**; ARM mean **4.12**, peak **7**, while competing with other categories. The ARM span was 44.99 s. The largest ARM class, branches, had 25.66 s cumulative duration; comparisons and transport had 16.67/16.59 s. Remaining class imbalance and mixed-category scheduling are candidates for DI-05 measurement, not evidence for changing coverage or introducing a scheduler now.
+- `git diff --check`, original-case/assertion/data comparisons, documentation links and prior-report preservation passed. No production code, numerical iterations/seeds, test assertions, LLVM verification, ABI/dependency/instruction checks or architectural decisions changed. Release comprehensive verification was not run.
+
+Evidence: ignored TRX reports di04-2/4/6/12.trx, repeated-selection reports and di04-standard.trx; transient monitors, timers and summaries under /tmp/di04. Measurements use standard runner configuration only; no instrumentation is retained in test helpers. Historical source-link destinations were retargeted to the moved helpers; earlier DI prose and measurement evidence are unchanged. Changes comprise the renamed domain classes, nine arithmetic classes, version class, shared helper, one ownership regression, runner JSON/project copy item, script override and workflow/report documentation. DI-05 comprehensive final benchmarking and Milestone 6.3 remain unstarted.

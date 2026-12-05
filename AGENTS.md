@@ -90,6 +90,8 @@ Use the standardized profiles, which build each corresponding configuration befo
 
 Quick and Standard default to Debug; use `--configuration Release` (or `-c Release`) for an explicit Release runner. Full always uses both configurations and rejects a configuration override. The script works from any working directory when invoked by its path; `--help` shows usage. Targeted `dotnet test --filter ...` selections remain available independently; build the matching configuration first.
 
+Test collection concurrency defaults to the measured 12-worker cap in `tests/Citadel.Tests/xunit.runner.json`. Use `CITADEL_TEST_WORKERS=6 ./scripts/test.sh standard` (or another positive worker count) to override it for constrained or shared hosts; the override also applies to Quick and Full. See the [DI-04 measurements](docs/development/verification-performance.md#di-04--parallel-arm-verification) for resource costs and limitations.
+
 Quick does not establish native execution or target-specific correctness. Native differential and target-specific checks are required when changes affect those areas. Standard and Full preserve all existing native Debug, Release and ReleaseSmall optimization configurations independently of the .NET runner choice. Do not weaken assertions, numerical iterations, boundary coverage or reproducible seeds to shorten verification.
 
 For documentation-only changes, use appropriate documentation/diff checks. Always run `git diff --check` before completion and report exactly what was executed and what was not. See the [verification profile implementation and evidence](docs/development/verification-performance.md#di-02--verification-profiles-and-development-policy).

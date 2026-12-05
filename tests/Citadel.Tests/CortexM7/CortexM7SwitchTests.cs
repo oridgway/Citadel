@@ -1,11 +1,18 @@
+using Xunit.Abstractions;
 using Citadel.Compiler;
 using Citadel.Tests.Native;
 using Mono.Cecil;
 
 namespace Citadel.Tests.CortexM7;
 
-public sealed partial class CortexM7CodegenTests
+[Trait("Category", "CortexM7")]
+public sealed class CortexM7SwitchTests : CortexM7Verification, IClassFixture<ArithmeticReferenceFixture>
 {
+    public CortexM7SwitchTests(ITestOutputHelper output, ArithmeticReferenceFixture arithmeticReference)
+        : base(output, arithmeticReference)
+    {
+    }
+
     public static IEnumerable<object[]> SwitchCasesForArm()
     {
         foreach (string name in Citadel.Tests.SwitchCases.Names())
@@ -29,7 +36,7 @@ public sealed partial class CortexM7CodegenTests
     }
 
     [Theory]
-    [MemberData(nameof(CortexM7CodegenTests.SwitchCasesForArm))]
+    [MemberData(nameof(CortexM7SwitchTests.SwitchCasesForArm))]
     public void SwitchesAndCyclesUseVerifiedArmObjects(string name, NativeOptimization optimization)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
@@ -38,7 +45,7 @@ public sealed partial class CortexM7CodegenTests
     }
 
     [Theory]
-    [MemberData(nameof(CortexM7CodegenTests.RoslynSwitchCasesForArm))]
+    [MemberData(nameof(CortexM7SwitchTests.RoslynSwitchCasesForArm))]
     public void RoslynLoopsAndSwitchesUseVerifiedArmObjects(string name, NativeOptimization optimization)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "NativeFixture", "Citadel.TestAssembly.dll");

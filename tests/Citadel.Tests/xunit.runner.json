@@ -1,0 +1,5 @@
+{
+  "parallelizeTestCollections": true,
+  "parallelAlgorithm": "conservative",
+  "maxParallelThreads": 12
+}

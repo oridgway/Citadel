@@ -1,6 +1,6 @@
 # Citadel — Supported features
 
-This is the authoritative production capability description through Milestone 6.2.2. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
+This is the authoritative production capability description through Milestone 6.3. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
 
 ## Method forms and types
 
@@ -106,6 +106,12 @@ Resolution is restricted to supplied identities, without version substitution or
 Milestone 6.2.2 adds independently usable CilMethodResolver APIs over an existing CompilationContext. Exact supported references resolve to canonical MethodDefinition instances across permitted assemblies and constituent modules. Assembly/module scope, nested declaring types and complete method signatures are preserved. Ordinary primitive signatures require no supplied framework implementation. Resolution is separate from eligibility: instance methods, unsubstituted generic definitions and unsupported bodies can have resolvable identities.
 
 Generic instantiation/substitution, forwarding/exported indirection, inherited/virtual dispatch, varargs and advanced signature forms remain unsupported and receive contextual diagnostics. Resolver success adds no production instruction support or dependency traversal. Calling assembly/method/IL offset and referenced identity are reported on failure; no method is returned. The resolver borrows its context and rejects use after disposal. See the [6.2.2 report](milestones/06-static-method-calls.md#milestone-622--exact-cil-method-resolution) for exact forms, Cecil validation and verification.
+
+## Static call analysis infrastructure
+
+Milestone 6.3 supports Code.Call in context-aware CilMethodAnalyzer APIs. Whole-body checks resolve canonical targets, apply existing static-method eligibility and supported primitive signature rules, and retain immutable call-site signature/reachability snapshots. Reachable calls use existing evaluation-stack representations without implicit conversions; recursive identities do not trigger callee-body analysis. Existing context-independent APIs continue supporting call-free methods and reject calls without a resolution context.
+
+This adds semantic analysis infrastructure only. Production compilation still rejects calls with no partial LLVM IR. Native lowering, method reachability, multi-method compilation, callvirt/calli, instance/generic/native calls and target ABI expansion remain pending. See the [6.3 report](milestones/06-static-method-calls.md#milestone-63--static-call-semantic-analysis).
 
 ## CLI
 

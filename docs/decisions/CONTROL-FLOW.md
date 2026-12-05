@@ -209,3 +209,43 @@ Approved architectural decisions. See [INDEX.md](INDEX.md) for status and naviga
 - Preserve valid nonterminating control-flow structures.
 - Do not execute deliberately nonterminating verification fixtures.
 - Preserve A-16, A-34, A-39 and A-45 through A-47.
+
+### A-66 — Static call eligibility
+
+- Initially support the CIL `call` instruction targeting ordinary static managed methods.
+- Resolve method operands through CilMethodResolver and use canonical context-owned method definitions.
+- Apply the same method eligibility requirements to callees as to compilation entry methods.
+- Restrict parameter and return declarations to currently supported CIL types.
+- Reject instance calls, constructors, generic methods, generic declaring types, varargs, unmanaged calls, runtime-provided implementations and other unsupported implicit runtime behaviour.
+- Reject calls requiring unsupported static type initialization.
+- Do not introduce callvirt, calli, virtual dispatch, generic substitution or external native linking.
+- Keep metadata identity resolution independent of executable method eligibility.
+- Preserve A-17, A-23, A-59, A-60 and A-61.
+
+### A-67 — Call evaluation stack semantics
+
+- Derive call stack effects from the resolved callee's declared parameter and return types.
+- Consume arguments from the evaluation stack in reverse parameter order.
+- Validate each argument against the callee parameter's required evaluation representation using existing semantic compatibility rules.
+- Preserve evaluation stack values beneath the consumed arguments.
+- Push exactly one evaluation value for a supported non-Void return type.
+- Push no value for a Void return.
+- Preserve existing evaluation stack depth, MaxStack, control-flow merge and definite initialization requirements.
+- Validate call operand structure, resolution, eligibility and supported signature types throughout the complete caller body, including unreachable instructions.
+- Apply evaluation stack transitions only during analysis of structurally reachable instructions.
+- Do not introduce implicit numerical conversions or perform target-specific ABI lowering during semantic analysis.
+- Preserve A-18, A-19, A-21, A-35, A-36, A-37 and A-40.
+
+### A-68 — Resolved call analysis
+
+- Resolve and validate call operands as part of individual method semantic analysis.
+- Retain immutable resolved call information associated with the originating CIL instruction in CilMethodAnalysis.
+- Preserve canonical callee identity and the validated declared parameter and return representations required by subsequent compiler stages.
+- Expose resolved call information without requiring repeated metadata resolution by reachability analysis or lowering.
+- Distinguish structurally reachable call instructions from calls present only in unreachable blocks.
+- Do not recursively analyze callee bodies during individual method analysis.
+- Permit self-recursive and mutually recursive method identities without requiring an acyclic dependency structure.
+- Leave dependency traversal, reachable method discovery and function reservation to subsequent compiler stages.
+- Keep semantic analysis independent of LLVM values, function handles and target-specific ABI representations.
+- Publish no partial successful analysis when validation fails.
+- Preserve A-02, A-36, A-39, A-41, A-42, A-60 and A-61.

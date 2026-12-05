@@ -8,27 +8,38 @@ public sealed partial class CilMethodAnalyzer
 {
     public bool TryAnalyze(MethodDefinition method, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
     {
-        ArgumentNullException.ThrowIfNull(method);
-        ArgumentNullException.ThrowIfNull(diagnostics);
-        analysis = null;
-        try
-        {
-            return this.AnalyzeWithNewGraph(method, out analysis, diagnostics);
-        }
-        catch (BadImageFormatException exception)
-        {
-            return CilInstructionSemantics.Fail(method, diagnostics, "CIL011", $"Invalid assembly metadata or CIL: {exception.Message}");
-        }
+        return this.TryAnalyzeInput(method, null, null, out analysis, diagnostics);
     }
 
     public bool TryAnalyze(MethodDefinition method, CilControlFlowGraph graph, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
     {
         ArgumentNullException.ThrowIfNull(method);
         ArgumentNullException.ThrowIfNull(diagnostics);
+        ArgumentNullException.ThrowIfNull(graph);
+        return this.TryAnalyzeInput(method, graph, null, out analysis, diagnostics);
+    }
+
+    public bool TryAnalyze(CompilationContext context, MethodDefinition method, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
+    {
+        return this.TryAnalyzeInput(method, null, new CilMethodResolver(context), out analysis, diagnostics);
+    }
+
+    public bool TryAnalyze(CompilationContext context, MethodDefinition method, CilControlFlowGraph graph, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        return this.TryAnalyzeInput(method, graph, new CilMethodResolver(context), out analysis, diagnostics);
+    }
+
+    private bool TryAnalyzeInput(MethodDefinition method, CilControlFlowGraph? graph, CilMethodResolver? resolver, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(method);
+        ArgumentNullException.ThrowIfNull(diagnostics);
         analysis = null;
         try
         {
-            return this.AnalyzeWithGraph(method, graph, out analysis, diagnostics);
+            return graph == null
+                ? this.AnalyzeWithNewGraph(method, resolver, out analysis, diagnostics)
+                : this.AnalyzeWithGraph(method, graph, resolver, out analysis, diagnostics);
         }
         catch (BadImageFormatException exception)
         {
@@ -36,7 +47,7 @@ public sealed partial class CilMethodAnalyzer
         }
     }
 
-    private bool AnalyzeWithNewGraph(MethodDefinition method, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
+    private bool AnalyzeWithNewGraph(MethodDefinition method, CilMethodResolver? resolver, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
     {
         ArgumentNullException.ThrowIfNull(method);
         ArgumentNullException.ThrowIfNull(diagnostics);
@@ -47,10 +58,10 @@ public sealed partial class CilMethodAnalyzer
             return false;
         }
 
-        return this.Analyze(method, graph!, out analysis, diagnostics);
+        return this.Analyze(method, graph!, resolver, out analysis, diagnostics);
     }
 
-    private bool AnalyzeWithGraph(MethodDefinition method, CilControlFlowGraph graph, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
+    private bool AnalyzeWithGraph(MethodDefinition method, CilControlFlowGraph graph, CilMethodResolver? resolver, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
     {
         ArgumentNullException.ThrowIfNull(method);
         ArgumentNullException.ThrowIfNull(graph);
@@ -72,7 +83,7 @@ public sealed partial class CilMethodAnalyzer
             return CilInstructionSemantics.Fail(method, diagnostics, "CIL020", "The supplied graph is stale; rebuild it after instruction or control-transfer edits.");
         }
 
-        return this.Analyze(method, graph, out analysis, diagnostics);
+        return this.Analyze(method, graph, resolver, out analysis, diagnostics);
     }
 
     private static bool SameStructure(CilControlFlowGraph left, CilControlFlowGraph right)
@@ -97,7 +108,7 @@ public sealed partial class CilMethodAnalyzer
         return true;
     }
 
-    private bool Analyze(MethodDefinition method, CilControlFlowGraph graph, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
+    private bool Analyze(MethodDefinition method, CilControlFlowGraph graph, CilMethodResolver? resolver, out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics)
     {
         analysis = null;
         if (!CilMethodAnalyzer.ValidateDeclarations(method, out CilType[] parameters, out CilType[] locals, out CilType result, diagnostics))
@@ -105,13 +116,23 @@ public sealed partial class CilMethodAnalyzer
             return false;
         }
 
+        Dictionary<Instruction, CilResolvedCall> calls = new Dictionary<Instruction, CilResolvedCall>(ReferenceEqualityComparer.Instance);
         // Support and encoding checks apply to the entire body, including unreachable code.
         foreach (CilBasicBlock block in graph.Blocks)
         {
             for (int index = 0; index < block.Instructions.Count; index++)
             {
                 Instruction instruction = block.Instructions[index];
-                if (!CilInstructionSemantics.ValidateEncoding(method, instruction, diagnostics))
+                if (instruction.OpCode.Code == Code.Call)
+                {
+                    if (!CilMethodAnalyzer.ValidateCall(method, instruction, resolver, graph.IsReachable(block), out CilResolvedCall? call, diagnostics))
+                    {
+                        return false;
+                    }
+
+                    calls.Add(instruction, call!);
+                }
+                else if (!CilInstructionSemantics.ValidateEncoding(method, instruction, diagnostics))
                 {
                     return false;
                 }
@@ -141,7 +162,7 @@ public sealed partial class CilMethodAnalyzer
         {
             CilBasicBlock block = pending.Dequeue();
             queued[block.Index] = false;
-            if (!this.AnalyzeBlock(method, block, incoming[block.Index]!, parameters, locals, result, conversionInputs, out CilAnalysisState? state, diagnostics))
+            if (!this.AnalyzeBlock(method, block, incoming[block.Index]!, parameters, locals, result, conversionInputs, calls, out CilAnalysisState? state, diagnostics))
             {
                 return false;
             }
@@ -183,7 +204,7 @@ public sealed partial class CilMethodAnalyzer
             }
         }
 
-        analysis = new CilMethodAnalysis(graph, incoming, outgoing, conversionInputs);
+        analysis = new CilMethodAnalysis(graph, incoming, outgoing, conversionInputs, calls);
         return true;
     }
 

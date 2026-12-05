@@ -198,7 +198,7 @@ References: A-17, A-34, A-35, A-42.
 
 Support direct calls between supported Citadel methods.
 
-Milestone 6.1 supplies immutable LLVM signatures, module-owned function handles, reservation/definition and typed calls, verified with manual modules. Milestone 6.2.2 additionally supplies independent exact method resolution. Production CIL call/callvirt translation remains unsupported; this entry is not resolved by emitter/resolver infrastructure.
+Milestone 6.1 supplies immutable LLVM signatures, module-owned function handles, reservation/definition and typed calls, verified with manual modules. Milestone 6.2.2 additionally supplies independent exact method resolution. Milestone 6.3 adds context-aware static call eligibility/stack analysis and immutable call-site records. Production CIL call/callvirt translation remains unsupported; this entry is not resolved by emitter/resolver/analyzer infrastructure.
 
 Preserve argument evaluation order, parameter representations, return semantics and caller/callee compatibility.
 
@@ -210,7 +210,7 @@ References: A-08, A-22.
 
 Discover required methods from explicitly selected compilation roots.
 
-Support transitive dependencies, repeated references, recursive calls and mutually recursive call graphs.
+Support transitive dependencies, repeated references, recursive calls and mutually recursive call graphs. Milestone 6.3 retains resolved canonical call sites and structural reachability within a method for later traversal; it does not discover or analyze callee dependencies.
 
 Do not compile unrelated methods merely because they exist in an input assembly.
 

@@ -5,7 +5,7 @@ namespace Citadel.Compiler;
 
 public sealed partial class CilMethodAnalyzer
 {
-    private bool AnalyzeBlock(MethodDefinition method, CilBasicBlock block, CilAnalysisState incoming, CilType[] parameters, CilType[] locals, CilType result, Dictionary<Instruction, CilEvaluationType> conversionInputs, out CilAnalysisState? outgoing, DiagnosticCollection diagnostics)
+    private bool AnalyzeBlock(MethodDefinition method, CilBasicBlock block, CilAnalysisState incoming, CilType[] parameters, CilType[] locals, CilType result, Dictionary<Instruction, CilEvaluationType> conversionInputs, IReadOnlyDictionary<Instruction, CilResolvedCall> calls, out CilAnalysisState? outgoing, DiagnosticCollection diagnostics)
     {
         outgoing = null;
         List<CilEvaluationType> stack = new List<CilEvaluationType>(incoming.Stack);
@@ -249,6 +249,13 @@ public sealed partial class CilMethodAnalyzer
                         // Float inputs describe A-25 saturation; numerical/target eligibility
                         // is enforced separately by the existing translator before compilation.
                         stack.Add(CilInstructionSemantics.IntegerConversionResult(code));
+                    }
+
+                    break;
+                case Code.Call:
+                    if (!CilMethodAnalyzer.AnalyzeCall(method, instruction, stack, calls[instruction], diagnostics))
+                    {
+                        return false;
                     }
 
                     break;

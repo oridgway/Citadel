@@ -84,6 +84,9 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-63 | [Proportionate verification](TESTING.md#a-63--proportionate-verification) | Active | [TESTING.md](TESTING.md) |
 | A-64 | [Standardized verification profiles](TESTING.md#a-64--standardized-verification-profiles) | Active | [TESTING.md](TESTING.md) |
 | A-65 | [Verification infrastructure efficiency](TESTING.md#a-65--Verification-infrastructure-efficiency) | Active | [TESTING.md](TESTING.md) |
+| A-66 | [Static call eligibility](CONTROL-FLOW.md#a-66--static-call-eligibility) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-67 | [Call evaluation stack semantics](CONTROL-FLOW.md#a-67--call-evaluation-stack-semantics) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-68 | [Resolved call analysis](CONTROL-FLOW.md#a-68--resolved-call-analysis) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 
 ## Historical initial milestone scope
 

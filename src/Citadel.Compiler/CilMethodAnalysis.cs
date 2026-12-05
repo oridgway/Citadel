@@ -7,9 +7,10 @@ namespace Citadel.Compiler;
 /// <summary>Completed target-independent semantic analysis, not lowering eligibility.</summary>
 public sealed class CilMethodAnalysis
 {
-    internal CilMethodAnalysis(CilControlFlowGraph graph, CilAnalysisState?[] incoming, CilAnalysisState?[] outgoing, Dictionary<Instruction, CilEvaluationType> conversionInputs)
+    internal CilMethodAnalysis(CilControlFlowGraph graph, CilAnalysisState?[] incoming, CilAnalysisState?[] outgoing, Dictionary<Instruction, CilEvaluationType> conversionInputs, Dictionary<Instruction, CilResolvedCall> calls)
     {
         this.Graph = graph;
+        this.ResolvedCalls = new ReadOnlyDictionary<Instruction, CilResolvedCall>(new Dictionary<Instruction, CilResolvedCall>(calls, ReferenceEqualityComparer.Instance));
         this.ConversionInputs = new ReadOnlyDictionary<Instruction, CilEvaluationType>(conversionInputs);
         this.IncomingStates = Array.AsReadOnly((CilAnalysisState?[])incoming.Clone());
         this.OutgoingStates = Array.AsReadOnly((CilAnalysisState?[])outgoing.Clone());
@@ -18,6 +19,8 @@ public sealed class CilMethodAnalysis
     internal IReadOnlyDictionary<Instruction, CilEvaluationType> ConversionInputs { get; }
 
     public CilControlFlowGraph Graph { get; }
+
+    public IReadOnlyDictionary<Instruction, CilResolvedCall> ResolvedCalls { get; }
 
     public MethodDefinition Method
     {

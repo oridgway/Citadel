@@ -521,3 +521,53 @@ Verification under A-63 through A-65:
 Focused filter: `FullyQualifiedName~CilMethodResolver|FullyQualifiedName~CecilMethodResolution`. Evidence: milestone622-correction-final-focused.trx in the ignored TestResults directory and temporary red/green logs under /tmp/citadel622-correction. Initial red checks demonstrated the corrected acceptance/ambiguity/null-handling issues; final regression assertions were not weakened.
 
 Changes are limited to CilMethodResolver.cs, CilMethodResolver.Signatures.cs, the new regression file, the living architecture description and this appended report. Existing persisted metadata, overload, generic definition, cross-assembly/module, scope and lifetime tests are retained. Standard/Full/native/ARM execution was not repeated: this independently tested resolver remains outside production single-method orchestration, and neither lowering nor ABI/code-generation behaviour changed. Approved decisions and earlier milestone text are preserved. Work stops before 6.3.
+
+## Milestone 6.3 — Static call semantic analysis
+
+Implemented A-66 through A-68 in target-independent method analysis. Production compilation still selects/emits one method and rejects CIL calls before LLVM function emission; no callee traversal, method reachability, function reservation, ABI call mapping or call lowering is introduced.
+
+### API and retained results
+
+Existing `TryAnalyze(method, out analysis, diagnostics)` and `TryAnalyze(method, graph, out analysis, diagnostics)` remain available for call-free methods. New overloads put the context first to avoid ambiguity with the existing graph overload:
+
+```csharp
+TryAnalyze(CompilationContext context, MethodDefinition method,
+    out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics);
+TryAnalyze(CompilationContext context, MethodDefinition method, CilControlFlowGraph graph,
+    out CilMethodAnalysis? analysis, DiagnosticCollection diagnostics);
+```
+
+Each context-aware invocation creates a resolver borrowing that context. Calls require canonical callers/targets through the resolver, with the existing exact identity, closed assembly set and lifetime guarantees. Context disposal remains a programmer error (ObjectDisposedException). Call-free methods retain the existing semantic analysis behaviour; context is used to resolve call sites, not to introduce dependency traversal.
+
+`CilMethodAnalysis.ResolvedCalls` exposes a read-only instruction-keyed dictionary of sealed CilResolvedCall objects. Each retains its originating Instruction, canonical Target, immutable declared CilType ParameterTypes/ReturnType and structural IsReachable flag. The map and parameter arrays are defensively copied. MethodDefinition/Instruction objects remain borrowed Cecil identities under the existing read-only metadata/context lifetime contract; immutability does not deep-freeze Cecil. Call records contain no LLVM values, function handles or target-specific ABI representations.
+
+### Validation and stack semantics
+
+Whole-body validation resolves each Code.Call site once, including unreachable blocks, before the worklist begins. It reuses CilMethodResolver, CilInstructionSemantics.ValidateMethod and CilTypeMapper. Callees must meet existing static ordinary managed entry eligibility, supported primitive declarations and nonempty/no-exception-handler body requirements. Constructors, generic methods/types, instance/unmanaged/runtime/PInvoke/abstract/internal/forward/native implementations, synchronization, unmanaged exports and unsupported static initialization are rejected. Varargs, generic instantiation and advanced signatures remain rejected by existing resolution/type rules.
+
+Callee instructions, local declarations and stack/control-flow semantics are not recursively analyzed. Reading body metadata for eligibility is distinct from analyzing it: a callee containing unsupported instructions can have an eligible identity/signature at this stage, and future whole-program validation must analyze it separately. Self-recursive and mutually recursive identities therefore require no recursive analyzer calls.
+
+Reachable Code.Call transitions pop arguments from last parameter to first using the existing MatchesDeclared evaluation compatibility rule, preserve values beneath arguments, and push exactly one value for a non-Void return. Narrow integer/Boolean declarations use existing I32 evaluation representations; Single/Double precision remains exact. No implicit conversions, storage normalization or ABI mapping occurs. The existing worklist reuses call records on revisits and retains MaxStack, merge compatibility, entry-state and definite initialization guarantees. Unreachable calls have validated records but no stack transition or fabricated state.
+
+Diagnostics retain caller assembly/method and IL offset. Missing context uses CIL004, preserving existing context-independent/production rejection; missing/malformed operands and exact resolution failures retain MTH diagnostics. Existing eligibility diagnostic IDs are recontextualized with the callee identity, unsupported declarations use CIL002, call stack mismatches/underflow use CIL006, and maximum depth/merge/uninitialized-local failures retain CIL013/CIL021/CIL019. Identified BadImageFormatException failures at a call boundary become contextual CIL011. Every ordinary failure leaves analysis null, including failures after earlier call sites have validated. No partial IR or external declaration is manufactured.
+
+### Verification
+
+Added **94 semantic cases** using persisted/reloaded root/reference fixtures plus deliberate negative metadata edits. Coverage includes all twelve supported primitive parameter/return declarations in same-assembly and cross-assembly calls; zero/multiple arguments and Void returns; reverse argument order, lower-stack preservation, nested calls, underflow, mixed floating precision and MaxStack; branches, loops, merges, initialization; unreachable valid/invalid calls; self/mutual recursion without body traversal; caller/context ownership; unsupported eligibility/signatures and missing/malformed/unresolved operands; immutable maps/signature snapshots; failure after a valid site; old graph APIs and production rejection with null IR.
+
+An initial constructor rejection fixture was corrected to set the actual SpecialName/RTSpecialName metadata flags required by Cecil's IsConstructor; the existing eligibility rule was reused unchanged. No regression assertion was weakened. All implementation/test edits preceded final focused, Quick and Standard verification.
+
+| Check | Result |
+|---|---|
+| Focused static-call + existing analyzer + resolver/characterization selection | **412 passed**, zero failures/skips |
+| `./scripts/test.sh quick` | **1,850 passed**, zero failures/skips; build zero warnings/errors |
+| `./scripts/test.sh standard` (Debug) | **5,355 passed**, zero failures/skips; build zero warnings/errors; test execution **36 s**, script wall **41.36 s** |
+| `git diff --check` and documentation checks | Passed |
+
+Focused filter: `FullyQualifiedName~StaticCall|FullyQualifiedName~CilMethodAnalyzerTests|FullyQualifiedName~CilMethodResolver|FullyQualifiedName~CecilMethodResolution`. Reports: milestone63-final-focused.trx and milestone63-standard.trx in the ignored TestResults directory; temporary logs under /tmp/citadel63. Standard was run once because the shared analyzer worklist participates in production translation; it retains all **5,261 prior cases**, including the corrective-pass resolver tests, all **1,932 Native** and **1,573 Cortex-M7** cases, and adds 94 ordinary cases. Native Debug/Release/ReleaseSmall optimization coverage is unchanged. Full/Release-runner verification and physical hardware execution were not performed for this intermediate semantic-analysis stage.
+
+### Files, documentation and limits
+
+Added CilResolvedCall.cs and CilMethodAnalyzer.Calls.cs; extended CilMethodAnalyzer.cs, its Blocks partial and CilMethodAnalysis.cs. Added CallAnalysisFixture.cs, StaticCallAnalysisTests.cs, StaticCallValidationTests.cs and StaticCallControlFlowTests.cs. Architecture, supported infrastructure, roadmap and deferred entries describe semantic progress while retaining production calls, method reachability and multi-method compilation as pending. Roadmap 6.3 is complete following verification; 6.4 onward remain pending.
+
+Approved decision wording and the maintainer's INDEX.md changes are preserved. Only one extra EOF blank line in the newly supplied CONTROL-FLOW.md was removed for diff hygiene. Earlier milestone text is unchanged. Existing resolver/type mapping, shared encoding rules, translator, emitter, compiler orchestration, CLI, numerical tests, target configuration and test scheduling are unchanged. Supported analysis does not imply executable call support: callvirt/calli, instance/generic substitution, callee-body traversal, reachability and native call lowering remain outside this stage. No release tag or subsequent milestone work is introduced.

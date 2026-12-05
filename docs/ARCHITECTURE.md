@@ -1,6 +1,6 @@
 # Citadel — Architecture
 
-This document describes the implementation through Milestone 6.2.2. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
+This document describes the implementation through Milestone 6.3. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
 
 ## Purpose and philosophy
 
@@ -101,6 +101,16 @@ An iterative worklist propagates abstract evaluation stacks and local initializa
 
 The method-entry contribution is permanent: an empty stack and InitLocals-derived local flags. Backedges cannot replace it. Arguments begin initialized; successful stores establish local initialization. Reads without a guarantee are rejected. Changed incoming flags cause affected blocks to be reconsidered until stable. There are no runtime initialization checks. Analysis records floating conversion inputs for later target eligibility without replaying dataflow.
 
+## Static call semantic analysis
+
+A-66 through A-68 are implemented by context-aware `CilMethodAnalyzer.TryAnalyze(context, method, ...)` overloads, optionally accepting an existing graph. Existing method-only/method-and-graph overloads remain available for call-free analysis. One resolver is borrowed per analysis; every Code.Call site is resolved and validated once during whole-body validation, including unreachable blocks. Existing entry eligibility and primitive declared-type mappings apply to callees, with nonempty/no-exception-region body requirements; instructions and local/stack semantics inside callees are not analyzed recursively.
+
+`CilMethodAnalysis.ResolvedCalls` is a read-only instruction-keyed map of immutable CilResolvedCall snapshots: canonical Target, declared ParameterTypes/ReturnType and structural IsReachable. Parameter collections and the map are defensively copied. Cecil method/instruction objects remain borrowed, mutable identities under the existing read-only metadata/context-lifetime contract. Subsequent stages can distinguish reachable calls without repeating resolution; no method dependency traversal occurs here.
+
+Reachable calls consume arguments in reverse signature order using existing evaluation compatibility, preserve lower values and push only a non-Void return. Worklist iterations reuse the snapshots; MaxStack, merges and definite initialization rules remain unchanged. Self/mutual recursion resolves identities without traversing bodies. Missing context receives contextual CIL004, resolver failures retain MTH diagnostics, and callee eligibility/declaration errors are recontextualized to the original caller and IL offset. Failure publishes no analysis. No LLVM values, function handles or target ABI signature types are stored in call records.
+
+Production translation still invokes the context-independent analyzer and rejects calls before function emission; callvirt/calli and native call lowering remain unsupported. See the [6.3 report](milestones/06-static-method-calls.md#milestone-63--static-call-semantic-analysis).
+
 ## Target eligibility and concrete translation
 
 After analysis, target conversion and ABI eligibility are checked before emission. The temporary CIL022 empty-boundary restriction was removed in 5.6, and the CIL023 switch restriction in 5.7. Conversion checks use analyzed inputs and explicit target identity; native ABI mapping validates supported signatures before emission. A-26 unsigned conversion pairs remain adjacent within one CIL block.
@@ -135,7 +145,7 @@ ReserveFunction registers a symbol/signature without emitting text. BeginFunctio
 
 Call and CallVoid validate the target, return mode and complete exact-width argument list before emission or state changes. Return and parameter ABI extension attributes come from the registered signature at definitions and call sites. Value results belong to the caller/current block. Calls close allocation but do not terminate a block. Forward calls and direct/mutual recursion are supported by manually constructed LLVM modules, without external declarations or custom call optimization.
 
-Production orchestration still selects/translates one CIL method; CIL call/callvirt, reachability and multi-method orchestration remain deferred; the independent resolver is available for later integration. The translator itself was not changed for this infrastructure stage. See the [6.1 report](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission) for lifecycle and verification evidence.
+Production orchestration still selects/translates one CIL method; CIL call/callvirt, reachability and multi-method orchestration remain deferred; the resolver is integrated into independent context-aware semantic analysis, while production call integration remains pending. The translator itself was not changed for this infrastructure stage. See the [6.1 report](milestones/06-static-method-calls.md#milestone-61--function-signatures-and-typed-call-emission) for lifecycle and verification evidence.
 
 ## Native verification
 

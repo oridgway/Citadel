@@ -55,13 +55,9 @@ public sealed partial class CortexM7CodegenTests
             }
 
             tools.Run("llc", directory, bitcode, "-mtriple=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mattr=" + CortexM7CodegenTests.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
-            string reference = Path.Combine(AppContext.BaseDirectory, "CortexM7", "ArithmeticReference.c");
-            string clangOptimization = optimization == NativeOptimization.Debug ? "-O0" : optimization == NativeOptimization.Release ? "-O2" : "-Os";
-            tools.Run("clang", directory, "--target=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-mabi=aapcs", clangOptimization, "-fwrapv", "-ffreestanding", "-ffp-contract=off", "-c", reference, "-o", "reference.o");
-            tools.Run("clang", directory, "--target=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-S", "-emit-llvm", "-ffreestanding", "-fwrapv", "-ffp-contract=off", "-O2", reference, "-o", "reference.ll");
-            Assert.Equal(CortexM7CodegenTests.LocalSignature(File.ReadAllText(Path.Combine(directory, "reference.ll")), name), CortexM7CodegenTests.LocalSignature(ir, symbol));
+            Assert.Equal(CortexM7CodegenTests.LocalSignature(this.arithmeticReference.GetLlvmIr(), name), CortexM7CodegenTests.LocalSignature(ir, symbol));
             ArmObjectReport citadel = CortexM7CodegenTests.Inspect(tools, directory, "method.o", symbol);
-            ArmObjectReport clang = CortexM7CodegenTests.Inspect(tools, directory, "reference.o", name);
+            ArmObjectReport clang = this.arithmeticReference.GetReport(optimization, name);
             this.Report(name, optimization, citadel, clang, elapsed.Elapsed);
             CortexM7CodegenTests.VerifyArchitecture(citadel);
             CortexM7CodegenTests.VerifyArchitecture(clang);

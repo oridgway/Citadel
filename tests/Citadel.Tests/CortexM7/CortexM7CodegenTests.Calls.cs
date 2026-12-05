@@ -38,11 +38,13 @@ public sealed partial class CortexM7CodegenTests
             tools.Run("clang", directory, options.Concat(new string[] { "-S", "-emit-llvm", "reference.c", "-o", "reference.ll" }).ToArray());
             string reference = File.ReadAllText(Path.Combine(directory, "reference.ll"));
             string[] symbols = Regex.Matches(ir, @"(?m)^define [^\n]*?@(\w+)\(").Select(match => match.Groups[1].Value).ToArray();
+            ArmObjectInspection citadelInspection = ArmObjectInspection.Capture(tools, directory, "method.o");
+            ArmObjectInspection clangInspection = ArmObjectInspection.Capture(tools, directory, "reference.o");
             foreach (string symbol in symbols)
             {
                 Assert.Equal(CortexM7CodegenTests.LocalSignature(reference, symbol), CortexM7CodegenTests.LocalSignature(ir, symbol));
-                ArmObjectReport citadel = CortexM7CodegenTests.Inspect(tools, directory, "method.o", symbol);
-                ArmObjectReport clang = CortexM7CodegenTests.Inspect(tools, directory, "reference.o", symbol);
+                ArmObjectReport citadel = citadelInspection.Parse(symbol);
+                ArmObjectReport clang = clangInspection.Parse(symbol);
                 this.output.WriteLine($"CALL61-ARM {symbol} {optimization}: Citadel={citadel.Bytes.Length} bytes/{citadel.Instructions.Count} instructions; Clang={clang.Bytes.Length}/{clang.Instructions.Count}");
                 this.output.WriteLine("Citadel instructions:\n" + string.Join("\n", citadel.Instructions));
                 this.output.WriteLine("Clang instructions:\n" + string.Join("\n", clang.Instructions));

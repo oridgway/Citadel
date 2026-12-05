@@ -9,16 +9,18 @@ using Xunit.Abstractions;
 namespace Citadel.Tests.CortexM7;
 
 [Trait("Category", "CortexM7")]
-public sealed partial class CortexM7CodegenTests
+public sealed partial class CortexM7CodegenTests : IClassFixture<ArithmeticReferenceFixture>
 {
-    private const string TRIPLE = "thumbv7em-none-eabihf";
-    private const string CPU = "cortex-m7";
-    private const string FEATURES = "+fp-armv8d16,-neon,-d32";
+    private const string TRIPLE = ArithmeticReferenceFixture.TRIPLE;
+    private const string CPU = ArithmeticReferenceFixture.CPU;
+    private const string FEATURES = ArithmeticReferenceFixture.FEATURES;
     private readonly ITestOutputHelper output;
+    private readonly ArithmeticReferenceFixture arithmeticReference;
 
-    public CortexM7CodegenTests(ITestOutputHelper output)
+    public CortexM7CodegenTests(ITestOutputHelper output, ArithmeticReferenceFixture arithmeticReference)
     {
         this.output = output;
+        this.arithmeticReference = arithmeticReference;
     }
 
     [Theory]
@@ -850,26 +852,8 @@ public sealed partial class CortexM7CodegenTests
                 }
             }
             toolchain.Run("llc", directory, bitcode, "-mtriple=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mattr=" + CortexM7CodegenTests.FEATURES, "-float-abi=hard", "-fp-contract=off", backend, "-filetype=obj", "-o", "method.o");
-            string reference = Path.Combine(AppContext.BaseDirectory, "CortexM7", "ArithmeticReference.c");
-            string clangOptimization;
-            switch (optimization)
-            {
-                case NativeOptimization.Debug:
-                    clangOptimization = "-O0";
-                    break;
-                case NativeOptimization.Release:
-                    clangOptimization = "-O2";
-                    break;
-                case NativeOptimization.ReleaseSmall:
-                    clangOptimization = "-Os";
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(optimization));
-            }
-
-            toolchain.Run("clang", directory, "--target=" + CortexM7CodegenTests.TRIPLE, "-mcpu=" + CortexM7CodegenTests.CPU, "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-mabi=aapcs", clangOptimization, "-fwrapv", "-ffreestanding", "-ffp-contract=off", "-c", reference, "-o", "reference.o");
             ArmObjectReport citadel = CortexM7CodegenTests.Inspect(toolchain, directory, "method.o", symbol);
-            ArmObjectReport clang = CortexM7CodegenTests.Inspect(toolchain, directory, "reference.o", referenceMethod);
+            ArmObjectReport clang = this.arithmeticReference.GetReport(optimization, referenceMethod);
             this.Report(method, optimization, citadel, clang, elapsed.Elapsed);
             CortexM7CodegenTests.VerifyArchitecture(citadel);
             CortexM7CodegenTests.VerifyArchitecture(clang);
@@ -914,10 +898,7 @@ public sealed partial class CortexM7CodegenTests
 
     private static ArmObjectReport Inspect(LlvmToolchain toolchain, string directory, string file, string symbol)
     {
-        string disassembly = toolchain.Run("llvm-objdump", directory, "-d", "--disassemble-zeroes", "--mcpu=" + CortexM7CodegenTests.CPU, "--mattr=" + CortexM7CodegenTests.FEATURES, file);
-        string elf = toolchain.Run("llvm-readelf", directory, "-h", "-A", "-s", "-r", file);
-        string undefined = toolchain.Run("llvm-nm", directory, "--undefined-only", file);
-        return ArmObjectReport.Parse(symbol, disassembly, elf, undefined);
+        return ArmObjectInspection.Capture(toolchain, directory, file).Parse(symbol);
     }
 
     private static void VerifyArchitecture(ArmObjectReport report)

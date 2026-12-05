@@ -178,3 +178,41 @@ Verification performed:
 - Documentation links/whitespace and `git diff --check` passed. The approved decision files and original DI-01 report text were preserved; no production/test source, traits, numerical coverage, optimization settings or parallelization changed.
 
 Standard and Full were **not executed against the real comprehensive suites** for DI-02; their orchestration was checked with stubs and their complete selections with discovery. ShellCheck was unavailable; Bash syntax and controlled execution checks were used. No ARM artifact reuse, caching, fixture batching, release tag or Milestone 6.3 work is introduced. Files added: scripts/test.sh and Directory.Build.props. Files updated: AGENTS.md and this appended implementation section.
+
+## DI-03 — Eliminate redundant ARM verification work
+
+Implemented test-only object inspection reuse and a run-local ArithmeticReferenceFixture under A-63 through A-65. Production compiler behaviour, test collection scheduling, parallelization settings, numerical iterations/seeds, native optimization configurations and approved decisions are unchanged.
+
+ArmObjectInspection captures objdump/readelf/nm output independently of per-symbol ArmObjectReport.Parse. Typed-call verification captures each of its two objects once before the symbol loop; every existing signature, architecture, instruction, relocation, dependency, size and diagnostic check still runs. Parsing creates fresh report arrays/dictionaries, so mutable report data cannot contaminate another case. Object-content SHA-256 checks before/after capture and before parsing reject stale output, including same-size/same-timestamp rewrites. Capture failures remain visible; changed objects require a new capture. No pathname-keyed or persistent inspection cache exists.
+
+An xUnit class fixture owns a private source snapshot, three lazily compiled C reference objects (O0/O2/Os), their immutable inspection text, and one lazily emitted O2 LLVM-text reference for the existing signature checks. All four ArithmeticReference.c consumers use it: arithmetic comparisons, local storage, mutable arguments and evaluation-stack checks. Each existing Clang target/CPU/FPU/ABI/optimization/semantic flag is preserved, including the distinct original LLVM-text flags. Citadel independently translates, verifies, optimizes, generates and inspects its own object for every case. Generated reference.c files for other domains remain independent.
+
+The fixture's monitor serializes initialization/report access against disposal; Lazy uses ExecutionAndPublication and retains initialization failures without silently retrying or substituting output. Other configurations can still initialize after one fails. Private GUID directories separate instances/configurations. Failed preparation removes partial artifacts and preserves the tool exception; cleanup failure is aggregated visibly. xUnit disposes the owner after the class, removes all owned artifacts and rejects subsequent requests. Source/object/LLVM-text mutation is detected. This supports concurrent initialization safely without changing current scheduling; callers must retain the owner until all requests finish. Process termination can still prevent cleanup, as with existing test artifacts. SHA checks assume the owner prevents concurrent writers; they are not a filesystem transaction against hostile writers.
+
+### Comparable measurements
+
+Temporary LlvmToolchain instrumentation recorded external invocation counts and end-to-end latencies. The same **126 existing cases** ran before and after: DI-01's 63 block/typed-call cases, plus 63 arithmetic cases selected with `FullyQualifiedName~VerifiesArmCodeAndComparesClang&DisplayName~Add`. Test-name multisets match exactly and both selections passed. These warm, single-host measurements are not statistically controlled benchmarks; sums are cumulative invocation/test durations, not shell wall time.
+
+| Selection | Tool invocations before → after | Tool time before → after | Test time before → after |
+|---|---:|---:|---:|
+| DI-01 blocks/typed calls, 63 cases | 957 → 705 | 9.230 → 5.909 s | 9.439 → 6.074 s |
+| Arithmetic sample, 63 cases | 714 → 474 | 9.314 → 3.760 s | 9.471 → 3.908 s |
+| Combined, 126 cases | **1,671 → 1,179** | **18.544 → 9.669 s** | **18.910 → 9.982 s** |
+
+Measured reductions: **492 external launches (29.4%)** and **8.928 s cumulative test time (47.2%)**. Object-inspection calls fall from 309 to 165 for each of objdump/readelf/nm; Clang invocations fall from 135 to 75. LLVM assembly (126), opt calls (294), object generation (126) and LLVM disassembly (63) are unchanged. The final additions for locals/arguments/stack do not change these sample paths or their compilation flags.
+
+Across all existing ArithmeticReference.c consumers, source/case analysis identifies 939 object compilations becoming three, 174 LLVM-text emissions becoming one, and 2,817 reference inspection invocations becoming nine; typed-call inspection removes another 252 invocations. Thus **4,169 fewer launches per complete runner** are implied by the code/case counts. This is a source-derived total, **not a traced full-suite invocation census**. DI-01's 44-second C-reference estimate applied only to its 765-case theory and is not an additional measured saving to add to these figures.
+
+### Verification and new baseline
+
+Eleven new ordinary tests cover immutable output/reports, unchanged parser diagnostics, per-configuration exact flags, 16 concurrent requests sharing one initialization, distinct source/artifact ownership, original-source snapshot isolation, object/source/LLVM-text mutation, disposal, missing input, and visible Clang/inspection/LLVM-text failures with partial cleanup and no retry. Existing assertions and case data remain intact. Discovery retains all 5,222 original display labels **with multiplicities**, plus these eleven cases.
+
+- Final `./scripts/test.sh quick`: **1,728 passed**, zero failures/skips; build passed with zero warnings/errors.
+- Affected before/after selections: **126 passed each**, including all native optimization variants. The complete Standard run below additionally exercises every existing Cortex-M7 case.
+- Final `./scripts/test.sh standard` (Debug): **5,233 passed**, zero failures/skips, including **all 1,573 Cortex-M7 cases** and all 1,932 Native-category cases. Build passed with zero warnings/errors. Test execution: **2m14s**; complete script wall time including build/startup: **2m20.74s**. Against the historical Debug 3m49s test duration, the observed reduction is approximately **95 s (41%)**; host load and warm-up differ, so this is not a controlled speedup guarantee. The new baseline is 5,233 cases (5,222 original + 11 new). Report: di03-standard.trx.
+- Temporary profiling changes were removed byte-for-byte before final verification. A preliminary Standard run was deliberately interrupted before completion when review identified the remaining three reference consumers; its partial run/timing is excluded. Exactly one finalized complete Standard suite was run. No Release comprehensive suite was executed.
+- `git diff --check`, documentation links/whitespace, prior-report preservation and unchanged production/decision checks passed.
+
+Files added: ArithmeticReferenceFixture.cs, ArmObjectInspection.cs and ArmVerificationFixtureTests.cs under tests/Citadel.Tests/CortexM7. Existing CortexM7CodegenTests.cs and its Calls/Locals/Arguments/Stack partials now use the focused helpers. This section is appended to the development report; earlier DI evidence is preserved. Temporary timers/logs are under /tmp/di03 and ignored test reports include di03-before.trx and di03-after.trx.
+
+Remaining costs include serialized CortexM7CodegenTests scheduling, independent Citadel compilation, generated domain-specific C references and per-symbol parsing/content validation. The conservative fixture monitor also serializes reference report access; no concurrency throughput claim is made. No persistent cache, native batching, artifact reuse across runners, DI-04 work or Milestone 6.3 work is introduced.

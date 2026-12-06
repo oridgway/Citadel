@@ -30,9 +30,15 @@ public sealed class CilFunctionReservations
         this.preparedMethods = new Dictionary<MethodDefinition, CilPreparedMethod>(ReferenceEqualityComparer.Instance);
         foreach (CilPreparedMethod prepared in preparedMethods)
         {
-            if (prepared.Target.TargetTriple != emitter.Target.TargetTriple || prepared.Target.CpuName != emitter.Target.CpuName)
+            if (prepared.Target.TargetTriple != emitter.Target.TargetTriple || prepared.Target.CpuName != emitter.Target.CpuName
+                || !object.ReferenceEquals(prepared.Target.Layout, emitter.Target.Layout))
             {
                 throw new ArgumentException("Prepared method target does not match the emitter target.", nameof(preparedMethods));
+            }
+
+            if (prepared.RequiresTargetLayout && !emitter.HasDataLayout)
+            {
+                throw new InvalidOperationException("Layout-dependent methods require the prepared module data layout before lowering.");
             }
 
             if (!this.preparedMethods.TryAdd(prepared.Analysis.Method, prepared)

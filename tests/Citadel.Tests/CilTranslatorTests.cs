@@ -151,13 +151,13 @@ public sealed class CilTranslatorTests
         switch (typeName)
         {
             case "nuint":
-                unsupported = module.TypeSystem.UIntPtr;
+                unsupported = new TypeReference("System", "UIntPtr", module, module.TypeSystem.CoreLibrary, true);
                 break;
             case "decimal":
                 unsupported = module.ImportReference(typeof(decimal));
                 break;
             case "nint":
-                unsupported = module.TypeSystem.IntPtr;
+                unsupported = new TypeReference("System", "IntPtr", module, module.TypeSystem.CoreLibrary, true);
                 break;
             case "object":
                 unsupported = module.TypeSystem.Object;

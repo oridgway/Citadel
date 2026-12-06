@@ -142,8 +142,8 @@ public sealed class SmallIntegerTests
     [InlineData(Code.Conv_Ovf_U2_Un)]
     [InlineData(Code.Conv_Ovf_I4)]
     [InlineData(Code.Conv_Ovf_U4)]
-    [InlineData(Code.Conv_I)]
-    [InlineData(Code.Conv_U)]
+    [InlineData(Code.Conv_Ovf_I)]
+    [InlineData(Code.Conv_Ovf_U)]
     public void CheckedAndOtherConversionsRemainRejected(Code code)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();

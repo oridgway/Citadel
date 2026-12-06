@@ -31,8 +31,11 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Baselines/SemanticTypes/*.ll" />
+    <None Include="../../experiments/milestone-7-0/layout.c" Link="NativeLayouts/layout.c" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../experiments/milestone-7-0/layout.ll" Link="NativeLayouts/layout.ll" CopyToOutputDirectory="PreserveNewest" />
     <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="CortexM7/AbiCallsReference.c" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="CortexM7/NativeIntegerReference.c" CopyToOutputDirectory="PreserveNewest" />
     <None Update="CortexM7/ArithmeticReference.c" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -5,7 +5,13 @@ public static class CilAbiMapper
     public static bool TryGetSignature(CilType type, TargetConfiguration target, out LlvmSignatureType signature)
     {
         ArgumentNullException.ThrowIfNull(target);
-        LlvmType representation = CilTypeMapper.GetSignatureType(type);
+        if (CilTypeMapper.IsNative(type) && target.Layout == null)
+        {
+            signature = default(LlvmSignatureType);
+            return false;
+        }
+
+        LlvmType representation = CilTypeMapper.GetSignatureType(type, target);
         LlvmExtension extension = LlvmExtension.None;
         if (representation == LlvmType.I1 || representation == LlvmType.I8 || representation == LlvmType.I16)
         {

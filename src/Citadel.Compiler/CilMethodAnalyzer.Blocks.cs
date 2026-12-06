@@ -5,7 +5,7 @@ namespace Citadel.Compiler;
 
 public sealed partial class CilMethodAnalyzer
 {
-    private bool AnalyzeBlock(MethodDefinition method, CilBasicBlock block, CilAnalysisState incoming, CilType[] parameters, CilType[] locals, CilType result, Dictionary<Instruction, CilEvaluationType> conversionInputs, IReadOnlyDictionary<Instruction, CilResolvedCall> calls, out CilAnalysisState? outgoing, DiagnosticCollection diagnostics)
+    private bool AnalyzeBlock(MethodDefinition method, CilBasicBlock block, CilAnalysisState incoming, CilType[] parameters, CilType[] locals, CilType result, Dictionary<Instruction, CilEvaluationType> conversionInputs, IReadOnlyDictionary<Instruction, CilResolvedCall> calls, HashSet<Instruction> nativeUnsignedComparisons, out CilAnalysisState? outgoing, DiagnosticCollection diagnostics)
     {
         outgoing = null;
         List<CilEvaluationType> stack = new List<CilEvaluationType>(incoming.Stack);
@@ -87,6 +87,7 @@ public sealed partial class CilMethodAnalyzer
                     }
 
                     break;
+                case Code.Sizeof:
                 case Code.Ldc_I4:
                 case Code.Ldc_I4_S:
                 case Code.Ldc_I4_M1:
@@ -171,7 +172,7 @@ public sealed partial class CilMethodAnalyzer
                 case Code.Ble_S:
                 case Code.Ble_Un:
                 case Code.Ble_Un_S:
-                    if (!CilMethodAnalyzer.Binary(method, instruction, stack, diagnostics))
+                    if (!CilMethodAnalyzer.Binary(method, instruction, stack, nativeUnsignedComparisons, diagnostics))
                     {
                         return false;
                     }
@@ -211,6 +212,8 @@ public sealed partial class CilMethodAnalyzer
                     }
 
                     break;
+                case Code.Conv_I:
+                case Code.Conv_U:
                 case Code.Conv_I1:
                 case Code.Conv_U1:
                 case Code.Conv_I2:
@@ -292,7 +295,7 @@ public sealed partial class CilMethodAnalyzer
         return true;
     }
 
-    private static bool Binary(MethodDefinition method, Instruction instruction, List<CilEvaluationType> stack, DiagnosticCollection diagnostics)
+    private static bool Binary(MethodDefinition method, Instruction instruction, List<CilEvaluationType> stack, HashSet<Instruction> nativeUnsignedComparisons, DiagnosticCollection diagnostics)
     {
         if (!CilMethodAnalyzer.Require(method, instruction, stack, 2, diagnostics))
         {
@@ -302,10 +305,14 @@ public sealed partial class CilMethodAnalyzer
         CilEvaluationType right = CilMethodAnalyzer.Pop(stack);
         CilEvaluationType left = CilMethodAnalyzer.Pop(stack);
         Code code = instruction.OpCode.Code;
-        bool integerOnly = code == Code.And || code == Code.Or || code == Code.Xor;
-        if (!CilInstructionSemantics.Compatible(left, right, integerOnly))
+        if (!CilInstructionSemantics.TryGetBinaryResult(code, left, right, out CilEvaluationType result))
         {
             return CilInstructionSemantics.Fail(method, diagnostics, "CIL006", "Binary operands require matching supported categories and representations.", instruction);
+        }
+
+        if (left != right && CilInstructionSemantics.IsUnsignedOrdering(code))
+        {
+            nativeUnsignedComparisons.Add(instruction);
         }
 
         if (code == Code.Div && !CilInstructionSemantics.SupportsDivision(left))
@@ -328,7 +335,7 @@ public sealed partial class CilMethodAnalyzer
                 stack.Add(new CilEvaluationType(CilStackType.Int32));
                 break;
             default:
-                stack.Add(left);
+                stack.Add(result);
                 break;
         }
 

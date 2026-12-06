@@ -1,6 +1,6 @@
 # Citadel — Deferred Work
 
-**Baseline:** Milestone 5 completed; Milestone 6 infrastructure through 6.4 is complete. Production CIL calls and multi-method compilation remain outstanding.
+**Baseline:** Milestone 6 complete; Milestone 7.1 accepted and complete; Milestone 7.2 implemented and awaiting review.
 
 ## Purpose
 
@@ -35,11 +35,14 @@ Identifiers are permanent. Completed entries should be moved to a resolved secti
 | D-003 | Decision | Floating-point remainder |
 | D-004 | Planned | Checked integer arithmetic |
 | D-005 | Planned | Checked numerical conversions |
-| D-006 | Planned | Native-sized integers |
-| D-007 | Planned | Native-sized integer operations and conversions |
 | D-008 | Planned | Deferred Cortex-M7 numerical conversions |
 | D-009 | Conditional | Expanded floating-point evaluation semantics |
 | D-010 | Conditional | Expanded unsigned floating-point conversion sequences |
+| D-105 | Decision | Mixed native/Int32 unsigned comparison widening on 64-bit targets |
+
+### D-105 — Mixed native/Int32 unsigned comparison widening
+
+Category: Decision / current limitation. Milestone 7.2 rejects mixed unsigned ordering on 64-bit native layouts with CIL025; convert explicitly to a common semantic category. ECMA-335 III.1.5 Table III.4 permits the operands but does not clearly prescribe widening. Instruction descriptions require branch/value equivalence; the .NET 10 importer nevertheless uses different extension paths. Runtime behavior alone cannot settle the language contract. Native/native, equality and 32-bit mixed comparisons remain supported. The maintainer favours conservative rejection provided the specification cannot resolve the ambiguity; the [7.2 report](milestones/07-native-memory.md#mixed-unsigned-ordering-evidence) records the reviewed clauses and empirical evidence. Resolve through normative clarification before broadening eligibility.
 
 ### D-001 — Integer division
 
@@ -97,26 +100,6 @@ Implement supported `conv.ovf.*` instructions with correct signedness, represent
 Dependencies: arithmetic fault handling and exception infrastructure.
 
 References: A-17, A-25.
-
-### D-006 — Native-sized integers
-
-Introduce `nint`, `nuint` and the corresponding CIL native integer evaluation representations.
-
-Widths must be determined by the target architecture rather than the compiler host.
-
-Dependencies: pointer and native memory support.
-
-References: A-18, A-20.
-
-### D-007 — Native-sized integer operations
-
-Extend supported arithmetic, bitwise operations, comparisons, shifts, conditions and conversions to native integer representations.
-
-Preserve target-width semantics.
-
-Dependencies: D-006.
-
-References: A-20, A-24.
 
 ### D-008 — Cortex-M7 numerical conversion helpers
 
@@ -319,7 +302,7 @@ Primitive/native layout belongs to Milestone 7; aggregate layout belongs to Mile
 
 References: A-09, A-20, A-27.
 
-Milestone 7.0 independently confirms LLVM/Clang scalar and pointer layouts for the exact M7 and x86-64 configurations. Native sizeof is required by Roslyn shift masks in 7.2; pointer sizeof is also required by scaling/differences. No production TargetLayout exists yet. See the [layout evidence](milestones/07-0-characterization.md#verified-target-layout).
+Milestone 7.0 independently confirms LLVM/Clang scalar and pointer layouts for the exact M7 and x86-64 configurations. Native sizeof is required by Roslyn shift masks in 7.2; pointer sizeof is also required by scaling/differences. Milestone 7.2 implements the verified scalar/native TargetLayout, including native sizeof; aggregate layout and future target configurations remain outstanding. See the [layout evidence](milestones/07-0-characterization.md#verified-target-layout).
 
 ### D-029 — Structures
 
@@ -393,7 +376,7 @@ Support explicit stack allocation and associated lifetime, size and alignment se
 
 Do not introduce hidden heap allocation.
 
-Constant and dynamic allocations, initialization and size operations are planned under A-88.
+Constant and dynamic allocations and initialization remain planned under A-88. Primitive/native scalar sizeof is implemented in 7.2; pointer and aggregate sizeof remain future work.
 
 Milestone 7.0 confirms dynamic multi-byte stackalloc emits native unsigned mul.ovf.un in unchecked as well as checked source contexts. Dynamic overflow fault handling remains an A-88 decision; overflow-intrinsic/trap experiments do not implement OverflowException. InitLocals zeroing can independently introduce memory helpers. Static-data/Span/framework-dependent initializers remain unsupported. See the [allocation findings and recommendation](milestones/07-0-characterization.md#stack-allocation-sizes-and-blocks).
 
@@ -878,7 +861,7 @@ References: A-31.
 
 ### D-091 — Type system expansion
 
-Milestone 7.1 establishes sealed immutable declared descriptors, structural semantic equality, target-independent evaluation types and explicit physical mappings for the existing primitive subset. This implementation awaits architectural review.
+Milestone 7.1 establishes sealed immutable declared descriptors, structural semantic equality, target-independent evaluation types and explicit physical mappings for the existing primitive subset. The maintainer accepted this foundation before Milestone 7.2.
 
 Native integer, compositional pointer/reference, aggregate and later type categories remain unimplemented. Extend the descriptor incrementally as the corresponding stages establish concrete requirements; no generalized registry, speculative hierarchy or independent layout engine is introduced.
 
@@ -1046,6 +1029,7 @@ The following previously deferred work has been addressed through Milestone 5.8:
 | Primitive local variable storage | 4 |
 | Mutable argument storage | 4 |
 | Evaluation stack duplication and discard | 4 |
+| D-006 / D-007 — Native integers and supported operations | 7.2 |
 | Primitive value-producing comparisons | 5.1 |
 | Typed LLVM basic blocks | 5.2 |
 | Function-owned SSA values | 5.2 |
@@ -1081,3 +1065,7 @@ Resolved in 6.5 for direct calls between supported ordinary static methods. Reta
 ### D-017 — Multi-method compilation
 
 Resolved in 6.5 for complete structurally reachable supported programs, using one context, deterministic iterative discovery, all-method preparation and reservation, and discovery-order body emission. Explicit CLI references use the same closed assembly set. No implicit dependencies, external declarations or native linking were introduced. Integrated production-program/stress verification was completed in 6.7; external exports/linking/startup remain D-019 and the existing toolchain entries.
+
+### D-006 / D-007 — Native-sized integers and operations
+
+Resolved by Milestone 7.2 for native declarations, evaluation, storage/ABI/transport, unchecked arithmetic/bitwise/shifts/comparisons, applicable numeric conversions and native sizeof on verified M7/x86-64 layouts. Division, remainder and checked operations retain their existing deferred entries. Mixed 64-bit native/Int32 unsigned ordering remains the explicitly scoped D-105 restriction.

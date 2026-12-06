@@ -69,7 +69,7 @@ public sealed class FloatingConversionTests
         FloatingConversionTests.Failure(method, "CIL006");
         method.ReturnType = destination;
         method.Parameters[0].ParameterType = module.TypeSystem.IntPtr;
-        FloatingConversionTests.Failure(method, "CIL002");
+        Assert.Contains("target datalayout", FloatingConversionTests.Translate(method, new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64")));
     }
 
     [Fact]

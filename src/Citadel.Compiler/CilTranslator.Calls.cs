@@ -6,7 +6,7 @@ public sealed partial class CilTranslator
 {
     private static LlvmValue ToSignature(CilType declaredType, LlvmValue value, LlvmEmitter emitter)
     {
-        LlvmType representation = CilTypeMapper.GetSignatureType(declaredType);
+        LlvmType representation = CilTypeMapper.GetSignatureType(declaredType, emitter.Target);
         if (declaredType == CilType.Boolean)
         {
             return emitter.IntegerNonzero(value);

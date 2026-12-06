@@ -6,6 +6,16 @@ namespace Citadel.Tests;
 
 internal static class LocalVariableCases
 {
+    public static IEnumerable<CilTypeKind> PrimitiveKinds()
+    {
+        return new CilTypeKind[]
+        {
+            CilTypeKind.Void, CilTypeKind.Int32, CilTypeKind.Float32, CilTypeKind.UInt32,
+            CilTypeKind.Int64, CilTypeKind.UInt64, CilTypeKind.Int8, CilTypeKind.UInt8,
+            CilTypeKind.Int16, CilTypeKind.UInt16, CilTypeKind.Char, CilTypeKind.Boolean, CilTypeKind.Float64
+        };
+    }
+
     public static TypeReference Type(ModuleDefinition module, CilType type)
     {
         switch (type.Kind)
@@ -81,7 +91,7 @@ internal static class LocalVariableCases
 
     public static void AddAll(ModuleDefinition module)
     {
-        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
+        foreach (CilType type in LocalVariableCases.PrimitiveKinds().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
         {
             LocalVariableCases.Add(module, type);
             LocalVariableCases.Add(module, type, true);

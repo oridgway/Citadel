@@ -59,8 +59,8 @@ Subsequent milestones extend these established mechanisms to additional type cat
 | Stage | Scope | Status |
 |---|---|---|
 | 7.0 | Roslyn and LLVM characterization | Completed |
-| 7.1 | Compositional semantic type system | Implemented; awaiting architectural review |
-| 7.2 | Target layout and native-sized integers | Planned |
+| 7.1 | Compositional semantic type system | Accepted and complete |
+| 7.2 | Target layout and native-sized integers | Implemented; awaiting review |
 | 7.3.1 | Isolated native execution infrastructure | Planned |
 | 7.3.2 | Typed LLVM pointer and memory infrastructure | Planned |
 | 7.4 | Unmanaged pointer types, addressable storage and indirect initialization | Planned |
@@ -72,7 +72,7 @@ Subsequent milestones extend these established mechanisms to additional type cat
 | 7.10 | Native memory and ABI verification | Planned |
 | 7.11 | Integrated native memory verification | Planned |
 
-Characterization findings and proposed refinements are recorded in the [7.0 evidence report](milestones/07-0-characterization.md). Native sizeof remains a 7.2 prerequisite and modifier-aware identity precedes readonly-return calls. The maintainer accepted 7.0 and recorded architectural closure under A-81/A-84/A-87 supplements and A-89/A-90. Stage 7.1 implements the primitive semantic type foundation and awaits review; 7.2 has not begun.
+Characterization findings and proposed refinements are recorded in the [7.0 evidence report](milestones/07-0-characterization.md). Native sizeof was implemented in 7.2 and modifier-aware identity precedes readonly-return calls. The maintainer accepted 7.0 and recorded architectural closure under A-81/A-84/A-87 supplements and A-89/A-90. Stage 7.1 is accepted and complete. Stage 7.2 implements verified layouts, native integers and scalar sizeof and awaits review; 7.3.1 has not begun.
 
 ### Implementation requirements
 

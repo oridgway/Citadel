@@ -51,6 +51,10 @@ public sealed class Compiler
 
                 SymbolMangler mangler = new SymbolMangler();
                 LlvmEmitter emitter = new LlvmEmitter(target);
+                if (preparedMethods.Any(prepared => prepared.RequiresTargetLayout))
+                {
+                    emitter.ConfigureDataLayout();
+                }
                 Dictionary<MethodDefinition, LlvmFunction> functions = new Dictionary<MethodDefinition, LlvmFunction>(ReferenceEqualityComparer.Instance);
                 HashSet<string> symbols = new HashSet<string>(StringComparer.Ordinal);
                 foreach (CilPreparedMethod prepared in preparedMethods)

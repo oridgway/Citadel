@@ -50,7 +50,7 @@ public sealed class IntegerConversionTests
     [InlineData(Code.Conv_U4)]
     [InlineData(Code.Conv_I8)]
     [InlineData(Code.Conv_U8)]
-    public void RejectsUnderflowMalformedOperandsAndNativeInputs(Code code)
+    public void ValidatesUnderflowMalformedOperandsAndNativeInputs(Code code)
     {
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         ModuleDefinition module = fixture.Assembly.MainModule;
@@ -61,10 +61,11 @@ public sealed class IntegerConversionTests
         conversion.Operand = 1;
         IntegerConversionTests.Failure(empty, "CIL004");
 
-        MethodDefinition native = IntegerConversionTests.Method(module, module.TypeSystem.Int64, module.TypeSystem.IntPtr);
+        MethodDefinition native = IntegerConversionTests.Method(module, code == Code.Conv_I8 || code == Code.Conv_U8 ? module.TypeSystem.Int64 : module.TypeSystem.Int32, module.TypeSystem.IntPtr);
         native.Body.Instructions.Add(Instruction.Create(OpCodes.Ldarg_0));
         native.Body.Instructions.Add(Instruction.Create(IntegerConversionTests.Opcode(code)));
-        IntegerConversionTests.Failure(native, "CIL002");
+        native.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+        Assert.Contains("target datalayout", IntegerConversionTests.Translate(native));
     }
 
     [Fact]

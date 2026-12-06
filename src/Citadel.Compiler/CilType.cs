@@ -41,6 +41,10 @@ public sealed class CilType : IEquatable<CilType>
 
     public static CilType Float64 { get; } = new CilType(CilTypeKind.Float64);
 
+    public static CilType NativeInt { get; } = new CilType(CilTypeKind.NativeInt);
+
+    public static CilType NativeUInt { get; } = new CilType(CilTypeKind.NativeUInt);
+
     public bool Equals(CilType? other)
     {
         return other is not null && this.Kind == other.Kind;

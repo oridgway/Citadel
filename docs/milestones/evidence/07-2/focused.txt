@@ -1,0 +1,8 @@
+Test run for /home/kinetic/Documents/Projects/Citadel/tests/Citadel.Tests/bin/Debug/net10.0/Citadel.Tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+Results File: /tmp/citadel-72-results/focused-final.trx
+
+Passed!  - Failed:     0, Passed:   250, Skipped:     0, Total:   250, Duration: 10 s - Citadel.Tests.dll (net10.0)

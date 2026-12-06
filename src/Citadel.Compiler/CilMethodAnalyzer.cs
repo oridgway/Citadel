@@ -148,6 +148,7 @@ public sealed partial class CilMethodAnalyzer
             }
         }
 
+        HashSet<Instruction> nativeUnsignedComparisons = new HashSet<Instruction>(ReferenceEqualityComparer.Instance);
         Dictionary<Instruction, CilEvaluationType> conversionInputs = new Dictionary<Instruction, CilEvaluationType>(ReferenceEqualityComparer.Instance);
         CilAnalysisState?[] incoming = new CilAnalysisState?[graph.Blocks.Count];
         CilAnalysisState?[] outgoing = new CilAnalysisState?[graph.Blocks.Count];
@@ -162,7 +163,7 @@ public sealed partial class CilMethodAnalyzer
         {
             CilBasicBlock block = pending.Dequeue();
             queued[block.Index] = false;
-            if (!this.AnalyzeBlock(method, block, incoming[block.Index]!, parameters, locals, result, conversionInputs, calls, out CilAnalysisState? state, diagnostics))
+            if (!this.AnalyzeBlock(method, block, incoming[block.Index]!, parameters, locals, result, conversionInputs, calls, nativeUnsignedComparisons, out CilAnalysisState? state, diagnostics))
             {
                 return false;
             }
@@ -204,7 +205,7 @@ public sealed partial class CilMethodAnalyzer
             }
         }
 
-        analysis = new CilMethodAnalysis(graph, incoming, outgoing, conversionInputs, calls);
+        analysis = new CilMethodAnalysis(graph, incoming, outgoing, conversionInputs, calls, nativeUnsignedComparisons);
         return true;
     }
 

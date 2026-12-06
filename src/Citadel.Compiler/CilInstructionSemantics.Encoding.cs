@@ -24,6 +24,8 @@ internal static partial class CilInstructionSemantics
             case Code.Shl:
             case Code.Shr:
             case Code.Shr_Un:
+            case Code.Conv_I:
+            case Code.Conv_U:
             case Code.Conv_I1:
             case Code.Conv_U1:
             case Code.Conv_I2:
@@ -52,6 +54,15 @@ internal static partial class CilInstructionSemantics
             case Code.Ldc_I4_7:
             case Code.Ldc_I4_8:
                 return CilInstructionSemantics.ValidateNoOperand(method, instruction, diagnostics);
+            case Code.Sizeof:
+                if (instruction.Operand is not TypeReference sizedType
+                    || !CilTypeMapper.TryGetDeclaredType(sizedType, out CilType sizedDeclaration)
+                    || sizedDeclaration == CilType.Void)
+                {
+                    return CilInstructionSemantics.Fail(method, diagnostics, "CIL004", "sizeof requires a supported non-Void scalar type token.", instruction);
+                }
+
+                return true;
             case Code.Ldarg_0:
                 return CilInstructionSemantics.ValidateImplicitArgument(method, instruction, 0, diagnostics);
             case Code.Ldarg_1:

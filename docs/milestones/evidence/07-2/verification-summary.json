@@ -1,0 +1,1166 @@
+{
+  "Debug": {
+    "counters": {
+      "total": "6212",
+      "executed": "6212",
+      "passed": "6212",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "times": {
+      "creation": "2026-12-06T15:29:32.1928233+00:00",
+      "queuing": "2026-12-06T15:29:32.1928234+00:00",
+      "start": "2026-12-06T15:29:29.5823189+00:00",
+      "finish": "2026-12-06T15:30:28.9741793+00:00"
+    },
+    "newMeasuredNativeComparisons": 223299,
+    "byNativeOptimization": {
+      "Debug": 74433,
+      "Release": 74433,
+      "ReleaseSmall": 74433
+    },
+    "byOperationAndProfile": [
+      {
+        "operation": "ABI-recursion-size",
+        "profile": "Debug",
+        "comparisons": 817
+      },
+      {
+        "operation": "ABI-recursion-size",
+        "profile": "Release",
+        "comparisons": 817
+      },
+      {
+        "operation": "ABI-recursion-size",
+        "profile": "ReleaseSmall",
+        "comparisons": 817
+      },
+      {
+        "operation": "SignedAdd",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAdd",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAdd",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAnd",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAnd",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAnd",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedCalls",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedCalls",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedCalls",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedEqual",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedEqual",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedEqual",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedGreater",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedGreater",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedGreater",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLeft",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLeft",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLeft",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLess",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLess",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLess",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLocal",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLocal",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLocal",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLogical",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLogical",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLogical",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLoop",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLoop",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLoop",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedMul",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedMul",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedMul",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNeg",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNeg",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNeg",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNot",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNot",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNot",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedOr",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedOr",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedOr",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedRight",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedRight",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedRight",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSelect",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSelect",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSelect",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSub",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSub",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSub",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedXor",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedXor",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedXor",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAdd",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAdd",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAdd",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAnd",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAnd",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAnd",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedEqual",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedEqual",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedEqual",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedGreater",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedGreater",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedGreater",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLeft",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLeft",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLeft",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLess",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLess",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLess",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLogical",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLogical",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLogical",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedMul",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedMul",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedMul",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedNot",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedNot",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedNot",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedOr",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedOr",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedOr",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedRight",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedRight",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedRight",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedSub",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedSub",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedSub",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedXor",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedXor",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedXor",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "cross-assembly",
+        "profile": "Debug",
+        "comparisons": 256
+      },
+      {
+        "operation": "cross-assembly",
+        "profile": "Release",
+        "comparisons": 256
+      },
+      {
+        "operation": "cross-assembly",
+        "profile": "ReleaseSmall",
+        "comparisons": 256
+      },
+      {
+        "operation": "fixed-conversions",
+        "profile": "Debug",
+        "comparisons": 16640
+      },
+      {
+        "operation": "fixed-conversions",
+        "profile": "Release",
+        "comparisons": 16640
+      },
+      {
+        "operation": "fixed-conversions",
+        "profile": "ReleaseSmall",
+        "comparisons": 16640
+      },
+      {
+        "operation": "floating",
+        "profile": "Debug",
+        "comparisons": 8336
+      },
+      {
+        "operation": "floating",
+        "profile": "Release",
+        "comparisons": 8336
+      },
+      {
+        "operation": "floating",
+        "profile": "ReleaseSmall",
+        "comparisons": 8336
+      },
+      {
+        "operation": "synthetic-shifts-mixed-transport",
+        "profile": "Debug",
+        "comparisons": 8704
+      },
+      {
+        "operation": "synthetic-shifts-mixed-transport",
+        "profile": "Release",
+        "comparisons": 8704
+      },
+      {
+        "operation": "synthetic-shifts-mixed-transport",
+        "profile": "ReleaseSmall",
+        "comparisons": 8704
+      }
+    ],
+    "cortexM7": [
+      "59; profile=ReleaseSmall; all 8 native floating conversions inspected; no executable external dependencies",
+      "59; profile=Release; all 8 native floating conversions inspected; no executable external dependencies",
+      "59; profile=Debug; all 8 native floating conversions inspected; no executable external dependencies"
+    ],
+    "clrCharacterization": [
+      "10.0.15; OS=X64; native=0x100000000; Int32=-1; clt.un=1; blt.un=0"
+    ]
+  },
+  "Release": {
+    "counters": {
+      "total": "6212",
+      "executed": "6212",
+      "passed": "6212",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    },
+    "times": {
+      "creation": "2026-12-06T15:30:35.1621141+00:00",
+      "queuing": "2026-12-06T15:30:35.1621142+00:00",
+      "start": "2026-12-06T15:30:32.5867908+00:00",
+      "finish": "2026-12-06T15:31:31.1538743+00:00"
+    },
+    "newMeasuredNativeComparisons": 223299,
+    "byNativeOptimization": {
+      "Debug": 74433,
+      "Release": 74433,
+      "ReleaseSmall": 74433
+    },
+    "byOperationAndProfile": [
+      {
+        "operation": "ABI-recursion-size",
+        "profile": "Debug",
+        "comparisons": 817
+      },
+      {
+        "operation": "ABI-recursion-size",
+        "profile": "Release",
+        "comparisons": 817
+      },
+      {
+        "operation": "ABI-recursion-size",
+        "profile": "ReleaseSmall",
+        "comparisons": 817
+      },
+      {
+        "operation": "SignedAdd",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAdd",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAdd",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAnd",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAnd",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedAnd",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedCalls",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedCalls",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedCalls",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedEqual",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedEqual",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedEqual",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedGreater",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedGreater",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedGreater",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLeft",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLeft",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLeft",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLess",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLess",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLess",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLocal",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLocal",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLocal",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLogical",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLogical",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLogical",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLoop",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLoop",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedLoop",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedMul",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedMul",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedMul",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNeg",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNeg",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNeg",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNot",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNot",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedNot",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedOr",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedOr",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedOr",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedRight",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedRight",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedRight",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSelect",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSelect",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSelect",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSub",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSub",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedSub",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedXor",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedXor",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "SignedXor",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAdd",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAdd",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAdd",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAnd",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAnd",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedAnd",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedEqual",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedEqual",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedEqual",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedGreater",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedGreater",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedGreater",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLeft",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLeft",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLeft",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLess",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLess",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLess",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLogical",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLogical",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedLogical",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedMul",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedMul",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedMul",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedNot",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedNot",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedNot",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedOr",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedOr",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedOr",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedRight",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedRight",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedRight",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedSub",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedSub",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedSub",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedXor",
+        "profile": "Debug",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedXor",
+        "profile": "Release",
+        "comparisons": 1280
+      },
+      {
+        "operation": "UnsignedXor",
+        "profile": "ReleaseSmall",
+        "comparisons": 1280
+      },
+      {
+        "operation": "cross-assembly",
+        "profile": "Debug",
+        "comparisons": 256
+      },
+      {
+        "operation": "cross-assembly",
+        "profile": "Release",
+        "comparisons": 256
+      },
+      {
+        "operation": "cross-assembly",
+        "profile": "ReleaseSmall",
+        "comparisons": 256
+      },
+      {
+        "operation": "fixed-conversions",
+        "profile": "Debug",
+        "comparisons": 16640
+      },
+      {
+        "operation": "fixed-conversions",
+        "profile": "Release",
+        "comparisons": 16640
+      },
+      {
+        "operation": "fixed-conversions",
+        "profile": "ReleaseSmall",
+        "comparisons": 16640
+      },
+      {
+        "operation": "floating",
+        "profile": "Debug",
+        "comparisons": 8336
+      },
+      {
+        "operation": "floating",
+        "profile": "Release",
+        "comparisons": 8336
+      },
+      {
+        "operation": "floating",
+        "profile": "ReleaseSmall",
+        "comparisons": 8336
+      },
+      {
+        "operation": "synthetic-shifts-mixed-transport",
+        "profile": "Debug",
+        "comparisons": 8704
+      },
+      {
+        "operation": "synthetic-shifts-mixed-transport",
+        "profile": "Release",
+        "comparisons": 8704
+      },
+      {
+        "operation": "synthetic-shifts-mixed-transport",
+        "profile": "ReleaseSmall",
+        "comparisons": 8704
+      }
+    ],
+    "cortexM7": [
+      "59; profile=ReleaseSmall; all 8 native floating conversions inspected; no executable external dependencies",
+      "59; profile=Release; all 8 native floating conversions inspected; no executable external dependencies",
+      "59; profile=Debug; all 8 native floating conversions inspected; no executable external dependencies"
+    ],
+    "clrCharacterization": [
+      "10.0.15; OS=X64; native=0x100000000; Int32=-1; clt.un=1; blt.un=0"
+    ]
+  }
+}

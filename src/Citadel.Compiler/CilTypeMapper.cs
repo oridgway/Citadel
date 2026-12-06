@@ -15,6 +15,12 @@ public static class CilTypeMapper
 
         switch (type.MetadataType)
         {
+            case MetadataType.IntPtr:
+                declaredType = CilType.NativeInt;
+                return true;
+            case MetadataType.UIntPtr:
+                declaredType = CilType.NativeUInt;
+                return true;
             case MetadataType.Boolean:
                 declaredType = CilType.Boolean;
                 return true;
@@ -64,6 +70,9 @@ public static class CilTypeMapper
         ArgumentNullException.ThrowIfNull(type);
         switch (type.Kind)
         {
+            case CilTypeKind.NativeInt:
+            case CilTypeKind.NativeUInt:
+                return CilStackType.NativeInt;
             case CilTypeKind.Boolean:
             case CilTypeKind.Int8:
             case CilTypeKind.UInt8:
@@ -90,10 +99,12 @@ public static class CilTypeMapper
         return new CilEvaluationType(CilTypeMapper.GetStackType(type));
     }
 
-    public static LlvmType GetEvaluationRepresentation(CilEvaluationType type)
+    public static LlvmType GetEvaluationRepresentation(CilEvaluationType type, TargetConfiguration? target = null)
     {
         switch (type.Category)
         {
+            case CilStackType.NativeInt:
+                return CilTypeMapper.GetNativeRepresentation(target);
             case CilStackType.Int32:
                 return LlvmType.I32;
             case CilStackType.Int64:
@@ -107,11 +118,14 @@ public static class CilTypeMapper
         }
     }
 
-    public static LlvmType GetStorageType(CilType type)
+    public static LlvmType GetStorageType(CilType type, TargetConfiguration? target = null)
     {
         ArgumentNullException.ThrowIfNull(type);
         switch (type.Kind)
         {
+            case CilTypeKind.NativeInt:
+            case CilTypeKind.NativeUInt:
+                return CilTypeMapper.GetNativeRepresentation(target);
             case CilTypeKind.Boolean:
             case CilTypeKind.Int8:
             case CilTypeKind.UInt8:
@@ -136,11 +150,14 @@ public static class CilTypeMapper
     }
 
     // Representation is separate from storage; target validation belongs to CilAbiMapper.
-    public static LlvmType GetSignatureType(CilType type)
+    public static LlvmType GetSignatureType(CilType type, TargetConfiguration? target = null)
     {
         ArgumentNullException.ThrowIfNull(type);
         switch (type.Kind)
         {
+            case CilTypeKind.NativeInt:
+            case CilTypeKind.NativeUInt:
+                return CilTypeMapper.GetNativeRepresentation(target);
             case CilTypeKind.Boolean:
                 return LlvmType.I1;
             case CilTypeKind.Void:
@@ -166,4 +183,23 @@ public static class CilTypeMapper
                 throw new ArgumentOutOfRangeException(nameof(type), "The declared type has no supported function signature representation.");
         }
     }
+    public static int GetStorageSize(CilType type, TargetConfiguration? target = null)
+    {
+        LlvmType storage = CilTypeMapper.GetStorageType(type, target);
+        // Fixed-width sizeof remains layout independent. The scalar mapping is shared
+        // with the verified layout, not a second aggregate or target layout engine.
+        return TargetLayout.GetScalarStorageSize(storage);
+    }
+
+    internal static bool IsNative(CilType type)
+    {
+        return type == CilType.NativeInt || type == CilType.NativeUInt;
+    }
+
+    private static LlvmType GetNativeRepresentation(TargetConfiguration? target)
+    {
+        TargetLayout layout = target?.Layout ?? throw new InvalidOperationException("Native representation requires an exact verified target layout.");
+        return layout.NativeIntegerWidth == 32 ? LlvmType.I32 : LlvmType.I64;
+    }
+
 }

@@ -27,17 +27,15 @@ public sealed partial class CilTranslator
                 {
                     bool unsigned = code == Code.Conv_R_Un;
                     Code precision = unsigned ? block.Instructions[index + 1].OpCode.Code : code;
-                    if (!CilTranslator.ValidateFloatingTarget(analysis.Method, instruction, input, CilTypeMapper.GetEvaluationRepresentation(CilInstructionSemantics.FloatingConversionResult(precision)), unsigned, target, diagnostics))
+                    if (!CilTranslator.ValidateFloatingTarget(analysis.Method, instruction, input, CilTypeMapper.GetEvaluationRepresentation(CilInstructionSemantics.FloatingConversionResult(precision), target), unsigned, target, diagnostics))
                     {
                         return false;
                     }
                 }
                 else if (CilInstructionSemantics.IsFloatingPoint(input))
                 {
-                    LlvmType destination = code == Code.Conv_I1 || code == Code.Conv_U1 ? LlvmType.I8
-                        : code == Code.Conv_I2 || code == Code.Conv_U2 ? LlvmType.I16
-                        : code == Code.Conv_I4 || code == Code.Conv_U4 ? LlvmType.I32 : LlvmType.I64;
-                    bool signed = code == Code.Conv_I1 || code == Code.Conv_I2 || code == Code.Conv_I4 || code == Code.Conv_I8;
+                    LlvmType destination = CilTranslator.IntegerConversionStorage(code, target);
+                    bool signed = CilTranslator.SignedConversion(code);
                     if (!CilTranslator.ValidateSaturatingTarget(analysis.Method, instruction, input, destination, signed, target, diagnostics))
                     {
                         return false;
@@ -52,7 +50,7 @@ public sealed partial class CilTranslator
     private static bool ValidateFloatingTarget(MethodDefinition method, Instruction instruction, CilEvaluationType input, LlvmType destination, bool unsigned, TargetConfiguration target, DiagnosticCollection diagnostics)
     {
         bool integer = CilInstructionSemantics.IsInteger(input);
-        bool identity = CilInstructionSemantics.IsFloatingPoint(input) && CilTypeMapper.GetEvaluationRepresentation(input) == destination;
+        bool identity = CilInstructionSemantics.IsFloatingPoint(input) && CilTypeMapper.GetEvaluationRepresentation(input, target) == destination;
         bool x64 = target.TargetTriple == "x86_64-unknown-linux-gnu";
         bool cortexM7 = target.TargetTriple == "thumbv7em-none-eabihf" && target.CpuName == "cortex-m7";
         if (!identity && (!x64 && !cortexM7))
@@ -60,7 +58,7 @@ public sealed partial class CilTranslator
             return CilTranslator.Fail(method, diagnostics, "CIL015", "Floating-point conversion is not verified for this target.", instruction);
         }
 
-        if (integer && input.Category == CilStackType.Int64 && !x64)
+        if (integer && CilTypeMapper.GetEvaluationRepresentation(input, target) == LlvmType.I64 && !x64)
         {
             string helper = unsigned ? "__aeabi_ul2" : "__aeabi_l2";
             helper += destination == LlvmType.Float ? "f" : "d";
@@ -81,8 +79,8 @@ public sealed partial class CilTranslator
 
         if (cortexM7 && destination == LlvmType.I64)
         {
-            string helper = "__aeabi_" + (CilTypeMapper.GetEvaluationRepresentation(input) == LlvmType.Float ? "f" : "d") + (signed ? "2lz" : "2ulz");
-            return CilTranslator.Fail(method, diagnostics, "CIL015", $"Saturating {LlvmEmitter.FormatType(CilTypeMapper.GetEvaluationRepresentation(input))}-to-{(signed ? "signed" : "unsigned")} i64 conversion requires unsupported runtime helper '{helper}' on Cortex-M7.", instruction);
+            string helper = "__aeabi_" + (CilTypeMapper.GetEvaluationRepresentation(input, target) == LlvmType.Float ? "f" : "d") + (signed ? "2lz" : "2ulz");
+            return CilTranslator.Fail(method, diagnostics, "CIL015", $"Saturating {LlvmEmitter.FormatType(CilTypeMapper.GetEvaluationRepresentation(input, target))}-to-{(signed ? "signed" : "unsigned")} i64 conversion requires unsupported runtime helper '{helper}' on Cortex-M7.", instruction);
         }
 
         return true;

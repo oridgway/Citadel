@@ -13,7 +13,7 @@ public sealed partial class CilTranslator
                 ? emitter.SignExtend(value, LlvmType.I32) : emitter.ZeroExtend(value, LlvmType.I32);
         }
 
-        return new CilStackValue(CilTypeMapper.GetEvaluationType(declaredType), value);
+        return new CilStackValue(CilTypeMapper.GetEvaluationType(declaredType), value, emitter.Target);
     }
 
     private bool StoreEvaluationValue(MethodDefinition method, Instruction instruction, CilType declaredType, LlvmLocal storage, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)

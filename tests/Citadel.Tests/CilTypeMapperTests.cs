@@ -48,7 +48,6 @@ public sealed class CilTypeMapperTests
         TypeSystem types = module.TypeSystem;
         foreach (TypeReference type in new TypeReference[]
         {
-            types.IntPtr, types.UIntPtr,
             types.String, types.Object, types.TypedReference,
             new TypeReference("System", "Int32", module, types.CoreLibrary, true),
             new TypeReference("System", "UInt32", module, types.CoreLibrary, true),
@@ -84,7 +83,7 @@ public sealed class CilTypeMapperTests
 
     [Theory]
     [InlineData(-1)]
-    [InlineData(13)]
+    [InlineData(15)]
     [InlineData(int.MaxValue)]
     public void InvalidInternalMappingsFailExplicitly(int value)
     {

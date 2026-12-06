@@ -9,7 +9,7 @@ public sealed class CilArgumentTests
 {
     public static IEnumerable<object[]> PrimitiveCases()
     {
-        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
+        foreach (CilType type in LocalVariableCases.PrimitiveKinds().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
         {
             foreach (bool init in new bool[] { false, true })
             {

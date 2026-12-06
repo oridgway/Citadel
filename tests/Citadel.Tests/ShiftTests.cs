@@ -117,11 +117,12 @@ public sealed class ShiftTests
 
         foreach (bool nativeCount in new bool[] { false, true })
         {
-            MethodDefinition method = ShiftTests.Method(module, module.TypeSystem.Int32, nativeCount ? module.TypeSystem.Int32 : module.TypeSystem.IntPtr, nativeCount ? module.TypeSystem.UIntPtr : module.TypeSystem.Int32);
+            MethodDefinition method = ShiftTests.Method(module, nativeCount ? module.TypeSystem.Int32 : module.TypeSystem.IntPtr, nativeCount ? module.TypeSystem.Int32 : module.TypeSystem.IntPtr, nativeCount ? module.TypeSystem.UIntPtr : module.TypeSystem.Int32);
             method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldarg_0));
             method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldarg_1));
             method.Body.Instructions.Add(Instruction.Create(ShiftTests.Opcode(code)));
-            ShiftTests.Failure(method, "CIL002", false);
+            method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
+            Assert.Contains("target datalayout", ShiftTests.Translate(method));
         }
     }
 

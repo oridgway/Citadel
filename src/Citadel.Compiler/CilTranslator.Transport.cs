@@ -16,7 +16,7 @@ public sealed partial class CilTranslator
             LlvmLocal[] slots = new LlvmLocal[incoming.Stack.Count];
             for (int position = 0; position < slots.Length; position++)
             {
-                slots[position] = emitter.AllocateLocal(CilTypeMapper.GetEvaluationRepresentation(incoming.Stack[position]));
+                slots[position] = emitter.AllocateLocal(CilTypeMapper.GetEvaluationRepresentation(incoming.Stack[position], emitter.Target));
             }
 
             storage.Add(block, slots);
@@ -28,17 +28,17 @@ public sealed partial class CilTranslator
     private static void RestoreIncomingStack(CilAnalysisState incoming, LlvmLocal[] slots, Stack<CilStackValue> stack, LlvmEmitter emitter)
     {
         stack.Clear();
-        CilTranslator.ValidateTransportSlots(incoming.Stack, slots);
+        CilTranslator.ValidateTransportSlots(incoming.Stack, slots, emitter);
         for (int position = 0; position < slots.Length; position++)
         {
             CilEvaluationType type = incoming.Stack[position];
             LlvmValue value = emitter.LoadLocal(slots[position]);
-            if (value.Type != CilTypeMapper.GetEvaluationRepresentation(type))
+            if (value.Type != CilTypeMapper.GetEvaluationRepresentation(type, emitter.Target))
             {
                 throw new InvalidOperationException("An incoming transport load must preserve its analyzed representation.");
             }
 
-            stack.Push(new CilStackValue(type, value));
+            stack.Push(new CilStackValue(type, value, emitter.Target));
         }
     }
 
@@ -64,7 +64,7 @@ public sealed partial class CilTranslator
                 throw new InvalidOperationException("Transport values must exactly match destination evaluation types.");
             }
 
-            CilTranslator.ValidateTransportSlots(incoming.Stack, storage[destination]);
+            CilTranslator.ValidateTransportSlots(incoming.Stack, storage[destination], emitter);
         }
 
         // Successors are unique, including when taken and fall-through agree.
@@ -79,7 +79,7 @@ public sealed partial class CilTranslator
         }
     }
 
-    private static void ValidateTransportSlots(IReadOnlyList<CilEvaluationType> types, LlvmLocal[] slots)
+    private static void ValidateTransportSlots(IReadOnlyList<CilEvaluationType> types, LlvmLocal[] slots, LlvmEmitter emitter)
     {
         if (types.Count != slots.Length)
         {
@@ -88,7 +88,7 @@ public sealed partial class CilTranslator
 
         for (int position = 0; position < slots.Length; position++)
         {
-            if (slots[position].StorageType != CilTypeMapper.GetEvaluationRepresentation(types[position]))
+            if (slots[position].StorageType != CilTypeMapper.GetEvaluationRepresentation(types[position], emitter.Target))
             {
                 throw new InvalidOperationException("Transport slot type must match its exact evaluation representation.");
             }

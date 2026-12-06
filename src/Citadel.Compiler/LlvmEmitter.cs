@@ -21,6 +21,7 @@ public sealed partial class LlvmEmitter
     private int nextLocal;
     private object? functionOwner;
     private bool allocationPhase;
+    private readonly int headerLength;
 
     public LlvmEmitter(TargetConfiguration target)
     {
@@ -28,9 +29,29 @@ public sealed partial class LlvmEmitter
         this.Target = target;
         this.output = new StringBuilder();
         this.output.Append("target triple = \"").Append(target.TargetTriple).Append("\"\n");
+        this.headerLength = this.output.Length;
     }
 
     public TargetConfiguration Target { get; }
+
+    public bool HasDataLayout { get; private set; }
+
+    public void ConfigureDataLayout()
+    {
+        if (this.HasDataLayout)
+        {
+            return;
+        }
+
+        TargetLayout layout = this.Target.Layout ?? throw new InvalidOperationException("An unverified target cannot configure a data layout.");
+        if (this.output.Length != this.headerLength)
+        {
+            throw new InvalidOperationException("Data layout must be configured before emitting function bodies.");
+        }
+
+        this.output.Append("target datalayout = \"").Append(layout.DataLayout).Append("\"\n");
+        this.HasDataLayout = true;
+    }
 
     public static string FormatType(LlvmType type)
     {

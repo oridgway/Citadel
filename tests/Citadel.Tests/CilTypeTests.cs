@@ -38,7 +38,7 @@ public sealed class CilTypeTests
         Assert.Equal(first.GetHashCode(), second.GetHashCode());
         Assert.Equal(first.GetHashCode(), shared.GetHashCode());
         Assert.Single(new HashSet<CilType> { first, second, shared });
-        foreach (CilTypeKind otherKind in Enum.GetValues<CilTypeKind>())
+        foreach (CilTypeKind otherKind in LocalVariableCases.PrimitiveKinds())
         {
             CilType other = new CilType(otherKind);
             Assert.Equal(kind == otherKind, first.Equals(other));
@@ -71,7 +71,7 @@ public sealed class CilTypeTests
 
     [Theory]
     [InlineData(-1)]
-    [InlineData(13)]
+    [InlineData(15)]
     [InlineData(int.MinValue)]
     [InlineData(int.MaxValue)]
     public void InvalidKindsCannotCreateDescriptors(int value)

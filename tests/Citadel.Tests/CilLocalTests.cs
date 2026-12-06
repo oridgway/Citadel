@@ -9,7 +9,7 @@ public sealed class CilLocalTests
 {
     public static IEnumerable<object[]> PrimitiveCases()
     {
-        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
+        foreach (CilType type in LocalVariableCases.PrimitiveKinds().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
         {
             yield return new object[] { type, false };
             yield return new object[] { type, true };
@@ -140,7 +140,7 @@ public sealed class CilLocalTests
                 type = new OptionalModifierType(module.TypeSystem.Object, module.TypeSystem.Int32);
                 break;
             default:
-                type = module.TypeSystem.IntPtr;
+                type = new TypeReference("System", "IntPtr", module, module.TypeSystem.CoreLibrary, true);
                 break;
         }
 

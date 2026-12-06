@@ -119,7 +119,7 @@ public sealed class DoubleTests
     }
 
     [Theory]
-    [InlineData(Code.Conv_I)]
+    [InlineData(Code.Conv_Ovf_I)]
     [InlineData(Code.Conv_Ovf_U8_Un)]
     [InlineData(Code.Conv_Ovf_I8)]
     [InlineData(Code.Rem)]

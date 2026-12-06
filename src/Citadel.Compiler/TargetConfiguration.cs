@@ -16,7 +16,10 @@ public sealed class TargetConfiguration
 
         this.TargetTriple = targetTriple;
         this.CpuName = cpuName;
+        this.Layout = TargetLayout.Recognize(targetTriple, cpuName);
     }
+
+    public TargetLayout? Layout { get; }
 
     public string TargetTriple { get; }
 

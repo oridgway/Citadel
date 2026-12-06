@@ -101,7 +101,7 @@ public sealed class UInt32Tests
     [InlineData(Code.Sub_Ovf_Un)]
     [InlineData(Code.Mul_Ovf)]
     [InlineData(Code.Mul_Ovf_Un)]
-    [InlineData(Code.Conv_I)]
+    [InlineData(Code.Conv_Ovf_I)]
     [InlineData(Code.Ldnull)]
     public void RejectsDeferredOperationsRegardlessOfDeclaredSignedness(Code code)
     {

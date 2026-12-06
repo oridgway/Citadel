@@ -6,6 +6,8 @@ Significant user-facing changes are recorded here. Detailed implementation and v
 
 ### Added
 
+- Verified Cortex-M7/x86-64 target layouts, native-sized integers, native arithmetic/conversions/storage/calls and primitive/native scalar sizeof. Layout-dependent compilation rejects unverified configurations.
+
 - Production direct static calls and deterministic reachable multi-method compilation, including shared/transitive dependencies and recursion.
 - Exact canonical method resolution within controlled assembly contexts, with repeatable CLI `--reference` arguments and no implicit dependency discovery.
 - Immutable method preparation and function reservations, preserving scalar ABI attributes, Boolean normalization, narrow integer semantics and all-or-nothing IR publication.

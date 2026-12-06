@@ -30,7 +30,7 @@ public sealed class CilEvaluationTypeTests
     [Fact]
     public void InvalidAndDefaultTypesCannotBeConsumed()
     {
-        foreach (CilStackType category in new CilStackType[] { (CilStackType)(-1), (CilStackType)4, (CilStackType)int.MaxValue })
+        foreach (CilStackType category in new CilStackType[] { (CilStackType)(-1), (CilStackType)5, (CilStackType)int.MaxValue })
         {
             Assert.Throws<ArgumentException>(() => new CilEvaluationType(category));
         }
@@ -42,13 +42,13 @@ public sealed class CilEvaluationTypeTests
         Assert.Throws<InvalidOperationException>(() => missing.Equals((object)missing));
         Assert.Throws<InvalidOperationException>(() => missing == new CilEvaluationType(CilStackType.Int32));
         Assert.NotEqual(new CilEvaluationType(CilStackType.Float32), new CilEvaluationType(CilStackType.Float64));
-        Assert.Equal(4, Enum.GetValues<CilStackType>().Length);
+        Assert.Equal(5, Enum.GetValues<CilStackType>().Length);
     }
 
     [Fact]
     public void DeclaredMappingsAndStateSnapshotsPreserveEvaluationRatherThanStorageTypes()
     {
-        foreach (CilTypeKind kind in Enum.GetValues<CilTypeKind>())
+        foreach (CilTypeKind kind in LocalVariableCases.PrimitiveKinds())
         {
             CilType declared = new CilType(kind);
             if (declared == CilType.Void)

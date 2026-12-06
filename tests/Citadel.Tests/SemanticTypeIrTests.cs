@@ -16,7 +16,7 @@ public sealed class SemanticTypeIrTests
             ("x64", new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"))
         })
         {
-            foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)))
+            foreach (CilType type in LocalVariableCases.PrimitiveKinds().Select(kind => new CilType(kind)))
             {
                 if (type == CilType.Void)
                 {

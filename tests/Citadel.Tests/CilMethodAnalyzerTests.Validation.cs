@@ -98,8 +98,8 @@ public sealed partial class CilMethodAnalyzerTests
     [Theory]
     [InlineData(Code.Call)]
     [InlineData(Code.Ldnull)]
-    [InlineData(Code.Conv_I)]
-    [InlineData(Code.Conv_U)]
+    [InlineData(Code.Conv_Ovf_I)]
+    [InlineData(Code.Conv_Ovf_U)]
     [InlineData(Code.Conv_Ovf_I4)]
     [InlineData(Code.Rem)]
     [InlineData(Code.Div_Un)]
@@ -203,7 +203,7 @@ public sealed partial class CilMethodAnalyzerTests
                 method.ReturnType = method.Module.TypeSystem.Object;
                 break;
             case "local":
-                method.Body.Variables.Add(new VariableDefinition(method.Module.TypeSystem.IntPtr));
+                method.Body.Variables.Add(new VariableDefinition(new PointerType(method.Module.TypeSystem.IntPtr)));
                 break;
             case "instance":
                 method.HasThis = true;

@@ -14,5 +14,7 @@ public enum CilTypeKind
     UInt16,
     Char,
     Boolean,
-    Float64
+    Float64,
+    NativeInt,
+    NativeUInt
 }

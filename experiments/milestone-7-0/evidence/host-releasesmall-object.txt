@@ -1,0 +1,325 @@
+
+File: <temporary>/hostReleaseSmall.o
+Format: elf64-x86-64
+Arch: x86_64
+AddressSize: 64bit
+LoadName: <Not found>
+Relocations [
+  Section (3) .rela.text {
+    0xB1 R_X86_64_PLT32 memset 0xFFFFFFFFFFFFFFFC
+    0xC1 R_X86_64_PLT32 memcpy 0xFFFFFFFFFFFFFFFC
+    0xD1 R_X86_64_PLT32 memmove 0xFFFFFFFFFFFFFFFC
+    0xFA R_X86_64_PLT32 memset 0xFFFFFFFFFFFFFFFC
+    0x1C6 R_X86_64_PLT32 memset 0xFFFFFFFFFFFFFFFC
+    0x1CE R_X86_64_PLT32 observe 0xFFFFFFFFFFFFFFFC
+    0x219 R_X86_64_PC32 .LCPI17_0 0xFFFFFFFFFFFFFFFC
+    0x221 R_X86_64_PC32 .LCPI17_1 0xFFFFFFFFFFFFFFFC
+    0x249 R_X86_64_PC32 .LCPI18_0 0xFFFFFFFFFFFFFFFC
+    0x3D6 R_X86_64_PLT32 observe 0xFFFFFFFFFFFFFFFC
+    0x409 R_X86_64_PLT32 observe 0xFFFFFFFFFFFFFFFC
+  }
+  Section (8) .rela.eh_frame {
+    0x20 R_X86_64_PC32 .text 0x1A0
+    0x44 R_X86_64_PC32 .text 0x3B0
+    0x68 R_X86_64_PC32 .text 0x3F0
+  }
+]
+Symbols [
+  Symbol {
+    Name:  (0)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: host.ll (192)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: File (0x4)
+    Other: 0
+    Section: Absolute (0xFFF1)
+  }
+  Symbol {
+    Name: .text (0)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: Section (0x3)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: .LCPI17_0 (439)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: None (0x0)
+    Other: 0
+    Section: .rodata.cst16 (0x4)
+  }
+  Symbol {
+    Name: .LCPI17_1 (419)
+    Value: 0x10
+    Size: 0
+    Binding: Local (0x0)
+    Type: None (0x0)
+    Other: 0
+    Section: .rodata.cst16 (0x4)
+  }
+  Symbol {
+    Name: .LCPI18_0 (429)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: None (0x0)
+    Other: 0
+    Section: .rodata.cst8 (0x5)
+  }
+  Symbol {
+    Name: typed (326)
+    Value: 0x0
+    Size: 5
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: gep_address (63)
+    Value: 0x10
+    Size: 5
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: integer_address (47)
+    Value: 0x20
+    Size: 5
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: order (108)
+    Value: 0x30
+    Size: 7
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: difference4 (375)
+    Value: 0x40
+    Size: 19
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: difference_pointer (89)
+    Value: 0x60
+    Size: 19
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: difference64 (406)
+    Value: 0x80
+    Size: 16
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: general_division64 (387)
+    Value: 0x90
+    Size: 26
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: fill (187)
+    Value: 0xB0
+    Size: 5
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: memset (24)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: copy (1)
+    Value: 0xC0
+    Size: 5
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: memcpy (6)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: move (272)
+    Value: 0xD0
+    Size: 5
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: memmove (269)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: small_zero (134)
+    Value: 0xE0
+    Size: 7
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: fill_loop (124)
+    Value: 0xF0
+    Size: 15
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: fill_loop_no_builtin (166)
+    Value: 0x100
+    Size: 158
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: dynamic_stack (231)
+    Value: 0x1A0
+    Size: 57
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: observe (261)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: checked_bytes (75)
+    Value: 0x1E0
+    Size: 19
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: native_to_float (31)
+    Value: 0x200
+    Size: 6
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: native_to_double (309)
+    Value: 0x210
+    Size: 34
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: double_to_native (277)
+    Value: 0x240
+    Size: 38
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: copy_loop (114)
+    Value: 0x270
+    Size: 147
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: copy_loop_no_builtin (145)
+    Value: 0x310
+    Size: 147
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: loop_stack (200)
+    Value: 0x3B0
+    Size: 53
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: uninitialized_stack (211)
+    Value: 0x3F0
+    Size: 34
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+]

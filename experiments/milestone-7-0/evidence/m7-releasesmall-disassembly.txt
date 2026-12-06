@@ -1,0 +1,332 @@
+
+<temporary>/m7ReleaseSmall.o:	file format elf32-littlearm
+
+Disassembly of section .text:
+
+00000000 <typed>:
+       0: 6001         	str	r1, [r0]
+       2: 4608         	mov	r0, r1
+       4: 4770         	bx	lr
+       6: bf00         	nop
+
+00000008 <gep_address>:
+       8: 4408         	add	r0, r1
+       a: 4770         	bx	lr
+       c: bf00         	nop
+       e: bf00         	nop
+
+00000010 <integer_address>:
+      10: 4408         	add	r0, r1
+      12: 4770         	bx	lr
+      14: bf00         	nop
+      16: bf00         	nop
+
+00000018 <order>:
+      18: 4288         	cmp	r0, r1
+      1a: f04f 0000    	mov.w	r0, #0x0
+      1e: bf38         	it	lo
+      20: 2001         	movlo	r0, #0x1
+      22: 4770         	bx	lr
+      24: bf00         	nop
+      26: bf00         	nop
+
+00000028 <difference4>:
+      28: 1a40         	subs	r0, r0, r1
+      2a: 17c1         	asrs	r1, r0, #0x1f
+      2c: eb00 7091    	add.w	r0, r0, r1, lsr #30
+      30: 1080         	asrs	r0, r0, #0x2
+      32: 4770         	bx	lr
+      34: bf00         	nop
+      36: bf00         	nop
+
+00000038 <difference_pointer>:
+      38: 1a40         	subs	r0, r0, r1
+      3a: 17c1         	asrs	r1, r0, #0x1f
+      3c: eb00 7091    	add.w	r0, r0, r1, lsr #30
+      40: 1080         	asrs	r0, r0, #0x2
+      42: 4770         	bx	lr
+      44: bf00         	nop
+      46: bf00         	nop
+
+00000048 <difference64>:
+      48: 17ca         	asrs	r2, r1, #0x1f
+      4a: eb10 7052    	adds.w	r0, r0, r2, lsr #29
+      4e: f141 0100    	adc	r1, r1, #0x0
+      52: 08c0         	lsrs	r0, r0, #0x3
+      54: ea40 7041    	orr.w	r0, r0, r1, lsl #29
+      58: 10c9         	asrs	r1, r1, #0x3
+      5a: 4770         	bx	lr
+      5c: bf00         	nop
+      5e: bf00         	nop
+
+00000060 <general_division64>:
+      60: b580         	push	{r7, lr}
+      62: f7ff fffe    	bl	0x62 <general_division64+0x2> @ imm = #-0x4
+			00000062:  R_ARM_THM_CALL	__aeabi_ldivmod
+      66: bd80         	pop	{r7, pc}
+
+00000068 <fill>:
+      68: b580         	push	{r7, lr}
+      6a: 4613         	mov	r3, r2
+      6c: b2ca         	uxtb	r2, r1
+      6e: 4619         	mov	r1, r3
+      70: f7ff fffe    	bl	0x70 <fill+0x8>         @ imm = #-0x4
+			00000070:  R_ARM_THM_CALL	__aeabi_memset
+      74: bd80         	pop	{r7, pc}
+      76: bf00         	nop
+
+00000078 <copy>:
+      78: f7ff bffe    	b.w	0x78 <copy>             @ imm = #-0x4
+			00000078:  R_ARM_THM_JUMP24	__aeabi_memcpy
+      7c: bf00         	nop
+      7e: bf00         	nop
+
+00000080 <move>:
+      80: b580         	push	{r7, lr}
+      82: f7ff fffe    	bl	0x82 <move+0x2>         @ imm = #-0x4
+			00000082:  R_ARM_THM_CALL	__aeabi_memmove
+      86: bd80         	pop	{r7, pc}
+
+00000088 <small_zero>:
+      88: 2100         	movs	r1, #0x0
+      8a: 60c1         	str	r1, [r0, #0xc]
+      8c: 6081         	str	r1, [r0, #0x8]
+      8e: 6041         	str	r1, [r0, #0x4]
+      90: 6001         	str	r1, [r0]
+      92: 4770         	bx	lr
+      94: bf00         	nop
+      96: bf00         	nop
+
+00000098 <fill_loop>:
+      98: 2a00         	cmp	r2, #0x0
+      9a: bf08         	it	eq
+      9c: 4770         	bxeq	lr
+      9e: b580         	push	{r7, lr}
+      a0: b2cb         	uxtb	r3, r1
+      a2: 4611         	mov	r1, r2
+      a4: 461a         	mov	r2, r3
+      a6: f7ff fffe    	bl	0xa6 <fill_loop+0xe>    @ imm = #-0x4
+			000000a6:  R_ARM_THM_CALL	__aeabi_memset
+      aa: bd80         	pop	{r7, pc}
+      ac: bf00         	nop
+      ae: bf00         	nop
+
+000000b0 <fill_loop_no_builtin>:
+      b0: b34a         	cbz	r2, 0x106 <fill_loop_no_builtin+0x56> @ imm = #0x52
+      b2: b5b0         	push	{r4, r5, r7, lr}
+      b4: 0894         	lsrs	r4, r2, #0x2
+      b6: f002 0c03    	and	r12, r2, #0x3
+      ba: f04f 0300    	mov.w	r3, #0x0
+      be: d012         	beq	0xe6 <fill_loop_no_builtin+0x36> @ imm = #0x24
+      c0: f100 0e01    	add.w	lr, r0, #0x1
+      c4: eba3 0284    	sub.w	r2, r3, r4, lsl #2
+      c8: f06f 0303    	mvn	r3, #0x3
+      cc: bf00         	nop
+      ce: bf00         	nop
+      d0: eb0e 0403    	add.w	r4, lr, r3
+      d4: 3304         	adds	r3, #0x4
+      d6: 18d5         	adds	r5, r2, r3
+      d8: 3504         	adds	r5, #0x4
+      da: 70e1         	strb	r1, [r4, #0x3]
+      dc: 7121         	strb	r1, [r4, #0x4]
+      de: 7161         	strb	r1, [r4, #0x5]
+      e0: 71a1         	strb	r1, [r4, #0x6]
+      e2: d1f5         	bne	0xd0 <fill_loop_no_builtin+0x20> @ imm = #-0x16
+      e4: 3304         	adds	r3, #0x4
+      e6: f1bc 0f00    	cmp.w	r12, #0x0
+      ea: e8bd 40b0    	pop.w	{r4, r5, r7, lr}
+      ee: bf08         	it	eq
+      f0: 4770         	bxeq	lr
+      f2: f1bc 0f01    	cmp.w	r12, #0x1
+      f6: 54c1         	strb	r1, [r0, r3]
+      f8: d005         	beq	0x106 <fill_loop_no_builtin+0x56> @ imm = #0xa
+      fa: 4418         	add	r0, r3
+      fc: f1bc 0f02    	cmp.w	r12, #0x2
+     100: 7041         	strb	r1, [r0, #0x1]
+     102: bf18         	it	ne
+     104: 7081         	strbne	r1, [r0, #0x2]
+     106: 4770         	bx	lr
+
+00000108 <dynamic_stack>:
+     108: 07c0         	lsls	r0, r0, #0x1f
+     10a: bf08         	it	eq
+     10c: 4770         	bxeq	lr
+     10e: b5d0         	push	{r4, r6, r7, lr}
+     110: af02         	add	r7, sp, #0x8
+     112: 1dc8         	adds	r0, r1, #0x7
+     114: f020 0007    	bic	r0, r0, #0x7
+     118: ebad 0400    	sub.w	r4, sp, r0
+     11c: 46a5         	mov	sp, r4
+     11e: 4620         	mov	r0, r4
+     120: f7ff fffe    	bl	0x120 <dynamic_stack+0x18> @ imm = #-0x4
+			00000120:  R_ARM_THM_CALL	__aeabi_memclr8
+     124: 4620         	mov	r0, r4
+     126: f7ff fffe    	bl	0x126 <dynamic_stack+0x1e> @ imm = #-0x4
+			00000126:  R_ARM_THM_CALL	observe
+     12a: f1a7 0408    	sub.w	r4, r7, #0x8
+     12e: 46a5         	mov	sp, r4
+     130: e8bd 40d0    	pop.w	{r4, r6, r7, lr}
+     134: 4770         	bx	lr
+     136: bf00         	nop
+
+00000138 <checked_bytes>:
+     138: f1b0 5f00    	cmp.w	r0, #0x20000000
+     13c: bf3c         	itt	lo
+     13e: 00c0         	lsllo	r0, r0, #0x3
+     140: 4770         	bxlo	lr
+     142: defe         	trap
+     144: bf00         	nop
+     146: bf00         	nop
+
+00000148 <native_to_float>:
+     148: ee00 0a10    	<unknown>
+     14c: eeb8 0ac0    	<unknown>
+     150: 4770         	bx	lr
+     152: bf00         	nop
+     154: bf00         	nop
+     156: bf00         	nop
+
+00000158 <native_to_double>:
+     158: ee00 0a10    	<unknown>
+     15c: eeb8 0b40    	<unknown>
+     160: 4770         	bx	lr
+     162: bf00         	nop
+     164: bf00         	nop
+     166: bf00         	nop
+
+00000168 <double_to_native>:
+     168: eebd 0bc0    	<unknown>
+     16c: ee10 0a10    	<unknown>
+     170: 4770         	bx	lr
+     172: bf00         	nop
+     174: bf00         	nop
+     176: bf00         	nop
+
+00000178 <copy_loop>:
+     178: 2a00         	cmp	r2, #0x0
+     17a: bf08         	it	eq
+     17c: 4770         	bxeq	lr
+     17e: b5f0         	push	{r4, r5, r6, r7, lr}
+     180: 0894         	lsrs	r4, r2, #0x2
+     182: f002 0c03    	and	r12, r2, #0x3
+     186: f04f 0300    	mov.w	r3, #0x0
+     18a: d015         	beq	0x1b8 <copy_loop+0x40>  @ imm = #0x2a
+     18c: eba3 0e84    	sub.w	lr, r3, r4, lsl #2
+     190: 1c42         	adds	r2, r0, #0x1
+     192: 1c4c         	adds	r4, r1, #0x1
+     194: f06f 0303    	mvn	r3, #0x3
+     198: 18e5         	adds	r5, r4, r3
+     19a: 18d6         	adds	r6, r2, r3
+     19c: 3304         	adds	r3, #0x4
+     19e: 78ef         	ldrb	r7, [r5, #0x3]
+     1a0: 70f7         	strb	r7, [r6, #0x3]
+     1a2: 792f         	ldrb	r7, [r5, #0x4]
+     1a4: 7137         	strb	r7, [r6, #0x4]
+     1a6: 796f         	ldrb	r7, [r5, #0x5]
+     1a8: 7177         	strb	r7, [r6, #0x5]
+     1aa: eb0e 0703    	add.w	r7, lr, r3
+     1ae: 79ad         	ldrb	r5, [r5, #0x6]
+     1b0: 3704         	adds	r7, #0x4
+     1b2: 71b5         	strb	r5, [r6, #0x6]
+     1b4: d1f0         	bne	0x198 <copy_loop+0x20>  @ imm = #-0x20
+     1b6: 3304         	adds	r3, #0x4
+     1b8: f1bc 0f00    	cmp.w	r12, #0x0
+     1bc: d00d         	beq	0x1da <copy_loop+0x62>  @ imm = #0x1a
+     1be: 5cca         	ldrb	r2, [r1, r3]
+     1c0: f1bc 0f01    	cmp.w	r12, #0x1
+     1c4: 54c2         	strb	r2, [r0, r3]
+     1c6: d008         	beq	0x1da <copy_loop+0x62>  @ imm = #0x10
+     1c8: 1c5a         	adds	r2, r3, #0x1
+     1ca: f1bc 0f02    	cmp.w	r12, #0x2
+     1ce: 5c8f         	ldrb	r7, [r1, r2]
+     1d0: 5487         	strb	r7, [r0, r2]
+     1d2: d002         	beq	0x1da <copy_loop+0x62>  @ imm = #0x4
+     1d4: 1c9a         	adds	r2, r3, #0x2
+     1d6: 5c89         	ldrb	r1, [r1, r2]
+     1d8: 5481         	strb	r1, [r0, r2]
+     1da: e8bd 40f0    	pop.w	{r4, r5, r6, r7, lr}
+     1de: 4770         	bx	lr
+
+000001e0 <copy_loop_no_builtin>:
+     1e0: 2a00         	cmp	r2, #0x0
+     1e2: bf08         	it	eq
+     1e4: 4770         	bxeq	lr
+     1e6: b5f0         	push	{r4, r5, r6, r7, lr}
+     1e8: 0894         	lsrs	r4, r2, #0x2
+     1ea: f002 0c03    	and	r12, r2, #0x3
+     1ee: f04f 0300    	mov.w	r3, #0x0
+     1f2: d015         	beq	0x220 <copy_loop_no_builtin+0x40> @ imm = #0x2a
+     1f4: eba3 0e84    	sub.w	lr, r3, r4, lsl #2
+     1f8: 1c42         	adds	r2, r0, #0x1
+     1fa: 1c4c         	adds	r4, r1, #0x1
+     1fc: f06f 0303    	mvn	r3, #0x3
+     200: 18e5         	adds	r5, r4, r3
+     202: 18d6         	adds	r6, r2, r3
+     204: 3304         	adds	r3, #0x4
+     206: 78ef         	ldrb	r7, [r5, #0x3]
+     208: 70f7         	strb	r7, [r6, #0x3]
+     20a: 792f         	ldrb	r7, [r5, #0x4]
+     20c: 7137         	strb	r7, [r6, #0x4]
+     20e: 796f         	ldrb	r7, [r5, #0x5]
+     210: 7177         	strb	r7, [r6, #0x5]
+     212: eb0e 0703    	add.w	r7, lr, r3
+     216: 79ad         	ldrb	r5, [r5, #0x6]
+     218: 3704         	adds	r7, #0x4
+     21a: 71b5         	strb	r5, [r6, #0x6]
+     21c: d1f0         	bne	0x200 <copy_loop_no_builtin+0x20> @ imm = #-0x20
+     21e: 3304         	adds	r3, #0x4
+     220: f1bc 0f00    	cmp.w	r12, #0x0
+     224: d00d         	beq	0x242 <copy_loop_no_builtin+0x62> @ imm = #0x1a
+     226: 5cca         	ldrb	r2, [r1, r3]
+     228: f1bc 0f01    	cmp.w	r12, #0x1
+     22c: 54c2         	strb	r2, [r0, r3]
+     22e: d008         	beq	0x242 <copy_loop_no_builtin+0x62> @ imm = #0x10
+     230: 1c5a         	adds	r2, r3, #0x1
+     232: f1bc 0f02    	cmp.w	r12, #0x2
+     236: 5c8f         	ldrb	r7, [r1, r2]
+     238: 5487         	strb	r7, [r0, r2]
+     23a: d002         	beq	0x242 <copy_loop_no_builtin+0x62> @ imm = #0x4
+     23c: 1c9a         	adds	r2, r3, #0x2
+     23e: 5c89         	ldrb	r1, [r1, r2]
+     240: 5481         	strb	r1, [r0, r2]
+     242: e8bd 40f0    	pop.w	{r4, r5, r6, r7, lr}
+     246: 4770         	bx	lr
+
+00000248 <loop_stack>:
+     248: 2800         	cmp	r0, #0x0
+     24a: bf08         	it	eq
+     24c: 4770         	bxeq	lr
+     24e: e92d 41f0    	push.w	{r4, r5, r6, r7, r8, lr}
+     252: af03         	add	r7, sp, #0xc
+     254: 4604         	mov	r4, r0
+     256: 2500         	movs	r5, #0x0
+     258: 4669         	mov	r1, sp
+     25a: f1a1 0020    	sub.w	r0, r1, #0x20
+     25e: 4685         	mov	sp, r0
+     260: e941 5508    	strd	r5, r5, [r1, #-32]
+     264: e941 5506    	strd	r5, r5, [r1, #-24]
+     268: e941 5504    	strd	r5, r5, [r1, #-16]
+     26c: e941 5502    	strd	r5, r5, [r1, #-8]
+     270: f7ff fffe    	bl	0x270 <loop_stack+0x28> @ imm = #-0x4
+			00000270:  R_ARM_THM_CALL	observe
+     274: 3c01         	subs	r4, #0x1
+     276: d1ef         	bne	0x258 <loop_stack+0x10> @ imm = #-0x22
+     278: f1a7 040c    	sub.w	r4, r7, #0xc
+     27c: 46a5         	mov	sp, r4
+     27e: e8bd 41f0    	pop.w	{r4, r5, r6, r7, r8, lr}
+     282: 4770         	bx	lr
+     284: bf00         	nop
+     286: bf00         	nop
+
+00000288 <uninitialized_stack>:
+     288: b5d0         	push	{r4, r6, r7, lr}
+     28a: af02         	add	r7, sp, #0x8
+     28c: 3007         	adds	r0, #0x7
+     28e: f020 0007    	bic	r0, r0, #0x7
+     292: ebad 0000    	sub.w	r0, sp, r0
+     296: 4685         	mov	sp, r0
+     298: f7ff fffe    	bl	0x298 <uninitialized_stack+0x10> @ imm = #-0x4
+			00000298:  R_ARM_THM_CALL	observe
+     29c: f1a7 0408    	sub.w	r4, r7, #0x8
+     2a0: 46a5         	mov	sp, r4
+     2a2: bdd0         	pop	{r4, r6, r7, pc}

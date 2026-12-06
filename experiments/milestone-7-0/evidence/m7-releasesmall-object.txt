@@ -1,0 +1,510 @@
+
+File: <temporary>/m7ReleaseSmall.o
+Format: elf32-littlearm
+Arch: arm
+AddressSize: 32bit
+LoadName: <Not found>
+Relocations [
+  Section (3) .rel.text {
+    0x62 R_ARM_THM_CALL __aeabi_ldivmod
+    0x70 R_ARM_THM_CALL __aeabi_memset
+    0x78 R_ARM_THM_JUMP24 __aeabi_memcpy
+    0x82 R_ARM_THM_CALL __aeabi_memmove
+    0xA6 R_ARM_THM_CALL __aeabi_memset
+    0x120 R_ARM_THM_CALL __aeabi_memclr8
+    0x126 R_ARM_THM_CALL observe
+    0x270 R_ARM_THM_CALL observe
+    0x298 R_ARM_THM_CALL observe
+  }
+  Section (5) .rel.ARM.exidx {
+    0x0 R_ARM_PREL31 .text
+    0x8 R_ARM_PREL31 .text
+    0x10 R_ARM_PREL31 .text
+    0x18 R_ARM_PREL31 .text
+    0x20 R_ARM_PREL31 .text
+    0x28 R_ARM_PREL31 .text
+    0x30 R_ARM_PREL31 .text
+    0x38 R_ARM_PREL31 .text
+    0x40 R_ARM_PREL31 .text
+    0x48 R_ARM_PREL31 .text
+    0x50 R_ARM_PREL31 .text
+    0x58 R_ARM_PREL31 .text
+    0x60 R_ARM_PREL31 .text
+    0x68 R_ARM_PREL31 .text
+    0x70 R_ARM_NONE __aeabi_unwind_cpp_pr1
+    0x70 R_ARM_PREL31 .text
+    0x74 R_ARM_PREL31 .ARM.extab
+    0x78 R_ARM_PREL31 .text
+    0x80 R_ARM_PREL31 .text
+    0x88 R_ARM_PREL31 .text
+    0x90 R_ARM_PREL31 .text
+    0x98 R_ARM_PREL31 .text
+    0xA0 R_ARM_PREL31 .text
+    0xA8 R_ARM_NONE __aeabi_unwind_cpp_pr0
+    0xA8 R_ARM_PREL31 .text
+    0xB0 R_ARM_NONE __aeabi_unwind_cpp_pr1
+    0xB0 R_ARM_PREL31 .text
+    0xB4 R_ARM_PREL31 .ARM.extab
+  }
+]
+Symbols [
+  Symbol {
+    Name:  (0)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: m7.ll (241)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: File (0x4)
+    Other: 0
+    Section: Absolute (0xFFF1)
+  }
+  Symbol {
+    Name: .text (0)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: Section (0x3)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: $t (77)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: None (0x0)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: .ARM.extab (0)
+    Value: 0x0
+    Size: 0
+    Binding: Local (0x0)
+    Type: Section (0x3)
+    Other: 0
+    Section: .ARM.extab (0x6)
+  }
+  Symbol {
+    Name: typed (382)
+    Value: 0x1
+    Size: 6
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: gep_address (96)
+    Value: 0x9
+    Size: 4
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: integer_address (80)
+    Value: 0x11
+    Size: 4
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: order (157)
+    Value: 0x19
+    Size: 12
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: difference4 (431)
+    Value: 0x29
+    Size: 12
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: difference_pointer (138)
+    Value: 0x39
+    Size: 12
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: difference64 (462)
+    Value: 0x49
+    Size: 20
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: general_division64 (443)
+    Value: 0x61
+    Size: 8
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: __aeabi_ldivmod (366)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: fill (236)
+    Value: 0x69
+    Size: 14
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: __aeabi_memset (46)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: copy (1)
+    Value: 0x79
+    Size: 4
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: __aeabi_memcpy (6)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: move (327)
+    Value: 0x81
+    Size: 8
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: __aeabi_memmove (316)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: small_zero (183)
+    Value: 0x89
+    Size: 12
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: fill_loop (173)
+    Value: 0x99
+    Size: 20
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: fill_loop_no_builtin (215)
+    Value: 0xB1
+    Size: 88
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: dynamic_stack (278)
+    Value: 0x109
+    Size: 46
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: __aeabi_memclr8 (415)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: observe (308)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: __aeabi_unwind_cpp_pr1 (475)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: checked_bytes (108)
+    Value: 0x139
+    Size: 12
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: native_to_float (61)
+    Value: 0x149
+    Size: 10
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: native_to_double (349)
+    Value: 0x159
+    Size: 10
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: double_to_native (332)
+    Value: 0x169
+    Size: 10
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: copy_loop (163)
+    Value: 0x179
+    Size: 104
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: copy_loop_no_builtin (194)
+    Value: 0x1E1
+    Size: 104
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: loop_stack (247)
+    Value: 0x249
+    Size: 60
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+  Symbol {
+    Name: __aeabi_unwind_cpp_pr0 (498)
+    Value: 0x0
+    Size: 0
+    Binding: Global (0x1)
+    Type: None (0x0)
+    Other: 0
+    Section: Undefined (0x0)
+  }
+  Symbol {
+    Name: uninitialized_stack (258)
+    Value: 0x289
+    Size: 28
+    Binding: Global (0x1)
+    Type: Function (0x2)
+    Other: 0
+    Section: .text (0x2)
+  }
+]
+BuildAttributes {
+  FormatVersion: 0x41
+  Section 1 {
+    SectionLength: 70
+    Vendor: aeabi
+    Tag: Tag_File (0x1)
+    Size: 60
+    FileAttributes {
+      Attribute {
+        Tag: 67
+        TagName: conformance
+        Value: 2.09
+      }
+      Attribute {
+        Tag: 5
+        TagName: CPU_name
+        Value: cortex-m7
+      }
+      Attribute {
+        Tag: 6
+        Value: 13
+        TagName: CPU_arch
+        Description: ARM v7E-M
+      }
+      Attribute {
+        Tag: 7
+        Value: 77
+        TagName: CPU_arch_profile
+        Description: Microcontroller
+      }
+      Attribute {
+        Tag: 8
+        Value: 0
+        TagName: ARM_ISA_use
+        Description: Not Permitted
+      }
+      Attribute {
+        Tag: 9
+        Value: 2
+        TagName: THUMB_ISA_use
+        Description: Thumb-2
+      }
+      Attribute {
+        Tag: 10
+        Value: 8
+        TagName: FP_arch
+        Description: ARMv8-a FP-D16
+      }
+      Attribute {
+        Tag: 14
+        Value: 0
+        TagName: ABI_PCS_R9_use
+        Description: v6
+      }
+      Attribute {
+        Tag: 15
+        Value: 1
+        TagName: ABI_PCS_RW_data
+        Description: PC-relative
+      }
+      Attribute {
+        Tag: 16
+        Value: 1
+        TagName: ABI_PCS_RO_data
+        Description: PC-relative
+      }
+      Attribute {
+        Tag: 17
+        Value: 2
+        TagName: ABI_PCS_GOT_use
+        Description: GOT-Indirect
+      }
+      Attribute {
+        Tag: 20
+        Value: 1
+        TagName: ABI_FP_denormal
+        Description: IEEE-754
+      }
+      Attribute {
+        Tag: 21
+        Value: 1
+        TagName: ABI_FP_exceptions
+        Description: IEEE-754
+      }
+      Attribute {
+        Tag: 23
+        Value: 3
+        TagName: ABI_FP_number_model
+        Description: IEEE-754
+      }
+      Attribute {
+        Tag: 24
+        Value: 1
+        TagName: ABI_align_needed
+        Description: 8-byte alignment
+      }
+      Attribute {
+        Tag: 25
+        Value: 1
+        TagName: ABI_align_preserved
+        Description: 8-byte data alignment
+      }
+      Attribute {
+        Tag: 28
+        Value: 1
+        TagName: ABI_VFP_args
+        Description: AAPCS VFP
+      }
+      Attribute {
+        Tag: 30
+        Value: 1
+        TagName: ABI_optimization_goals
+        Description: Speed
+      }
+      Attribute {
+        Tag: 34
+        Value: 1
+        TagName: CPU_unaligned_access
+        Description: v6-style
+      }
+      Attribute {
+        Tag: 36
+        Value: 1
+        TagName: FP_HP_extension
+        Description: Permitted
+      }
+      Attribute {
+        Tag: 38
+        Value: 1
+        TagName: ABI_FP_16bit_format
+        Description: IEEE-754
+      }
+    }
+  }
+}

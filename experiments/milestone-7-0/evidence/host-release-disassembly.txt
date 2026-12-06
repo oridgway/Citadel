@@ -1,0 +1,348 @@
+
+<temporary>/hostRelease.o:	file format elf64-x86-64
+
+Disassembly of section .text:
+
+0000000000000000 <typed>:
+       0: 89 f0                        	movl	%esi, %eax
+       2: 89 37                        	movl	%esi, (%rdi)
+       4: c3                           	retq
+       5: 66 66 2e 0f 1f 84 00 00 00 00 00     	nopw	%cs:(%rax,%rax)
+
+0000000000000010 <gep_address>:
+      10: 48 8d 04 37                  	leaq	(%rdi,%rsi), %rax
+      14: c3                           	retq
+      15: 66 66 2e 0f 1f 84 00 00 00 00 00     	nopw	%cs:(%rax,%rax)
+
+0000000000000020 <integer_address>:
+      20: 48 8d 04 37                  	leaq	(%rdi,%rsi), %rax
+      24: c3                           	retq
+      25: 66 66 2e 0f 1f 84 00 00 00 00 00     	nopw	%cs:(%rax,%rax)
+
+0000000000000030 <order>:
+      30: 48 39 f7                     	cmpq	%rsi, %rdi
+      33: 0f 92 c0                     	setb	%al
+      36: c3                           	retq
+      37: 66 0f 1f 84 00 00 00 00 00   	nopw	(%rax,%rax)
+
+0000000000000040 <difference4>:
+      40: 48 29 f7                     	subq	%rsi, %rdi
+      43: 48 8d 47 03                  	leaq	0x3(%rdi), %rax
+      47: 48 85 ff                     	testq	%rdi, %rdi
+      4a: 48 0f 49 c7                  	cmovnsq	%rdi, %rax
+      4e: 48 c1 f8 02                  	sarq	$0x2, %rax
+      52: c3                           	retq
+      53: 66 66 66 66 2e 0f 1f 84 00 00 00 00 00       	nopw	%cs:(%rax,%rax)
+
+0000000000000060 <difference_pointer>:
+      60: 48 29 f7                     	subq	%rsi, %rdi
+      63: 48 8d 47 07                  	leaq	0x7(%rdi), %rax
+      67: 48 85 ff                     	testq	%rdi, %rdi
+      6a: 48 0f 49 c7                  	cmovnsq	%rdi, %rax
+      6e: 48 c1 f8 03                  	sarq	$0x3, %rax
+      72: c3                           	retq
+      73: 66 66 66 66 2e 0f 1f 84 00 00 00 00 00       	nopw	%cs:(%rax,%rax)
+
+0000000000000080 <difference64>:
+      80: 48 8d 47 07                  	leaq	0x7(%rdi), %rax
+      84: 48 85 ff                     	testq	%rdi, %rdi
+      87: 48 0f 49 c7                  	cmovnsq	%rdi, %rax
+      8b: 48 c1 f8 03                  	sarq	$0x3, %rax
+      8f: c3                           	retq
+
+0000000000000090 <general_division64>:
+      90: 48 89 f8                     	movq	%rdi, %rax
+      93: 48 89 f9                     	movq	%rdi, %rcx
+      96: 48 09 f1                     	orq	%rsi, %rcx
+      99: 48 c1 e9 20                  	shrq	$0x20, %rcx
+      9d: 74 06                        	je	0xa5 <general_division64+0x15>
+      9f: 48 99                        	cqto
+      a1: 48 f7 fe                     	idivq	%rsi
+      a4: c3                           	retq
+      a5: 31 d2                        	xorl	%edx, %edx
+      a7: f7 f6                        	divl	%esi
+      a9: c3                           	retq
+      aa: 66 0f 1f 44 00 00            	nopw	(%rax,%rax)
+
+00000000000000b0 <fill>:
+      b0: e9 00 00 00 00               	jmp	0xb5 <fill+0x5>
+		00000000000000b1:  R_X86_64_PLT32	memset-0x4
+      b5: 66 66 2e 0f 1f 84 00 00 00 00 00     	nopw	%cs:(%rax,%rax)
+
+00000000000000c0 <copy>:
+      c0: e9 00 00 00 00               	jmp	0xc5 <copy+0x5>
+		00000000000000c1:  R_X86_64_PLT32	memcpy-0x4
+      c5: 66 66 2e 0f 1f 84 00 00 00 00 00     	nopw	%cs:(%rax,%rax)
+
+00000000000000d0 <move>:
+      d0: e9 00 00 00 00               	jmp	0xd5 <move+0x5>
+		00000000000000d1:  R_X86_64_PLT32	memmove-0x4
+      d5: 66 66 2e 0f 1f 84 00 00 00 00 00     	nopw	%cs:(%rax,%rax)
+
+00000000000000e0 <small_zero>:
+      e0: 0f 57 c0                     	xorps	%xmm0, %xmm0
+      e3: 0f 11 07                     	movups	%xmm0, (%rdi)
+      e6: c3                           	retq
+      e7: 66 0f 1f 84 00 00 00 00 00   	nopw	(%rax,%rax)
+
+00000000000000f0 <fill_loop>:
+      f0: 48 85 d2                     	testq	%rdx, %rdx
+      f3: 74 09                        	je	0xfe <fill_loop+0xe>
+      f5: 40 0f b6 f6                  	movzbl	%sil, %esi
+      f9: e9 00 00 00 00               	jmp	0xfe <fill_loop+0xe>
+		00000000000000fa:  R_X86_64_PLT32	memset-0x4
+      fe: c3                           	retq
+      ff: 90                           	nop
+
+0000000000000100 <fill_loop_no_builtin>:
+     100: 48 85 d2                     	testq	%rdx, %rdx
+     103: 0f 84 94 00 00 00            	je	0x19d <fill_loop_no_builtin+0x9d>
+     109: 48 83 fa 04                  	cmpq	$0x4, %rdx
+     10d: 73 07                        	jae	0x116 <fill_loop_no_builtin+0x16>
+     10f: 31 c0                        	xorl	%eax, %eax
+     111: e9 7b 00 00 00               	jmp	0x191 <fill_loop_no_builtin+0x91>
+     116: 40 0f b6 ce                  	movzbl	%sil, %ecx
+     11a: 48 83 fa 20                  	cmpq	$0x20, %rdx
+     11e: 73 04                        	jae	0x124 <fill_loop_no_builtin+0x24>
+     120: 31 c0                        	xorl	%eax, %eax
+     122: eb 3c                        	jmp	0x160 <fill_loop_no_builtin+0x60>
+     124: 48 89 d0                     	movq	%rdx, %rax
+     127: 48 83 e0 e0                  	andq	$-0x20, %rax
+     12b: 66 0f 6e c1                  	movd	%ecx, %xmm0
+     12f: 66 0f 60 c0                  	punpcklbw	%xmm0, %xmm0    # xmm0 = xmm0[0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7]
+     133: f2 0f 70 c0 00               	pshuflw	$0x0, %xmm0, %xmm0      # xmm0 = xmm0[0,0,0,0,4,5,6,7]
+     138: 66 0f 70 c0 44               	pshufd	$0x44, %xmm0, %xmm0     # xmm0 = xmm0[0,1,0,1]
+     13d: 45 31 c0                     	xorl	%r8d, %r8d
+     140: f3 42 0f 7f 04 07            	movdqu	%xmm0, (%rdi,%r8)
+     146: f3 42 0f 7f 44 07 10         	movdqu	%xmm0, 0x10(%rdi,%r8)
+     14d: 49 83 c0 20                  	addq	$0x20, %r8
+     151: 4c 39 c0                     	cmpq	%r8, %rax
+     154: 75 ea                        	jne	0x140 <fill_loop_no_builtin+0x40>
+     156: 48 39 c2                     	cmpq	%rax, %rdx
+     159: 74 42                        	je	0x19d <fill_loop_no_builtin+0x9d>
+     15b: f6 c2 1c                     	testb	$0x1c, %dl
+     15e: 74 31                        	je	0x191 <fill_loop_no_builtin+0x91>
+     160: 49 89 c0                     	movq	%rax, %r8
+     163: 48 89 d0                     	movq	%rdx, %rax
+     166: 48 83 e0 fc                  	andq	$-0x4, %rax
+     16a: 66 0f 6e c1                  	movd	%ecx, %xmm0
+     16e: 66 0f 60 c0                  	punpcklbw	%xmm0, %xmm0    # xmm0 = xmm0[0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7]
+     172: f2 0f 70 c0 00               	pshuflw	$0x0, %xmm0, %xmm0      # xmm0 = xmm0[0,0,0,0,4,5,6,7]
+     177: 66 0f 1f 84 00 00 00 00 00   	nopw	(%rax,%rax)
+     180: 66 42 0f 7e 04 07            	movd	%xmm0, (%rdi,%r8)
+     186: 49 83 c0 04                  	addq	$0x4, %r8
+     18a: 4c 39 c0                     	cmpq	%r8, %rax
+     18d: 75 f1                        	jne	0x180 <fill_loop_no_builtin+0x80>
+     18f: eb 07                        	jmp	0x198 <fill_loop_no_builtin+0x98>
+     191: 40 88 34 07                  	movb	%sil, (%rdi,%rax)
+     195: 48 ff c0                     	incq	%rax
+     198: 48 39 c2                     	cmpq	%rax, %rdx
+     19b: 75 f4                        	jne	0x191 <fill_loop_no_builtin+0x91>
+     19d: c3                           	retq
+     19e: 66 90                        	nop
+
+00000000000001a0 <dynamic_stack>:
+     1a0: 40 f6 c7 01                  	testb	$0x1, %dil
+     1a4: 74 32                        	je	0x1d8 <dynamic_stack+0x38>
+     1a6: 55                           	pushq	%rbp
+     1a7: 48 89 e5                     	movq	%rsp, %rbp
+     1aa: 53                           	pushq	%rbx
+     1ab: 50                           	pushq	%rax
+     1ac: 48 89 f2                     	movq	%rsi, %rdx
+     1af: 48 89 e3                     	movq	%rsp, %rbx
+     1b2: 48 8d 46 0f                  	leaq	0xf(%rsi), %rax
+     1b6: 48 83 e0 f0                  	andq	$-0x10, %rax
+     1ba: 48 29 c3                     	subq	%rax, %rbx
+     1bd: 48 89 dc                     	movq	%rbx, %rsp
+     1c0: 48 89 df                     	movq	%rbx, %rdi
+     1c3: 31 f6                        	xorl	%esi, %esi
+     1c5: e8 00 00 00 00               	callq	0x1ca <dynamic_stack+0x2a>
+		00000000000001c6:  R_X86_64_PLT32	memset-0x4
+     1ca: 48 89 df                     	movq	%rbx, %rdi
+     1cd: e8 00 00 00 00               	callq	0x1d2 <dynamic_stack+0x32>
+		00000000000001ce:  R_X86_64_PLT32	observe-0x4
+     1d2: 48 8d 65 f8                  	leaq	-0x8(%rbp), %rsp
+     1d6: 5b                           	popq	%rbx
+     1d7: 5d                           	popq	%rbp
+     1d8: c3                           	retq
+     1d9: 0f 1f 80 00 00 00 00         	nopl	(%rax)
+
+00000000000001e0 <checked_bytes>:
+     1e0: 48 89 f8                     	movq	%rdi, %rax
+     1e3: 48 c1 e8 3d                  	shrq	$0x3d, %rax
+     1e7: 75 08                        	jne	0x1f1 <checked_bytes+0x11>
+     1e9: 48 c1 e7 03                  	shlq	$0x3, %rdi
+     1ed: 48 89 f8                     	movq	%rdi, %rax
+     1f0: c3                           	retq
+     1f1: 0f 0b                        	ud2
+     1f3: 66 66 66 66 2e 0f 1f 84 00 00 00 00 00       	nopw	%cs:(%rax,%rax)
+
+0000000000000200 <native_to_float>:
+     200: f3 48 0f 2a c7               	cvtsi2ss	%rdi, %xmm0
+     205: c3                           	retq
+     206: 66 2e 0f 1f 84 00 00 00 00 00	nopw	%cs:(%rax,%rax)
+
+0000000000000210 <native_to_double>:
+     210: 66 48 0f 6e cf               	movq	%rdi, %xmm1
+     215: 66 0f 62 0d 00 00 00 00      	punpckldq	(%rip), %xmm1   # xmm1 = xmm1[0],mem[0],xmm1[1],mem[1]
+                                                                        # 0x21d <native_to_double+0xd>
+		0000000000000219:  R_X86_64_PC32	.LCPI17_0-0x4
+     21d: 66 0f 5c 0d 00 00 00 00      	subpd	(%rip), %xmm1           # 0x225 <native_to_double+0x15>
+		0000000000000221:  R_X86_64_PC32	.LCPI17_1-0x4
+     225: 66 0f 28 c1                  	movapd	%xmm1, %xmm0
+     229: 66 0f 15 c1                  	unpckhpd	%xmm1, %xmm0            # xmm0 = xmm0[1],xmm1[1]
+     22d: f2 0f 58 c1                  	addsd	%xmm1, %xmm0
+     231: c3                           	retq
+     232: 66 66 66 66 66 2e 0f 1f 84 00 00 00 00 00    	nopw	%cs:(%rax,%rax)
+
+0000000000000240 <double_to_native>:
+     240: f2 48 0f 2c c0               	cvttsd2si	%xmm0, %rax
+     245: 66 0f 2e 05 00 00 00 00      	ucomisd	(%rip), %xmm0           # 0x24d <double_to_native+0xd>
+		0000000000000249:  R_X86_64_PC32	.LCPI18_0-0x4
+     24d: 48 b9 ff ff ff ff ff ff ff 7f	movabsq	$0x7fffffffffffffff, %rcx # imm = 0x7FFFFFFFFFFFFFFF
+     257: 48 0f 46 c8                  	cmovbeq	%rax, %rcx
+     25b: 31 c0                        	xorl	%eax, %eax
+     25d: 66 0f 2e c0                  	ucomisd	%xmm0, %xmm0
+     261: 48 0f 4b c1                  	cmovnpq	%rcx, %rax
+     265: c3                           	retq
+     266: 66 2e 0f 1f 84 00 00 00 00 00	nopw	%cs:(%rax,%rax)
+
+0000000000000270 <copy_loop>:
+     270: 48 85 d2                     	testq	%rdx, %rdx
+     273: 0f 84 89 00 00 00            	je	0x302 <copy_loop+0x92>
+     279: 48 83 fa 04                  	cmpq	$0x4, %rdx
+     27d: 0f 92 c0                     	setb	%al
+     280: 48 89 f9                     	movq	%rdi, %rcx
+     283: 48 29 f1                     	subq	%rsi, %rcx
+     286: 48 83 f9 20                  	cmpq	$0x20, %rcx
+     28a: 0f 92 c1                     	setb	%cl
+     28d: 08 c1                        	orb	%al, %cl
+     28f: 74 04                        	je	0x295 <copy_loop+0x25>
+     291: 31 c0                        	xorl	%eax, %eax
+     293: eb 5e                        	jmp	0x2f3 <copy_loop+0x83>
+     295: 48 83 fa 20                  	cmpq	$0x20, %rdx
+     299: 73 04                        	jae	0x29f <copy_loop+0x2f>
+     29b: 31 c0                        	xorl	%eax, %eax
+     29d: eb 36                        	jmp	0x2d5 <copy_loop+0x65>
+     29f: 48 89 d0                     	movq	%rdx, %rax
+     2a2: 48 83 e0 e0                  	andq	$-0x20, %rax
+     2a6: 31 c9                        	xorl	%ecx, %ecx
+     2a8: 0f 1f 84 00 00 00 00 00      	nopl	(%rax,%rax)
+     2b0: 0f 10 04 0e                  	movups	(%rsi,%rcx), %xmm0
+     2b4: 0f 10 4c 0e 10               	movups	0x10(%rsi,%rcx), %xmm1
+     2b9: 0f 11 04 0f                  	movups	%xmm0, (%rdi,%rcx)
+     2bd: 0f 11 4c 0f 10               	movups	%xmm1, 0x10(%rdi,%rcx)
+     2c2: 48 83 c1 20                  	addq	$0x20, %rcx
+     2c6: 48 39 c8                     	cmpq	%rcx, %rax
+     2c9: 75 e5                        	jne	0x2b0 <copy_loop+0x40>
+     2cb: 48 39 c2                     	cmpq	%rax, %rdx
+     2ce: 74 32                        	je	0x302 <copy_loop+0x92>
+     2d0: f6 c2 1c                     	testb	$0x1c, %dl
+     2d3: 74 1e                        	je	0x2f3 <copy_loop+0x83>
+     2d5: 48 89 c1                     	movq	%rax, %rcx
+     2d8: 48 89 d0                     	movq	%rdx, %rax
+     2db: 48 83 e0 fc                  	andq	$-0x4, %rax
+     2df: 90                           	nop
+     2e0: 44 8b 04 0e                  	movl	(%rsi,%rcx), %r8d
+     2e4: 44 89 04 0f                  	movl	%r8d, (%rdi,%rcx)
+     2e8: 48 83 c1 04                  	addq	$0x4, %rcx
+     2ec: 48 39 c8                     	cmpq	%rcx, %rax
+     2ef: 75 ef                        	jne	0x2e0 <copy_loop+0x70>
+     2f1: eb 0a                        	jmp	0x2fd <copy_loop+0x8d>
+     2f3: 0f b6 0c 06                  	movzbl	(%rsi,%rax), %ecx
+     2f7: 88 0c 07                     	movb	%cl, (%rdi,%rax)
+     2fa: 48 ff c0                     	incq	%rax
+     2fd: 48 39 c2                     	cmpq	%rax, %rdx
+     300: 75 f1                        	jne	0x2f3 <copy_loop+0x83>
+     302: c3                           	retq
+     303: 66 66 66 66 2e 0f 1f 84 00 00 00 00 00       	nopw	%cs:(%rax,%rax)
+
+0000000000000310 <copy_loop_no_builtin>:
+     310: 48 85 d2                     	testq	%rdx, %rdx
+     313: 0f 84 89 00 00 00            	je	0x3a2 <copy_loop_no_builtin+0x92>
+     319: 48 83 fa 04                  	cmpq	$0x4, %rdx
+     31d: 0f 92 c0                     	setb	%al
+     320: 48 89 f9                     	movq	%rdi, %rcx
+     323: 48 29 f1                     	subq	%rsi, %rcx
+     326: 48 83 f9 20                  	cmpq	$0x20, %rcx
+     32a: 0f 92 c1                     	setb	%cl
+     32d: 08 c1                        	orb	%al, %cl
+     32f: 74 04                        	je	0x335 <copy_loop_no_builtin+0x25>
+     331: 31 c0                        	xorl	%eax, %eax
+     333: eb 5e                        	jmp	0x393 <copy_loop_no_builtin+0x83>
+     335: 48 83 fa 20                  	cmpq	$0x20, %rdx
+     339: 73 04                        	jae	0x33f <copy_loop_no_builtin+0x2f>
+     33b: 31 c0                        	xorl	%eax, %eax
+     33d: eb 36                        	jmp	0x375 <copy_loop_no_builtin+0x65>
+     33f: 48 89 d0                     	movq	%rdx, %rax
+     342: 48 83 e0 e0                  	andq	$-0x20, %rax
+     346: 31 c9                        	xorl	%ecx, %ecx
+     348: 0f 1f 84 00 00 00 00 00      	nopl	(%rax,%rax)
+     350: 0f 10 04 0e                  	movups	(%rsi,%rcx), %xmm0
+     354: 0f 10 4c 0e 10               	movups	0x10(%rsi,%rcx), %xmm1
+     359: 0f 11 04 0f                  	movups	%xmm0, (%rdi,%rcx)
+     35d: 0f 11 4c 0f 10               	movups	%xmm1, 0x10(%rdi,%rcx)
+     362: 48 83 c1 20                  	addq	$0x20, %rcx
+     366: 48 39 c8                     	cmpq	%rcx, %rax
+     369: 75 e5                        	jne	0x350 <copy_loop_no_builtin+0x40>
+     36b: 48 39 c2                     	cmpq	%rax, %rdx
+     36e: 74 32                        	je	0x3a2 <copy_loop_no_builtin+0x92>
+     370: f6 c2 1c                     	testb	$0x1c, %dl
+     373: 74 1e                        	je	0x393 <copy_loop_no_builtin+0x83>
+     375: 48 89 c1                     	movq	%rax, %rcx
+     378: 48 89 d0                     	movq	%rdx, %rax
+     37b: 48 83 e0 fc                  	andq	$-0x4, %rax
+     37f: 90                           	nop
+     380: 44 8b 04 0e                  	movl	(%rsi,%rcx), %r8d
+     384: 44 89 04 0f                  	movl	%r8d, (%rdi,%rcx)
+     388: 48 83 c1 04                  	addq	$0x4, %rcx
+     38c: 48 39 c8                     	cmpq	%rcx, %rax
+     38f: 75 ef                        	jne	0x380 <copy_loop_no_builtin+0x70>
+     391: eb 0a                        	jmp	0x39d <copy_loop_no_builtin+0x8d>
+     393: 0f b6 0c 06                  	movzbl	(%rsi,%rax), %ecx
+     397: 88 0c 07                     	movb	%cl, (%rdi,%rax)
+     39a: 48 ff c0                     	incq	%rax
+     39d: 48 39 c2                     	cmpq	%rax, %rdx
+     3a0: 75 f1                        	jne	0x393 <copy_loop_no_builtin+0x83>
+     3a2: c3                           	retq
+     3a3: 66 66 66 66 2e 0f 1f 84 00 00 00 00 00       	nopw	%cs:(%rax,%rax)
+
+00000000000003b0 <loop_stack>:
+     3b0: 85 ff                        	testl	%edi, %edi
+     3b2: 74 30                        	je	0x3e4 <loop_stack+0x34>
+     3b4: 55                           	pushq	%rbp
+     3b5: 48 89 e5                     	movq	%rsp, %rbp
+     3b8: 53                           	pushq	%rbx
+     3b9: 50                           	pushq	%rax
+     3ba: 89 fb                        	movl	%edi, %ebx
+     3bc: 0f 1f 40 00                  	nopl	(%rax)
+     3c0: 48 89 e0                     	movq	%rsp, %rax
+     3c3: 48 8d 78 e0                  	leaq	-0x20(%rax), %rdi
+     3c7: 48 89 fc                     	movq	%rdi, %rsp
+     3ca: 0f 57 c0                     	xorps	%xmm0, %xmm0
+     3cd: 0f 11 40 f0                  	movups	%xmm0, -0x10(%rax)
+     3d1: 0f 11 40 e0                  	movups	%xmm0, -0x20(%rax)
+     3d5: e8 00 00 00 00               	callq	0x3da <loop_stack+0x2a>
+		00000000000003d6:  R_X86_64_PLT32	observe-0x4
+     3da: ff cb                        	decl	%ebx
+     3dc: 75 e2                        	jne	0x3c0 <loop_stack+0x10>
+     3de: 48 8d 65 f8                  	leaq	-0x8(%rbp), %rsp
+     3e2: 5b                           	popq	%rbx
+     3e3: 5d                           	popq	%rbp
+     3e4: c3                           	retq
+     3e5: 66 66 2e 0f 1f 84 00 00 00 00 00     	nopw	%cs:(%rax,%rax)
+
+00000000000003f0 <uninitialized_stack>:
+     3f0: 55                           	pushq	%rbp
+     3f1: 48 89 e5                     	movq	%rsp, %rbp
+     3f4: 48 89 e0                     	movq	%rsp, %rax
+     3f7: 48 83 c7 0f                  	addq	$0xf, %rdi
+     3fb: 48 83 e7 f0                  	andq	$-0x10, %rdi
+     3ff: 48 29 f8                     	subq	%rdi, %rax
+     402: 48 89 c4                     	movq	%rax, %rsp
+     405: 48 89 c7                     	movq	%rax, %rdi
+     408: e8 00 00 00 00               	callq	0x40d <uninitialized_stack+0x1d>
+		0000000000000409:  R_X86_64_PLT32	observe-0x4
+     40d: 48 89 ec                     	movq	%rbp, %rsp
+     410: 5d                           	popq	%rbp
+     411: c3                           	retq

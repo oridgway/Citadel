@@ -1,0 +1,20 @@
+Running standard verification (Debug).
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Citadel.Compiler -> /home/kinetic/Documents/Projects/Citadel/src/Citadel.Compiler/bin/Debug/net10.0/Citadel.Compiler.dll
+  Citadel.TestAssembly -> /home/kinetic/Documents/Projects/Citadel/tests/Citadel.TestAssembly/bin/Debug/net10.0/Citadel.TestAssembly.dll
+  Citadel.Tests -> /home/kinetic/Documents/Projects/Citadel/tests/Citadel.Tests/bin/Debug/net10.0/Citadel.Tests.dll
+  Citadel.TestAssembly -> /home/kinetic/Documents/Projects/Citadel/tests/Citadel.Tests/bin/Debug/net10.0/NativeFixture/Citadel.TestAssembly.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.88
+Test run for /home/kinetic/Documents/Projects/Citadel/tests/Citadel.Tests/bin/Debug/net10.0/Citadel.Tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:  5925, Skipped:     0, Total:  5925, Duration: 44 s - Citadel.Tests.dll (net10.0)

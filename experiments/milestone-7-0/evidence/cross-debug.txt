@@ -1,0 +1,50 @@
+Cecil=Mono.Cecil, Version=0.11.6.0, Culture=neutral, PublicKeyToken=50cebf1cceb9d05e
+assembly attribute System.Runtime.CompilerServices.CompilationRelaxationsAttribute [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a](System.Int32=8) blob=0100080000000000
+assembly attribute System.Runtime.CompilerServices.RuntimeCompatibilityAttribute [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]() blob=01000100540216577261704E6F6E457863657074696F6E5468726F777301
+assembly attribute System.Diagnostics.DebuggableAttribute [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a](System.Diagnostics.DebuggableAttribute/DebuggingModes=263) blob=0100070100000000
+module attribute System.Security.UnverifiableCodeAttribute [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]() blob=01000000
+module attribute System.Runtime.CompilerServices.RefSafetyRulesAttribute [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a](System.Int32=11) blob=01000B0000000000
+
+METHOD System.Int32& Citadel.Characterization.CrossAssembly::Forward(System.Int32&)
+return ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]) flags=None
+parameter 0 value ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]) flags=None
+InitLocals=True MaxStack=1
+local 0 ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a])
+IL_0000: nop
+IL_0001: ldarg.0
+IL_0002: call System.Int32& Citadel.Characterization.Fixtures::Return(System.Int32&)
+  call-return ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a])
+  call-parameter ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a])
+IL_0007: stloc.0
+IL_0008: br.s IL_000a
+IL_000a: ldloc.0
+IL_000b: ret
+
+METHOD System.Int32& modreq(System.Runtime.InteropServices.InAttribute) Citadel.Characterization.CrossAssembly::Read(System.Int32&)
+return modreq(System.Runtime.InteropServices.InAttribute [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]) ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]) flags=None
+return attribute System.Runtime.CompilerServices.IsReadOnlyAttribute [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]() blob=01000000
+parameter 0 value ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]) flags=In
+parameter 0 attribute System.Runtime.CompilerServices.IsReadOnlyAttribute [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]() blob=01000000
+InitLocals=True MaxStack=1
+local 0 ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a])
+IL_0000: nop
+IL_0001: ldarg.0
+IL_0002: call System.Int32& modreq(System.Runtime.InteropServices.InAttribute) Citadel.Characterization.Fixtures::ReturnReadonly(System.Int32&)
+  call-return modreq(System.Runtime.InteropServices.InAttribute [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]) ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a])
+  call-parameter ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a])
+IL_0007: stloc.0
+IL_0008: br.s IL_000a
+IL_000a: ldloc.0
+IL_000b: ret
+
+METHOD System.Void Citadel.Characterization.CrossAssembly::Output(System.Int32&)
+return System.Void [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a] flags=None
+parameter 0 value ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]) flags=Out
+InitLocals=False MaxStack=8
+IL_0000: nop
+IL_0001: ldarg.0
+IL_0002: call System.Void Citadel.Characterization.Fixtures::ForwardOut(System.Int32&)
+  call-return System.Void [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a]
+  call-parameter ByReferenceType(System.Int32 [System.Runtime, Version=10.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a])
+IL_0007: nop
+IL_0008: ret

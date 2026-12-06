@@ -58,7 +58,7 @@ Subsequent milestones extend these established mechanisms to additional type cat
 
 | Stage | Scope | Status |
 |---|---|---|
-| 7.0 | Roslyn and LLVM characterization | Planned |
+| 7.0 | Roslyn and LLVM characterization | Findings prepared; awaiting architectural review |
 | 7.1 | Compositional semantic type system | Planned |
 | 7.2 | Target layout and native-sized integers | Planned |
 | 7.3.1 | Isolated native execution infrastructure | Planned |
@@ -71,6 +71,8 @@ Subsequent milestones extend these established mechanisms to additional type cat
 | 7.9 | Native block memory operations | Planned |
 | 7.10 | Native memory and ABI verification | Planned |
 | 7.11 | Integrated native memory verification | Planned |
+
+Characterization findings and proposed refinements are recorded in the [7.0 evidence report](milestones/07-0-characterization.md). They identify native sizeof as a 7.2 prerequisite, modifier-aware identity before readonly-return calls, and unresolved checked-size/runtime dependency policies. These are review recommendations; 7.0 is not accepted or complete and 7.1 has not begun.
 
 ### Implementation requirements
 

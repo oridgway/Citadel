@@ -1,0 +1,24 @@
+
+LOCAL_RETURN
+experiments/milestone-7-0/Rejected.cs(9,20): error CS8168: Cannot return local 'value' by reference because it is not a ref local
+
+SCOPED_RETURN
+experiments/milestone-7-0/Rejected.cs(15,20): error CS9075: Cannot return a parameter by reference 'value' because it is scoped to the current method
+
+READONLY_WRITE
+experiments/milestone-7-0/Rejected.cs(21,9): error CS8331: Cannot assign to variable 'value' or use it as the right hand side of a ref assignment because it is a readonly variable
+
+OUT_READ
+experiments/milestone-7-0/Rejected.cs(27,9): error CS0269: Use of unassigned out parameter 'value'
+
+OUT_RETURN
+experiments/milestone-7-0/Rejected.cs(31,24): error CS0177: The out parameter 'value' must be assigned to before control leaves the current method
+
+OUT_REASSIGN
+experiments/milestone-7-0/Rejected.cs(38,9): error CS0177: The out parameter 'value' must be assigned to before control leaves the current method
+
+UNINITIALIZED_REF
+experiments/milestone-7-0/Rejected.cs(46,25): error CS0165: Use of unassigned local variable 'value'
+
+READONLY_LOCAL
+experiments/milestone-7-0/Rejected.cs(54,9): error CS0131: The left-hand side of an assignment must be a variable, property or indexer

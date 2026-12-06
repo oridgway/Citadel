@@ -54,7 +54,9 @@ Dependencies:
 
 Do not emit unrestricted LLVM integer division where defined CIL exceptional behaviour would become undefined behaviour or poison.
 
-References: A-17.
+Milestone 7.0 characterization observes signed native div by positive element-size constants 1/2/4/8 for pointer differences, including target-resolved sizeof. The experimental constant divisions introduce no M7 executable helper in any native profile; unrestricted I64 division still introduces __aeabi_ldivmod. The narrow A-85 subset is planned for 7.5; general division remains deferred. See the [characterization evidence](milestones/07-0-characterization.md#scaling-compatibility-and-division).
+
+References: A-17 and A-85.
 
 ### D-002 — Integer remainder
 
@@ -273,7 +275,7 @@ Introduce supported unmanaged pointer representations and appropriate type valid
 
 Keep pointers distinct from ordinary integer values unless an explicit conversion permits otherwise.
 
-Reference A-78 and A-81
+References: A-78 and A-81.
 
 ### D-025 — Address-taking and managed references
 
@@ -281,9 +283,11 @@ Support appropriate address-producing instructions, including `ldloca` and `ldar
 
 Establish address lifetime and aliasing semantics.
 
-Include reference contracts, reassignment, returns, initialization, escape and readonly semantics under A-81, A-83 and A-87
+Reference contracts include reassignment, returns, initialization, escape and readonly semantics under A-81, A-83 and A-87.
 
 References: A-27.
+
+Milestone 7.0 finds readonly return modreq(InAttribute) signatures that the current resolver rejects, canonical declaration attributes needed across assembly boundaries, and erased readonly/scoped local qualifiers. Modifier-aware resolution/identity and conservative recoverable reference contracts remain planned for 7.6/7.7; no source-level local qualifier is invented. See the [metadata matrix](milestones/07-0-characterization.md#reference-metadata-matrix).
 
 ### D-026 — Indirect memory operations
 
@@ -291,7 +295,9 @@ Support typed indirect loads and stores.
 
 Preserve actual memory access widths, alignment requirements and pointer semantics.
 
-Include explicit alignment and native block memory operations under A-84 and A-88
+Explicit alignment and native block memory operations are planned under A-84 and A-88.
+
+Milestone 7.0 shows dynamic memset/memcpy/memmove lowering introduces libc/ARM EABI helpers, and optimized ordinary fill loops also become external memory calls. A no-builtins fill-loop experiment is self-contained in tested profiles; general copying/initialization strategy still needs architectural review. No support routines are implemented. See the [dependency matrix](milestones/07-0-characterization.md#llvm-lowering-and-runtime-dependencies).
 
 ### D-027 — Pointer arithmetic
 
@@ -299,7 +305,7 @@ Implement supported pointer arithmetic, integer-to-pointer and pointer-to-intege
 
 Dependencies: native-sized integer and pointer representations.
 
-Reference A-85, including the safe integer division subset
+References: A-85, including the safe integer division subset.
 
 ### D-028 — Target layout
 
@@ -309,9 +315,11 @@ LLVM remains authoritative for native layout.
 
 Do not implement a speculative independent layout engine.
 
-Distinguish primitive/native layout in Milestone 7 from aggregate layout in Milestone 8
+Primitive/native layout belongs to Milestone 7; aggregate layout belongs to Milestone 8.
 
 References: A-09, A-20, A-27.
+
+Milestone 7.0 independently confirms LLVM/Clang scalar and pointer layouts for the exact M7 and x86-64 configurations. Native sizeof is required by Roslyn shift masks in 7.2; pointer sizeof is also required by scaling/differences. No production TargetLayout exists yet. See the [layout evidence](milestones/07-0-characterization.md#verified-target-layout).
 
 ### D-029 — Structures
 
@@ -385,7 +393,9 @@ Support explicit stack allocation and associated lifetime, size and alignment se
 
 Do not introduce hidden heap allocation.
 
-Include constant and dynamic allocations, initialization and size operations under A-88
+Constant and dynamic allocations, initialization and size operations are planned under A-88.
+
+Milestone 7.0 confirms dynamic multi-byte stackalloc emits native unsigned mul.ovf.un in unchecked as well as checked source contexts. Dynamic overflow fault handling remains an A-88 decision; overflow-intrinsic/trap experiments do not implement OverflowException. InitLocals zeroing can independently introduce memory helpers. Static-data/Span/framework-dependent initializers remain unsupported. See the [allocation findings and recommendation](milestones/07-0-characterization.md#stack-allocation-sizes-and-blocks).
 
 ---
 
@@ -771,7 +781,7 @@ Use representative embedded workloads rather than assuming desktop performance t
 
 Verify pointer widths, alignment, actual memory access widths, volatile behaviour, atomic operations and architecture-specific intrinsics on relevant hardware.
 
-Distinguish Milestone 7 automated verification from subsequent physical hardware verification
+Milestone 7 automated verification is separate from subsequent physical hardware verification.
 
 ### D-084 — Application workloads
 
@@ -948,7 +958,7 @@ References: A-35, A-42.
 | D-101 | Debt | Output path race conditions |
 | D-102 | Debt | Output crash durability |
 | D-103 | Debt | Temporary output cleanup |
-| D-104 | Conditional | Native test process isolation |
+| D-104 | Planned | Native test process isolation |
 
 ### D-100 — Filesystem identity
 

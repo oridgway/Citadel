@@ -1,0 +1,136 @@
+Cecil=Mono.Cecil, Version=0.11.6.0, Culture=neutral, PublicKeyToken=50cebf1cceb9d05e
+
+METHOD System.Int32 Citadel.Characterization.Constructed::Unaligned1(System.Byte*)
+return System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  PointerType(System.Byte [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: unaligned. 1
+IL_0004: ldind.i4
+IL_0005: ret
+
+METHOD System.Int32 Citadel.Characterization.Constructed::Unaligned2(System.Byte*)
+return System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  PointerType(System.Byte [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: unaligned. 2
+IL_0004: ldind.i4
+IL_0005: ret
+
+METHOD System.Int32 Citadel.Characterization.Constructed::Unaligned4(System.Byte*)
+return System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  PointerType(System.Byte [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: unaligned. 4
+IL_0004: ldind.i4
+IL_0005: ret
+
+METHOD System.Int32 Citadel.Characterization.Constructed::Unaligned3(System.Byte*)
+return System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  PointerType(System.Byte [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: unaligned. 3
+IL_0004: ldind.i4
+IL_0005: ret
+
+METHOD System.Void Citadel.Characterization.Constructed::Fill(System.Byte*,System.Int32,System.UIntPtr)
+return System.Void [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  PointerType(System.Byte [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+parameter 1  System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 2  System.UIntPtr [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: ldarg.1
+IL_0002: ldarg.2
+IL_0003: unaligned. 1
+IL_0006: initblk
+IL_0008: ret
+
+METHOD System.Void Citadel.Characterization.Constructed::Copy(System.Byte*,System.Byte*,System.UIntPtr)
+return System.Void [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  PointerType(System.Byte [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+parameter 1  PointerType(System.Byte [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+parameter 2  System.UIntPtr [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: ldarg.1
+IL_0002: ldarg.2
+IL_0003: unaligned. 1
+IL_0006: cpblk
+IL_0008: ret
+
+METHOD System.Int32 Citadel.Characterization.Constructed::Objects(System.Int32&)
+return System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  ByReferenceType(System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: initobj System.Int32
+IL_0007: ldarg.0
+IL_0008: ldarg.0
+IL_0009: ldobj System.Int32
+IL_000e: stobj System.Int32
+IL_0013: ldarg.0
+IL_0014: ldobj System.Int32
+IL_0019: ret
+
+METHOD System.Int32 Citadel.Characterization.Constructed::UnalignedVolatile(System.Int32*)
+return System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  PointerType(System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: unaligned. 1
+IL_0004: volatile.
+IL_0006: ldind.i4
+IL_0007: ret
+
+METHOD System.Int32 Citadel.Characterization.Constructed::VolatileUnaligned(System.Int32*)
+return System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  PointerType(System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: volatile.
+IL_0003: unaligned. 1
+IL_0006: ldind.i4
+IL_0007: ret
+
+METHOD System.Int32 Citadel.Characterization.Constructed::InvalidPrefixEntry(System.Int32*)
+return System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  PointerType(System.Int32 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]) flags=None
+InitLocals=False MaxStack=8
+IL_0000: ldarg.0
+IL_0001: br.s IL_0006
+IL_0003: unaligned. 1
+IL_0006: ldind.i4
+IL_0007: ret
+
+METHOD System.Int64 Citadel.Characterization.Constructed::PartialInitialization(System.Boolean)
+return System.Int64 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  System.Boolean [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+InitLocals=False MaxStack=2
+local 0 System.Int64 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]
+local 1 System.Int64 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]
+IL_0000: ldloca.s V_0
+IL_0002: ldc.i4.1
+IL_0003: stind.i1
+IL_0004: ldloc.0
+IL_0005: ret
+
+METHOD System.Int64 Citadel.Characterization.Constructed::AmbiguousInitialization(System.Boolean)
+return System.Int64 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+parameter 0  System.Boolean [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089] flags=None
+InitLocals=False MaxStack=2
+local 0 System.Int64 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]
+local 1 System.Int64 [mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]
+IL_0000: ldarg.0
+IL_0001: brtrue.s IL_0007
+IL_0003: ldloca.s V_0
+IL_0005: br.s IL_0009
+IL_0007: ldloca.s V_1
+IL_0009: ldc.i4.1
+IL_000a: conv.i8
+IL_000b: stind.i8
+IL_000c: ldloc.0
+IL_000d: ret

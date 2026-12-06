@@ -24,6 +24,13 @@ This policy does not establish complete ECMA-335 floating-point support.
 
 The absence of exception support during early development is a temporary implementation limitation, not a permanent language restriction.
 
+**Subsequent extensions**
+
+- A-85 permits statically proven safe integer division where all applicable exceptional conditions can be excluded.
+- A-88 authorizes investigation and narrowly scoped support for checked allocation-size arithmetic, subject to explicit approval of any required fault-handling policy.
+- General integer division, integer remainder, checked arithmetic and exception handling remain deferred.
+- These supplementary policies do not authorize silently replacing defined CIL exceptional behaviour with LLVM undefined behaviour.
+
 ### A-21 — Floating-point evaluation types
 
 - Represent floating-point values using the common CIL Float evaluation stack category while retaining their actual precision in the underlying LlvmValue.

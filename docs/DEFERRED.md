@@ -273,11 +273,15 @@ Introduce supported unmanaged pointer representations and appropriate type valid
 
 Keep pointers distinct from ordinary integer values unless an explicit conversion permits otherwise.
 
+Reference A-78 and A-81
+
 ### D-025 — Address-taking and managed references
 
 Support appropriate address-producing instructions, including `ldloca` and `ldarga`, and C# reference parameters.
 
 Establish address lifetime and aliasing semantics.
+
+Include reference contracts, reassignment, returns, initialization, escape and readonly semantics under A-81, A-83 and A-87
 
 References: A-27.
 
@@ -287,11 +291,15 @@ Support typed indirect loads and stores.
 
 Preserve actual memory access widths, alignment requirements and pointer semantics.
 
+Include explicit alignment and native block memory operations under A-84 and A-88
+
 ### D-027 — Pointer arithmetic
 
 Implement supported pointer arithmetic, integer-to-pointer and pointer-to-integer conversions, and pointer comparisons.
 
 Dependencies: native-sized integer and pointer representations.
+
+Reference A-85, including the safe integer division subset
 
 ### D-028 — Target layout
 
@@ -300,6 +308,8 @@ Introduce target-specific pointer widths, alignment, aggregate layout and size i
 LLVM remains authoritative for native layout.
 
 Do not implement a speculative independent layout engine.
+
+Distinguish primitive/native layout in Milestone 7 from aggregate layout in Milestone 8
 
 References: A-09, A-20, A-27.
 
@@ -374,6 +384,8 @@ References: A-16.
 Support explicit stack allocation and associated lifetime, size and alignment semantics when required.
 
 Do not introduce hidden heap allocation.
+
+Include constant and dynamic allocations, initialization and size operations under A-88
 
 ---
 
@@ -759,6 +771,8 @@ Use representative embedded workloads rather than assuming desktop performance t
 
 Verify pointer widths, alignment, actual memory access widths, volatile behaviour, atomic operations and architecture-specific intrinsics on relevant hardware.
 
+Distinguish Milestone 7 automated verification from subsequent physical hardware verification
+
 ### D-084 — Application workloads
 
 Introduce representative Raenix and Musique workloads as Citadel becomes sufficiently capable.
@@ -966,13 +980,15 @@ Preserve existing cleanup diagnostics and consider additional recovery when warr
 
 ### D-104 — Native execution isolation
 
-Generated native code currently executes within the managed differential test process through unmanaged delegates.
+Introduce risk-based native execution isolation under A-86.
 
-Native faults can terminate the test runner.
+Retain existing in-process numerical verification where execution risks do not justify isolation. Execute potentially hazardous native memory tests within isolated child processes using deterministic test batches, bounded execution time, reliable termination and reproducible failure reporting.
 
-Consider isolated execution processes when exception, pointer and unsafe-memory verification makes this materially useful.
+Verify crash containment, timeout handling and memory comparison infrastructure independently.
 
-References: A-12.
+Do not introduce speculative persistent workers or treat process isolation as a security sandbox.
+
+Planned implementation: Milestone 7.3.1.
 
 ---
 

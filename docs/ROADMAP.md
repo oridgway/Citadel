@@ -48,6 +48,51 @@ Later stages remain subject to architectural review. Production direct static ca
 | 6.6 | Native calling convention verification | Complete |
 | 6.7 | Integrated program verification | Complete |
 
+## Native memory progress
+
+Milestone 7 establishes comprehensive native memory and reference functionality for supported primitive and native-sized types, governed by A-78 through A-88.
+
+The milestone establishes compositional semantic types, verified target layout, native-sized integers, unmanaged pointers, addressable storage, indirect memory operations, managed by-reference contracts, reference safety semantics, explicit stack allocation and native block memory operations.
+
+Subsequent milestones extend these established mechanisms to additional type categories rather than reimplementing fundamental native memory functionality.
+
+| Stage | Scope | Status |
+|---|---|---|
+| 7.0 | Roslyn and LLVM characterization | Planned |
+| 7.1 | Compositional semantic type system | Planned |
+| 7.2 | Target layout and native-sized integers | Planned |
+| 7.3.1 | Isolated native execution infrastructure | Planned |
+| 7.3.2 | Typed LLVM pointer and memory infrastructure | Planned |
+| 7.4 | Unmanaged pointer types, addressable storage and indirect initialization | Planned |
+| 7.5 | Native pointer arithmetic, comparisons and conversions | Planned |
+| 7.6 | Managed by-reference contracts and initialization | Planned |
+| 7.7 | Reference lifetime, escape and readonly semantics | Planned |
+| 7.8 | Explicit stack allocation and size operations | Planned |
+| 7.9 | Native block memory operations | Planned |
+| 7.10 | Native memory and ABI verification | Planned |
+| 7.11 | Integrated native memory verification | Planned |
+
+### Implementation requirements
+
+- Complete Roslyn and LLVM characterization before production implementation.
+- Preserve existing compiler architecture, component responsibilities and the unified production compilation pipeline.
+- Preserve existing primitive semantics, numerical policies and native ABI behaviour throughout architectural refactoring.
+- Introduce target layout and semantic type functionality incrementally.
+- Establish isolated native execution infrastructure before executing potentially hazardous native memory tests.
+- Introduce appropriate address-origin and initialization tracking alongside indirect storage access.
+- Extend reference contracts, initialization, access permissions and escape guarantees as managed by-reference functionality is introduced.
+- Preserve all-or-nothing compilation and complete reachable-program validation.
+- Resolve checked allocation-size arithmetic fault handling explicitly before implementing operations requiring it.
+- Verify compiler-generated runtime dependencies before accepting affected target implementations.
+- Preserve existing regression coverage, deterministic inputs, numerical comparison counts and supported optimization configurations.
+- Apply A-86 native memory verification requirements throughout implementation, rather than exclusively during the final verification stages.
+- Retain independent Cortex-M7 code-generation and ABI verification.
+- Defer systematic physical target execution until completion of Milestone 10 under A-77.
+
+Milestone 7 does not introduce structures, general object allocation, garbage collection, mandatory ownership tracking, volatile memory semantics, atomic operations, external native linking or general exception handling.
+
+Detailed implementation scope and instruction coverage remain subject to characterization evidence and the approved architectural decisions.
+
 ## Implementation and verification history
 
 Detailed reports preserve stage-specific implementation descriptions, CIL/LLVM examples, disassembly, test counts, experiments and limitations. Future reports belong in the corresponding document, preserving earlier evidence.
@@ -57,7 +102,7 @@ Detailed reports preserve stage-specific implementation descriptions, CIL/LLVM e
 - [3 — Primitive operations](milestones/03-primitive-operations.md)
 - [4 — Local storage and evaluation stack](milestones/04-local-storage.md)
 - [5 — Control flow](milestones/05-control-flow.md)
+- [6 — Static method calls](milestones/06-static-method-calls.md)
+- [7 — Pointers and native memory](milestones/07-native-memory.md)
 
 [Project introduction](../README.md) · [Architecture](ARCHITECTURE.md) · [Development guidelines](../AGENTS.md)
-
-- [6 — Static method calls](milestones/06-static-method-calls.md)

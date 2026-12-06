@@ -23,30 +23,30 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-02 | [Component responsibilities](FOUNDATIONS.md#a-02--component-responsibilities) | Active | [FOUNDATIONS.md](FOUNDATIONS.md) |
 | A-03 | [Testing](TESTING.md#a-03--testing) | Active | [TESTING.md](TESTING.md) |
 | A-04 | [LLVM types](TYPE-SYSTEM.md#a-04--llvm-types) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
-| A-05 | [Values and evaluation stack](TYPE-SYSTEM.md#a-05--values-and-evaluation-stack) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-05 | [Values and evaluation stack](TYPE-SYSTEM.md#a-05--values-and-evaluation-stack) | Active — refined by A-80 | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
 | A-06 | [LLVM emission](LLVM-EMISSION.md#a-06--llvm-emission) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
 | A-07 | [CIL dispatch](FOUNDATIONS.md#a-07--cil-dispatch) | Active | [FOUNDATIONS.md](FOUNDATIONS.md) |
 | A-08 | [Method selection and symbols](TOOLCHAIN.md#a-08--method-selection-and-symbols) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
 | A-09 | [Target configuration and priorities](TOOLCHAIN.md#a-09--target-configuration-and-priorities) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
 | A-10 | [Readable symbol mangling](TOOLCHAIN.md#a-10--readable-symbol-mangling) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
 | A-11 | [Initial floating-point evaluation policy](NUMERICS.md#a-11--initial-floating-point-evaluation-policy) | Active | [NUMERICS.md](NUMERICS.md) |
-| A-12 | [Native differential execution](TESTING.md#a-12--native-differential-execution) | Active | [TESTING.md](TESTING.md) |
+| A-12 | [Native differential execution](TESTING.md#a-12--native-differential-execution) | 	Active — extended by A-86 | [TESTING.md](TESTING.md) |
 | A-13 | [Floating-point comparison](TESTING.md#a-13--floating-point-comparison) | Active | [TESTING.md](TESTING.md) |
 | A-14 | [External toolchain orchestration](TOOLCHAIN.md#a-14--external-toolchain-orchestration) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
 | A-15 | [Optimization configurations](TOOLCHAIN.md#a-15--optimization-configurations) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
 | A-16 | [Optimization philosophy](FOUNDATIONS.md#a-16--optimization-philosophy) | Active | [FOUNDATIONS.md](FOUNDATIONS.md) |
-| A-17 | [Exception semantics and arithmetic faults](NUMERICS.md#a-17--exception-semantics-and-arithmetic-faults) | Active | [NUMERICS.md](NUMERICS.md) |
-| A-18 | [Type system architecture](TYPE-SYSTEM.md#a-18--type-system-architecture) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-17 | [Exception semantics and arithmetic faults](NUMERICS.md#a-17--exception-semantics-and-arithmetic-faults) | Active — supplementary extensions under A-85 and A-88 | [NUMERICS.md](NUMERICS.md) |
+| A-18 | [Type system architecture](TYPE-SYSTEM.md#a-18--type-system-architecture) | Active — refined by A-78 and A-80 | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
 | A-19 | [Primitive type representation](TYPE-SYSTEM.md#a-19--primitive-type-representation) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
-| A-20 | [Native-sized integers](TYPE-SYSTEM.md#a-20--native-sized-integers) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
-| A-21 | [Floating-point evaluation types](NUMERICS.md#a-21--floating-point-evaluation-types) | Active | [NUMERICS.md](NUMERICS.md) |
+| A-20 | [Native-sized integers](TYPE-SYSTEM.md#a-20--native-sized-integers) | Active — implementation authorized by A-79 and A-81 | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-21 | [Floating-point evaluation types](NUMERICS.md#a-21--floating-point-evaluation-types) | Active — evaluation representation superseded by A-80; numerical policies retained | [NUMERICS.md](NUMERICS.md) |
 | A-22 | [Native calling conventions](TOOLCHAIN.md#a-22--native-calling-conventions) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
 | A-23 | [Feature scope and development priorities](FOUNDATIONS.md#a-23--feature-scope-and-development-priorities) | Active | [FOUNDATIONS.md](FOUNDATIONS.md) |
 | A-24 | [Shift-count semantics](NUMERICS.md#a-24--shift-count-semantics) | Active | [NUMERICS.md](NUMERICS.md) |
 | A-25 | [Unchecked floating-point-to-integer conversions](NUMERICS.md#a-25--unchecked-floating-point-to-integer-conversions) | Active | [NUMERICS.md](NUMERICS.md) |
 | A-26 | [Floating-point conversion precision](NUMERICS.md#a-26--floating-point-conversion-precision) | Active | [NUMERICS.md](NUMERICS.md) |
-| A-27 | [Local variable storage](TYPE-SYSTEM.md#a-27--local-variable-storage) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
-| A-28 | [Local variable initialization](TYPE-SYSTEM.md#a-28--local-variable-initialization) | Active — extended by A-38 | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-27 | [Local variable storage](TYPE-SYSTEM.md#a-27--local-variable-storage) | Active — extended by A-82 and A-88 | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-28 | [Local variable initialization](TYPE-SYSTEM.md#a-28--local-variable-initialization) | Active — extended by A-38, A-83 and A-88 | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
 | A-29 | [Comparison semantics and evaluation representation](NUMERICS.md#a-29--comparison-semantics-and-evaluation-representation) | Active | [NUMERICS.md](NUMERICS.md) |
 | A-30 | [Typed comparison emission](LLVM-EMISSION.md#a-30--typed-comparison-emission) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
 | A-31 | [LLVM basic-block representation](LLVM-EMISSION.md#a-31--llvm-basic-block-representation) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
@@ -55,8 +55,8 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-34 | [CIL control-flow graph representation](CONTROL-FLOW.md#a-34--cil-control-flow-graph-representation) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-35 | [Control-flow reachability](CONTROL-FLOW.md#a-35--control-flow-reachability) | Active — emission policy completed by A-42 | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-36 | [Analysis and emission separation](CONTROL-FLOW.md#a-36--analysis-and-emission-separation) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
-| A-37 | [Abstract evaluation stack analysis](CONTROL-FLOW.md#a-37--abstract-evaluation-stack-analysis) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
-| A-38 | [Definite initialization across control flow](CONTROL-FLOW.md#a-38--definite-initialization-across-control-flow) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-37 | [Abstract evaluation stack analysis](CONTROL-FLOW.md#a-37--abstract-evaluation-stack-analysis) | Active — extended by A-80 and A-83 | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-38 | [Definite initialization across control flow](CONTROL-FLOW.md#a-38--definite-initialization-across-control-flow) | Active — extended by A-83 | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-39 | [Iterative method dataflow analysis](CONTROL-FLOW.md#a-39--iterative-method-dataflow-analysis) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-40 | [Shared instruction semantics](CONTROL-FLOW.md#a-40--shared-instruction-semantics) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-41 | [Production method analysis integration](CONTROL-FLOW.md#a-41--production-method-analysis-integration) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
@@ -95,7 +95,7 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-74 | [Static call lowering](LLVM-EMISSION.md#a-74--static-call-lowering) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
 | A-75 | [Method preparation and lowering isolation](LLVM-EMISSION.md#a-75--method-preparation-and-lowering-isolation) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
 | A-76 | [Explicit CLI assembly references](TOOLCHAIN.md#a-76--explicit-cli-assembly-references) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
-| A-77 | [Native call boundary verification](TESTING.md#a-77--native-call-boundary-verification) | Active | [TESTING.md](TESTING.md) |
+| A-77 | [Native call boundary verification](TESTING.md#a-77--native-call-boundary-verification) | Active — extended by A-86 | [TESTING.md](TESTING.md) |
 | A-78 | [Compositional CIL type representation](TYPE-SYSTEM.md#a-78--compositional-cil-type-representation) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
 | A-79 | [Target layout and native-sized representations](TYPE-SYSTEM.md#a-79--target-layout-and-native-sized-representations) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
 | A-80 | [Semantic analysis versus physical representation](TYPE-SYSTEM.md#a-80--semantic-analysis-versus-physical-representation) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |

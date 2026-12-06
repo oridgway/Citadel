@@ -101,3 +101,37 @@ Optimize the cost of verification, not away the verification itself.
 - Preserve A-03, A-12, A-13, A-16, A-22, A-63 through A-65 and A-74.
 
 Verify that Citadel correctly expresses native call semantics and ABI requirements, while leaving physical calling convention implementation to LLVM. Hardware execution will subsequently complement, rather than replace, existing automated verification.
+
+### A-86 — Native memory verification
+
+**Decision: Option C — Risk-based execution isolation.**
+
+- Extend existing verification infrastructure to verify native memory operations, address semantics and observable memory effects.
+- Preserve existing in-process native differential execution where execution risks do not justify isolation.
+- Execute potentially hazardous native memory tests within isolated child processes.
+- Isolate deterministic test batches rather than individual numerical comparisons.
+- Establish bounded execution time, reliable process termination, artifact cleanup and explicit crash or timeout reporting.
+- Preserve deterministic inputs, reproducible seeds and sufficient failure context to reproduce individual cases.
+- Verify observable memory contents alongside numerical return values.
+- Compare modified and unchanged memory regions, address relationships, pointer offsets and aliasing behaviour.
+- Use independently initialized reference and native memory buffers.
+- Use sentinel regions and protected memory boundaries where appropriate to detect unintended memory accesses.
+- Verify native integer widths, pointer representations, arithmetic, conversions, comparisons and address transport.
+- Verify indirect access widths, alignment, signedness, truncation and exact floating-point memory transport.
+- Verify direct and indirect storage identity, overlapping accesses and aliasing across method and assembly boundaries.
+- Verify ref, in and out contracts, reference bindings, reassignment, returns, readonly restrictions and supported lifetime semantics.
+- Verify explicit stack allocation sizes, alignment, storage behaviour and execution-sensitive placement.
+- Verify invalid or unsupported CIL through focused compilation-rejection tests.
+- Do not require defined runtime behaviour for violations of unsafe native memory contracts.
+- Independently verify child-process crash containment, timeout handling and failure reporting.
+- Do not treat process isolation as a security sandbox for arbitrary untrusted native code.
+- Retain independent Clang comparisons and Cortex-M7 object inspection for native memory and pointer ABI verification.
+- Distinguish native host execution, target code-generation inspection and physical target execution evidence.
+- Preserve all supported native optimization configurations and existing numerical comparison policies.
+- Preserve existing regression coverage, numerical iterations, deterministic seeds and independent test parallelism.
+- Measure isolation overhead and avoid speculative persistent workers, execution caches or scheduling infrastructure.
+- Do not introduce mandatory memory instrumentation or runtime safety machinery into generated applications.
+- Defer systematic physical target execution until completion of Milestone 10 under A-77.
+- Preserve A-03, A-12, A-13, A-16, A-53, A-63 through A-65, A-77 and A-81 through A-85.
+
+Verify native memory effects as rigorously as numerical results, while containing native execution failures without unnecessarily compromising verification performance or coverage.

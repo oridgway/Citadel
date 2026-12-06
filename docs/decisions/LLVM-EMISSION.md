@@ -229,3 +229,31 @@ Citadel expresses declared type semantics, evaluation representations and verifi
 - Preserve A-02, A-06, A-33, A-36, A-40, A-55, A-58 and A-72 through A-74.
 
 Semantic analysis establishes what a method means. Preparation establishes whether and how it can be represented for the selected target. Lowering emits that prepared representation.
+
+### A-82 — Addressable storage and aliasing
+
+**Decision: Option B — Extend the existing selective storage model.**
+
+- Retain memory-backed local variable storage using typed LLVM entry-block allocations.
+- Extend argument storage discovery to include both direct modification and address acquisition.
+- Determine ordinary local and argument storage requirements before body emission.
+- Preserve direct LLVM parameter representations where addressable or mutable argument storage is unnecessary.
+- Retain typed storage handles as distinct representations from ordinary pointer operands.
+- Introduce explicit typed address acquisition operations that preserve existing emitter ownership and operand validation guarantees.
+- Use shared typed indirect load and store operations for supported pointer and by-reference access.
+- Preserve a single underlying storage location for direct and indirect access to the same variable.
+- Preserve caller-provided storage identity when passing and returning references.
+- Distinguish modification of a reference binding from modification of its referenced value.
+- Represent mutable pointer and by-reference bindings through address-valued storage where required.
+- Permit multiple pointers and references to alias the same underlying storage, including aliases across method boundaries.
+- Do not introduce unjustified LLVM aliasing, capture, nullability, dereferenceability or memory-effect attributes.
+- Do not infer immutable underlying memory solely from C# readonly-reference semantics.
+- Track semantic address information only where required for initialization, access restrictions, reference lifetime or other correctness guarantees.
+- Delegate memory optimization, alias optimization, register promotion and SSA construction to LLVM.
+- Retain private cross-block evaluation transport storage independently of application-visible addressable storage.
+- Distinguish ordinary entry-block allocations from explicit execution-sensitive stack allocation operations.
+- Do not introduce a speculative generalized storage hierarchy or independent optimization-oriented alias analysis engine.
+- Preserve existing generated LLVM IR where addressable storage changes are unnecessary.
+- Preserve A-02, A-05, A-16, A-18, A-27, A-28, A-33, A-45 through A-47 and A-78 through A-81.
+
+Citadel preserves the identity, accessibility and semantics of underlying storage. LLVM remains responsible for optimizing its physical representation and memory accesses.

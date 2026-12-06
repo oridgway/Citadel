@@ -289,3 +289,37 @@ Approved architectural decisions. See [INDEX.md](INDEX.md) for status and naviga
 - Publish no partial successful program analysis following a validation failure.
 - Keep program analysis independent of LLVM emission, function handles, symbol mangling and target-specific ABI lowering.
 - Preserve A-02, A-36, A-41, A-61, A-62, A-68, A-69 and A-70.
+
+### A-83 — Definite initialization through indirect access
+
+**Decision: Option C — Focused semantic address and initialization tracking.**
+
+- Extend the existing iterative semantic analysis to establish initialization guarantees for supported indirect memory and by-reference operations.
+- Preserve existing direct local initialization guarantees and InitLocals semantics.
+- Track initialization of storage, validity of reference bindings and initialization of referenced storage independently.
+- Retain relevant semantic address origins through evaluation values, local bindings, reference reassignment and control-flow merges.
+- Keep address and initialization facts distinct from intrinsic semantic type identity.
+- Establish explicit initialization contracts for ref, in and out parameters.
+- Require initialized destinations for ref and in arguments.
+- Permit uninitialized destinations for out arguments.
+- Reject reads through output references before the required initialization is established.
+- Require every normal return to satisfy the initialization contract of each original output destination, independently of subsequent parameter reassignment.
+- Validate reachable methods against their declared reference contracts.
+- Consume declared reference contracts at call sites without recursively analyzing callee bodies.
+- Apply call-derived guarantees only within successfully validated complete reachable programs.
+- Merge initialization and address facts conservatively across control-flow paths.
+- Establish initialization of specific storage only where destination identity and complete initialization are justified.
+- Preserve valid initialization facts associated with reference bindings where their continued validity can be established.
+- Do not infer complete initialization from partial writes or ambiguous aliases.
+- Update or invalidate address facts appropriately when references are reassigned, address information is lost or indirect operations may modify bindings.
+- Preserve initialization guarantees for compiler-known storage through supported indirect accesses.
+- Leave initialization and validity of unknown unsafe native memory to the developer.
+- Do not treat zero-initialization of a managed by-reference binding as establishing a usable reference.
+- Do not introduce unconditional initialization where InitLocals is disabled.
+- Extend initialization tracking to aggregate storage when supported type categories require it.
+- Do not introduce mandatory runtime initialization checks, ownership tracking, exclusive borrowing or general-purpose memory safety analysis.
+- Delegate optimization-oriented alias analysis to LLVM.
+- Document conservative analysis restrictions and unsupported initialization patterns.
+- Preserve A-28, A-37 through A-40, A-51 through A-54 and A-78 through A-82.
+
+Citadel establishes the compile-time initialization guarantees required by supported language semantics without imposing a general-purpose native memory safety or ownership model.

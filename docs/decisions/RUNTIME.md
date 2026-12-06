@@ -55,3 +55,38 @@ Memory safety facilities should empower developers rather than restrict their ch
 - Do not pursue .NET library or runtime compatibility at the expense of predictability, resource usage or hardware control.
 
 Citadel aims to preserve the expressiveness of C# while providing the execution characteristics and developer control expected of a native systems-programming language.
+
+### A-84 — Native memory validity and alignment contracts
+
+**Decision: Option C — Conservative alignment with explicit CIL contracts.**
+
+- Preserve developer responsibility for the validity, accessibility, bounds and lifetime of unsafe native memory.
+- Preserve applicable CIL memory access and alignment contracts.
+- Permit null pointer construction, storage, transport and comparison without mandatory runtime checks.
+- Treat invalid dereferencing, expired storage access, out-of-bounds access and incompatible memory region access as violations of the native memory contract.
+- Reject statically established violations of supported semantic requirements where practical.
+- Preserve the memory access width and signedness semantics established by each supported CIL instruction.
+- Distinguish semantic memory access width from physical machine instructions and bus transactions.
+- Emit explicit LLVM alignment guarantees justified by storage layout, instruction contracts or established address information.
+- Use conservative alignment where stronger guarantees cannot legitimately be established.
+- Do not assume natural alignment solely from an unmanaged pointer's declared element type.
+- Preserve known alignment guarantees for compiler-owned storage and supported address calculations.
+- Support the CIL unaligned. prefix and its permitted alignment operands.
+- Validate prefix operands, applicable instructions, supported prefix combinations and control-flow integrity.
+- Do not silently discard memory access prefixes or emit stronger alignment guarantees than their contracts permit.
+- Permit intentional native memory reinterpretation without introducing unjustified type-based aliasing restrictions.
+- Do not introduce unjustified LLVM aliasing metadata, pointer attributes or arithmetic assumptions.
+- Delegate alignment optimization, memory access optimization and instruction selection to LLVM.
+- Respect target-specific instruction, memory region and processor configuration restrictions.
+- Do not infer volatile, atomic or hardware-specific semantics from numerical addresses or pointer types.
+- Defer volatile operations, atomicity and memory barriers to Milestone 9.
+- Do not introduce mandatory runtime null, alignment, bounds, allocation or lifetime checks.
+- Permit optional memory safety diagnostics and instrumentation under A-53.
+- Preserve valid memory operation semantics across all supported optimization configurations.
+- Do not introduce an independent general-purpose alignment inference or memory safety engine.
+- Preserve A-16, A-18 through A-22, A-27, A-51 through A-54 and A-78 through A-83.
+
+Citadel preserves explicit native memory contracts and communicates only justified guarantees to LLVM. Developers retain control over unsafe memory access without sacrificing the correctness of valid native programs.
+
+
+

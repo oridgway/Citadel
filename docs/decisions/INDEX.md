@@ -90,12 +90,24 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-69 | [Method reachability](CONTROL-FLOW.md#a-69--method-reachability) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-70 | [Deterministic dependency traversal](CONTROL-FLOW.md#a-70--deterministic-dependency-traversal) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
 | A-71 | [Completed program analysis](CONTROL-FLOW.md#a-71--completed-program-analysis) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
-| A-72 | Unified production program compilation | [TOOLCHAIN.md](TOOLCHAIN.md#a-72--unified-production-program-compilation) |
-| A-73 | Program function reservation and symbol identity | [LLVM-EMISSION.md](LLVM-EMISSION.md#a-73--program-function-reservation-and-symbol-identity) |
-| A-74 | Static call lowering | [LLVM-EMISSION.md](LLVM-EMISSION.md#a-74--static-call-lowering) |
-| A-75 | Method preparation and lowering isolation | [LLVM-EMISSION.md](LLVM-EMISSION.md#a-75--method-preparation-and-lowering-isolation) |
-| A-76 | Explicit CLI assembly references | [TOOLCHAIN.md](TOOLCHAIN.md#a-76--explicit-cli-assembly-references) |
-| A-77 | Native call boundary verification | [TESTING.md](TESTING.md#a-77--native-call-boundary-verification) |
+| A-72 | [Unified production program compilation](TOOLCHAIN.md#a-72--unified-production-program-compilation) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-73 | [Program function reservation and symbol identity](LLVM-EMISSION.md#a-73--program-function-reservation-and-symbol-identity) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-74 | [Static call lowering](LLVM-EMISSION.md#a-74--static-call-lowering) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-75 | [Method preparation and lowering isolation](LLVM-EMISSION.md#a-75--method-preparation-and-lowering-isolation) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-76 | [Explicit CLI assembly references](TOOLCHAIN.md#a-76--explicit-cli-assembly-references) | Active | [TOOLCHAIN.md](TOOLCHAIN.md) |
+| A-77 | [Native call boundary verification](TESTING.md#a-77--native-call-boundary-verification) | Active | [TESTING.md](TESTING.md) |
+| A-78 | [Compositional CIL type representation](TYPE-SYSTEM.md#a-78--compositional-cil-type-representation) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-79 | [Target layout and native-sized representations](TYPE-SYSTEM.md#a-79--target-layout-and-native-sized-representations) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-80 | [Semantic analysis versus physical representation](TYPE-SYSTEM.md#a-80--semantic-analysis-versus-physical-representation) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-81 | [Unmanaged pointers and managed by-reference types](TYPE-SYSTEM.md#a-81--unmanaged-pointers-and-managed-by-reference-types) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-82 | [Addressable storage and aliasing](LLVM-EMISSION.md#a-82--addressable-storage-and-aliasing) | Active | [LLVM-EMISSION.md](LLVM-EMISSION.md) |
+| A-83 | [Definite initialization through indirect access](CONTROL-FLOW.md#a-83--definite-initialization-through-indirect-access) | Active | [CONTROL-FLOW.md](CONTROL-FLOW.md) |
+| A-84 | [Native memory validity and alignment contracts](RUNTIME.md#a-84--native-memory-validity-and-alignment-contracts) | Active | [RUNTIME.md](RUNTIME.md) |
+| A-85 | [Pointer conversions and arithmetic](TYPE-SYSTEM.md#a-85--pointer-conversions-and-arithmetic) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-86 | [Native memory verification](TESTING.md#a-86--native-memory-verification) | Active | [TESTING.md](TESTING.md) |
+| A-87 | [Reference lifetime, escape and readonly semantics](TYPE-SYSTEM.md#a-87--reference-lifetime-escape-and-readonly-semantics) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+| A-88 | [Explicit stack allocation and size operations](TYPE-SYSTEM.md#a-88--explicit-stack-allocation-and-size-operations) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
+
 
 ## Historical initial milestone scope
 

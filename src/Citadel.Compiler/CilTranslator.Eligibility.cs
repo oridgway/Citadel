@@ -27,12 +27,12 @@ public sealed partial class CilTranslator
                 {
                     bool unsigned = code == Code.Conv_R_Un;
                     Code precision = unsigned ? block.Instructions[index + 1].OpCode.Code : code;
-                    if (!CilTranslator.ValidateFloatingTarget(analysis.Method, instruction, input, CilInstructionSemantics.FloatingConversionResult(precision).Representation, unsigned, target, diagnostics))
+                    if (!CilTranslator.ValidateFloatingTarget(analysis.Method, instruction, input, CilTypeMapper.GetEvaluationRepresentation(CilInstructionSemantics.FloatingConversionResult(precision)), unsigned, target, diagnostics))
                     {
                         return false;
                     }
                 }
-                else if (input.Category == CilStackType.Float)
+                else if (CilInstructionSemantics.IsFloatingPoint(input))
                 {
                     LlvmType destination = code == Code.Conv_I1 || code == Code.Conv_U1 ? LlvmType.I8
                         : code == Code.Conv_I2 || code == Code.Conv_U2 ? LlvmType.I16
@@ -52,7 +52,7 @@ public sealed partial class CilTranslator
     private static bool ValidateFloatingTarget(MethodDefinition method, Instruction instruction, CilEvaluationType input, LlvmType destination, bool unsigned, TargetConfiguration target, DiagnosticCollection diagnostics)
     {
         bool integer = CilInstructionSemantics.IsInteger(input);
-        bool identity = input.Category == CilStackType.Float && input.Representation == destination;
+        bool identity = CilInstructionSemantics.IsFloatingPoint(input) && CilTypeMapper.GetEvaluationRepresentation(input) == destination;
         bool x64 = target.TargetTriple == "x86_64-unknown-linux-gnu";
         bool cortexM7 = target.TargetTriple == "thumbv7em-none-eabihf" && target.CpuName == "cortex-m7";
         if (!identity && (!x64 && !cortexM7))
@@ -81,8 +81,8 @@ public sealed partial class CilTranslator
 
         if (cortexM7 && destination == LlvmType.I64)
         {
-            string helper = "__aeabi_" + (input.Representation == LlvmType.Float ? "f" : "d") + (signed ? "2lz" : "2ulz");
-            return CilTranslator.Fail(method, diagnostics, "CIL015", $"Saturating {LlvmEmitter.FormatType(input.Representation)}-to-{(signed ? "signed" : "unsigned")} i64 conversion requires unsupported runtime helper '{helper}' on Cortex-M7.", instruction);
+            string helper = "__aeabi_" + (CilTypeMapper.GetEvaluationRepresentation(input) == LlvmType.Float ? "f" : "d") + (signed ? "2lz" : "2ulz");
+            return CilTranslator.Fail(method, diagnostics, "CIL015", $"Saturating {LlvmEmitter.FormatType(CilTypeMapper.GetEvaluationRepresentation(input))}-to-{(signed ? "signed" : "unsigned")} i64 conversion requires unsupported runtime helper '{helper}' on Cortex-M7.", instruction);
         }
 
         return true;

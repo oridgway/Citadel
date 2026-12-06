@@ -46,21 +46,21 @@ public sealed class BranchReturnTests
         MethodDefinition method = BranchCases.AddNarrowReturn(fixture.Assembly.MainModule, type);
         using NativeModule module = new NativeCompiler().Compile(fixture.Save(), "Example.Branches::" + method.Name, optimization);
         Func<int, int, int> function;
-        switch (type)
+        switch (type.Kind)
         {
-            case CilType.Boolean:
+            case CilTypeKind.Boolean:
                 Boolean boolean = module.GetFunction<Boolean>();
                 function = (a, b) => boolean(a, b) ? 1 : 0;
                 break;
-            case CilType.Int8:
+            case CilTypeKind.Int8:
                 SignedByte signedByte = module.GetFunction<SignedByte>();
                 function = (a, b) => signedByte(a, b);
                 break;
-            case CilType.UInt8:
+            case CilTypeKind.UInt8:
                 UnsignedByte unsignedByte = module.GetFunction<UnsignedByte>();
                 function = (a, b) => unsignedByte(a, b);
                 break;
-            case CilType.Int16:
+            case CilTypeKind.Int16:
                 SignedShort signedShort = module.GetFunction<SignedShort>();
                 function = (a, b) => signedShort(a, b);
                 break;
@@ -77,12 +77,12 @@ public sealed class BranchReturnTests
             {
                 int selected = condition == 0 ? unchecked(-value) : value;
                 int expected;
-                switch (type)
+                switch (type.Kind)
                 {
-                    case CilType.Boolean: expected = selected != 0 ? 1 : 0; break;
-                    case CilType.Int8: expected = unchecked((sbyte)selected); break;
-                    case CilType.UInt8: expected = unchecked((byte)selected); break;
-                    case CilType.Int16: expected = unchecked((short)selected); break;
+                    case CilTypeKind.Boolean: expected = selected != 0 ? 1 : 0; break;
+                    case CilTypeKind.Int8: expected = unchecked((sbyte)selected); break;
+                    case CilTypeKind.UInt8: expected = unchecked((byte)selected); break;
+                    case CilTypeKind.Int16: expected = unchecked((short)selected); break;
                     default: expected = unchecked((ushort)selected); break;
                 }
 

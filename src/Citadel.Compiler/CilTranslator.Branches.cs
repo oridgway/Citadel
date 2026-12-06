@@ -44,12 +44,12 @@ public sealed partial class CilTranslator
 
         CilStackValue right = stack.Pop();
         CilStackValue left = stack.Pop();
-        if (!CilInstructionSemantics.Compatible(CilInstructionSemantics.GetType(left), CilInstructionSemantics.GetType(right)))
+        if (!CilInstructionSemantics.Compatible(left.Type, right.Type))
         {
             throw new InvalidOperationException("Analyzed branch operand types must match.");
         }
 
-        bool integer = CilInstructionSemantics.IsInteger(CilInstructionSemantics.GetType(left));
+        bool integer = CilInstructionSemantics.IsInteger(left.Type);
         LlvmValue comparison;
         switch (code)
         {

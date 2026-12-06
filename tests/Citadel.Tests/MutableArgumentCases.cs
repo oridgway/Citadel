@@ -8,7 +8,7 @@ internal static class MutableArgumentCases
 {
     public static IEnumerable<string> Names()
     {
-        foreach (CilType type in Enum.GetValues<CilType>().Where(type => type != CilType.Void))
+        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
         {
             yield return "Mutate" + type;
         }
@@ -50,7 +50,7 @@ internal static class MutableArgumentCases
                 method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_R8, 2.0));
             }
 
-            LocalVariableCases.Append(method, category == CilStackType.Float ? OpCodes.Mul : OpCodes.Add);
+            LocalVariableCases.Append(method, (category == CilStackType.Float32 || category == CilStackType.Float64) ? OpCodes.Mul : OpCodes.Add);
         }
 
         method.Body.Instructions.Add(Instruction.Create(store, method.Parameters[0]));
@@ -60,7 +60,7 @@ internal static class MutableArgumentCases
 
     public static void AddAll(ModuleDefinition module)
     {
-        foreach (CilType type in Enum.GetValues<CilType>().Where(type => type != CilType.Void))
+        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
         {
             MutableArgumentCases.AddPrimitive(module, type);
         }

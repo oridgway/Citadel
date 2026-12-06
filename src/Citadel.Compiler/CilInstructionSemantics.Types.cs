@@ -5,14 +5,14 @@ namespace Citadel.Compiler;
 
 internal static partial class CilInstructionSemantics
 {
-    internal static CilEvaluationType GetType(CilStackValue value)
-    {
-        return new CilEvaluationType(value.Type, value.Value.Type);
-    }
-
     internal static bool IsInteger(CilEvaluationType type)
     {
         return type.Category == CilStackType.Int32 || type.Category == CilStackType.Int64;
+    }
+
+    internal static bool IsFloatingPoint(CilEvaluationType type)
+    {
+        return type.Category == CilStackType.Float32 || type.Category == CilStackType.Float64;
     }
 
     internal static bool Compatible(CilEvaluationType left, CilEvaluationType right, bool integerOnly = false)
@@ -22,12 +22,14 @@ internal static partial class CilInstructionSemantics
 
     internal static bool SupportsDivision(CilEvaluationType type)
     {
-        return type.Category == CilStackType.Float;
+        return CilInstructionSemantics.IsFloatingPoint(type);
     }
 
     internal static bool ValidUnary(Code code, CilEvaluationType type)
     {
-        return code == Code.Neg || (code == Code.Not && CilInstructionSemantics.IsInteger(type));
+        return CilInstructionSemantics.IsInteger(type)
+            ? code == Code.Neg || code == Code.Not
+            : code == Code.Neg && CilInstructionSemantics.IsFloatingPoint(type);
     }
 
     internal static bool ValidShift(CilEvaluationType value, CilEvaluationType count)
@@ -42,7 +44,7 @@ internal static partial class CilInstructionSemantics
 
     internal static bool CanConvertToFloat(CilEvaluationType input, bool unsigned)
     {
-        return CilInstructionSemantics.IsInteger(input) || (!unsigned && input.Category == CilStackType.Float);
+        return CilInstructionSemantics.IsInteger(input) || (!unsigned && CilInstructionSemantics.IsFloatingPoint(input));
     }
 
     internal static CilEvaluationType IntegerConversionResult(Code code)
@@ -51,14 +53,14 @@ internal static partial class CilInstructionSemantics
         {
             case Code.Conv_I8:
             case Code.Conv_U8:
-                return new CilEvaluationType(CilStackType.Int64, LlvmType.I64);
+                return new CilEvaluationType(CilStackType.Int64);
             case Code.Conv_I1:
             case Code.Conv_U1:
             case Code.Conv_I2:
             case Code.Conv_U2:
             case Code.Conv_I4:
             case Code.Conv_U4:
-                return new CilEvaluationType(CilStackType.Int32, LlvmType.I32);
+                return new CilEvaluationType(CilStackType.Int32);
             default:
                 throw new ArgumentOutOfRangeException(nameof(code));
         }
@@ -69,9 +71,9 @@ internal static partial class CilInstructionSemantics
         switch (code)
         {
             case Code.Conv_R4:
-                return new CilEvaluationType(CilStackType.Float, LlvmType.Float);
+                return new CilEvaluationType(CilStackType.Float32);
             case Code.Conv_R8:
-                return new CilEvaluationType(CilStackType.Float, LlvmType.Double);
+                return new CilEvaluationType(CilStackType.Float64);
             default:
                 throw new ArgumentOutOfRangeException(nameof(code));
         }

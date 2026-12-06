@@ -40,7 +40,7 @@ public sealed partial class CilTranslator
         LlvmValue[] arguments = new LlvmValue[call.ParameterTypes.Count];
         for (int index = arguments.Length - 1; index >= 0; index--)
         {
-            if (stack.Count == 0 || !CilInstructionSemantics.MatchesDeclared(CilInstructionSemantics.GetType(stack.Peek()), call.ParameterTypes[index]))
+            if (stack.Count == 0 || !CilInstructionSemantics.MatchesDeclared(stack.Peek().Type, call.ParameterTypes[index]))
             {
                 throw new InvalidOperationException("Concrete call arguments disagree with completed analysis.");
             }

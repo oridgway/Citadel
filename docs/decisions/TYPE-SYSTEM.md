@@ -171,6 +171,14 @@ Semantic analysis establishes what evaluation values represent and which operati
 
 Milestone 7 establishes the native memory and reference foundations of Citadel comprehensively for supported types. Subsequent milestones extend these mechanisms to newly supported type categories rather than reimplementing fundamental pointer and reference semantics.
 
+**Supplementary policy — Typed native memory operations**
+
+- Support CIL ldobj, stobj and initobj for supported primitive, native-sized integer and unmanaged pointer types.
+- Preserve declared type compatibility, storage representation, initialization and applicable alignment requirements.
+- Reuse established typed indirect memory infrastructure.
+- Do not introduce aggregate layout, object allocation or managed object semantics solely to support these instructions.
+- Extend typed memory operations to additional supported type categories in subsequent milestones.
+
 ### A-85 — Pointer conversions and arithmetic
 
 **Decision: Option C — Semantic operation-driven representation.**

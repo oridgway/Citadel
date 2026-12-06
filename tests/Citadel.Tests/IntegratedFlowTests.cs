@@ -111,7 +111,7 @@ public sealed class IntegratedFlowTests
             string[] lines = body.Split('\n', StringSplitOptions.RemoveEmptyEntries);
             for (int position = 0; position < slots[block].Length; position++)
             {
-                string representation = LlvmEmitter.FormatType(analysis.IncomingStates[block.Index]!.Stack[position].Representation);
+                string representation = LlvmEmitter.FormatType(CilTypeMapper.GetEvaluationRepresentation(analysis.IncomingStates[block.Index]!.Stack[position]));
                 Assert.Contains(" = load " + representation + ", ptr %local" + slots[block][position], lines[position]);
             }
 

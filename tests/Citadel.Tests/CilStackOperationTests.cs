@@ -7,16 +7,17 @@ namespace Citadel.Tests;
 public sealed class CilStackOperationTests
 {
     [Theory]
-    [InlineData(CilType.Int32, false)]
-    [InlineData(CilType.Int64, false)]
-    [InlineData(CilType.Float32, false)]
-    [InlineData(CilType.Float64, false)]
-    [InlineData(CilType.Int32, true)]
-    [InlineData(CilType.Int64, true)]
-    [InlineData(CilType.Float32, true)]
-    [InlineData(CilType.Float64, true)]
-    public void ReusesConstantsAndArgumentsWithNoExtraLlvmInstructions(CilType type, bool constant)
+    [InlineData(CilTypeKind.Int32, false)]
+    [InlineData(CilTypeKind.Int64, false)]
+    [InlineData(CilTypeKind.Float32, false)]
+    [InlineData(CilTypeKind.Float64, false)]
+    [InlineData(CilTypeKind.Int32, true)]
+    [InlineData(CilTypeKind.Int64, true)]
+    [InlineData(CilTypeKind.Float32, true)]
+    [InlineData(CilTypeKind.Float64, true)]
+    public void ReusesConstantsAndArgumentsWithNoExtraLlvmInstructions(CilTypeKind typeKind, bool constant)
     {
+        CilType type = new CilType(typeKind);
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         ModuleDefinition module = fixture.Assembly.MainModule;
         TypeReference declared = LocalVariableCases.Type(module, type);
@@ -24,18 +25,18 @@ public sealed class CilStackOperationTests
         method.Body.MaxStackSize = 4;
         if (constant)
         {
-            switch (type)
+            switch (type.Kind)
             {
-                case CilType.Int32:
+                case CilTypeKind.Int32:
                     method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_I4, int.MinValue));
                     break;
-                case CilType.Int64:
+                case CilTypeKind.Int64:
                     method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_I8, long.MinValue));
                     break;
-                case CilType.Float32:
+                case CilTypeKind.Float32:
                     method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_R4, -0.0f));
                     break;
-                case CilType.Float64:
+                case CilTypeKind.Float64:
                     method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_R8, -0.0));
                     break;
             }

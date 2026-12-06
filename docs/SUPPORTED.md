@@ -1,6 +1,6 @@
 # Citadel — Supported features
 
-This is the authoritative production capability description through Milestone 6.7. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
+This is the authoritative production capability description through Milestone 6.7, with internal semantic type representations refactored in Milestone 7.1. Citadel supports a subset of ECMA-335 CIL, not general C#/.NET compatibility. Source expressions are accepted according to their actual compiled CIL. [Architecture](ARCHITECTURE.md) explains implementation; [milestone reports](ROADMAP.md#implementation-and-verification-history) retain historical evidence and earlier limitations.
 
 ## Method forms and types
 
@@ -13,11 +13,11 @@ Compilation selects one root entry and emits its structurally reachable program 
 | Int16, UInt16, Char | Int32 / I32 | I16 |
 | Int32, UInt32 | Int32 / I32 | I32 |
 | Int64, UInt64 | Int64 / I64 | I64 |
-| Single | Float / Float | binary32 |
-| Double | Float / Double | binary64 |
+| Single | Float32 / Float | binary32 |
+| Double | Float64 / Double | binary64 |
 | Void | No evaluation value | Return type only |
 
-Signatures can mix these types. Arithmetic/merge compatibility requires matching evaluation categories and representations; no implicit precision/width conversions reconcile mismatches. Primitive metadata is recognized explicitly, without substituting lookalike names. Byrefs, pointers, native integers, enums, structures, arrays and reference types are unsupported.
+Signatures can mix these types. Arithmetic/merge compatibility requires matching complete semantic evaluation types; no implicit precision/width conversions reconcile mismatches. Primitive metadata is recognized explicitly, without substituting lookalike names. Byrefs, pointers, native integers, enums, structures, arrays and reference types are unsupported.
 
 ## Instructions
 
@@ -52,7 +52,7 @@ Fixed-width integer conversions explicitly truncate or extend according to the o
 
 ## Floating-point semantics and conversions
 
-Single arithmetic evaluates in IEEE-754 binary32 and Double in binary64, without implicit promotion, fast-math, reassociation or implicit fusion (A-11, A-21). Arithmetic requires equal representations. Floating division is supported; floating remainder is rejected because its runtime support policy is unresolved.
+Single uses the Float32 semantic evaluation category and IEEE-754 binary32 arithmetic; Double uses Float64 and binary64, without implicit promotion, fast-math, reassociation or implicit fusion (A-11, A-21). Arithmetic requires equal representations. Floating division is supported; floating remainder is rejected because its runtime support policy is unresolved.
 
 Signed integer-to-floating conversions and explicit Single/Double changes use the requested destination precision. Unsigned conversion uses the explicit adjacent same-block conv.r.un plus conv.r4/r8 sequence (A-26); cross-block value transport does not broaden that sequence rule. Ambiguous/unsupported sequences are diagnosed.
 

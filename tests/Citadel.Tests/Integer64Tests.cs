@@ -166,14 +166,14 @@ public sealed class Integer64Tests
     public void StackValuesAndSymbolsRetainRepresentationAndDeclaredIdentitySeparately()
     {
         LlvmValue integer = new LlvmValue(LlvmType.I64, "-9223372036854775808");
-        CilStackValue value = new CilStackValue(CilStackType.Int64, integer);
-        Assert.Equal(CilStackType.Int64, value.Type);
+        CilStackValue value = new CilStackValue(new CilEvaluationType(CilStackType.Int64), integer);
+        Assert.Equal(CilStackType.Int64, value.Type.Category);
         Assert.Equal(LlvmType.I64, value.Value.Type);
-        Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Int64, default(LlvmValue)));
-        Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Int64, new LlvmValue(LlvmType.I32, "0")));
-        Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Int64, LlvmEmitter.FloatConstant(0.0f)));
-        Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Int32, integer));
-        Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Float, integer));
+        Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Int64), default(LlvmValue)));
+        Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Int64), new LlvmValue(LlvmType.I32, "0")));
+        Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Int64), LlvmEmitter.FloatConstant(0.0f)));
+        Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Int32), integer));
+        Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Float32), integer));
         Assert.Throws<InvalidOperationException>(() => default(CilStackValue).Value);
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         ModuleDefinition module = fixture.Assembly.MainModule;

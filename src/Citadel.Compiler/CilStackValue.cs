@@ -1,12 +1,12 @@
 namespace Citadel.Compiler;
 
-/// <summary>A CIL evaluation category paired with its current LLVM representation.</summary>
+/// <summary>A complete semantic evaluation type paired with its concrete LLVM operand.</summary>
 public readonly struct CilStackValue
 {
-    private readonly CilStackType type;
+    private readonly CilEvaluationType type;
     private readonly LlvmValue value;
 
-    public CilStackValue(CilStackType type, LlvmValue value)
+    public CilStackValue(CilEvaluationType type, LlvmValue value)
     {
         if (!CilStackValue.IsValid(type, value))
         {
@@ -17,7 +17,7 @@ public readonly struct CilStackValue
         this.value = value;
     }
 
-    public CilStackType Type
+    public CilEvaluationType Type
     {
         get
         {
@@ -35,11 +35,12 @@ public readonly struct CilStackValue
         }
     }
 
-    private static bool IsValid(CilStackType type, LlvmValue value)
+    private static bool IsValid(CilEvaluationType type, LlvmValue value)
     {
         // Operand syntax and local SSA ownership remain the emitter's concern.
-        return !string.IsNullOrWhiteSpace(value.Operand)
-            && CilEvaluationType.IsValid(type, value.Type);
+        return type.IsInitialized
+            && !string.IsNullOrWhiteSpace(value.Operand)
+            && CilTypeMapper.GetEvaluationRepresentation(type) == value.Type;
     }
 
     private void Validate()

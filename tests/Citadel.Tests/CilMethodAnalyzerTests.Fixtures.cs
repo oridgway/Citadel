@@ -106,7 +106,7 @@ public sealed partial class CilMethodAnalyzerTests
 
     private static string StackText(CilAnalysisState? state)
     {
-        return state == null ? "unreachable" : string.Join(",", state.Stack.Select(type => type.Category + "/" + type.Representation));
+        return state == null ? "unreachable" : string.Join(",", state.Stack.Select(type => type.Category + "/" + CilTypeMapper.GetEvaluationRepresentation(type)));
     }
 
     private static string LocalText(CilAnalysisState? state)

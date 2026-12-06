@@ -11,8 +11,8 @@ public sealed class CilStackValueTests
     [InlineData("0")]
     public void PreservesIntegerRepresentationWithoutAddingSignedness(string operand)
     {
-        CilStackValue value = new CilStackValue(CilStackType.Int32, new LlvmValue(LlvmType.I32, operand));
-        Assert.Equal(CilStackType.Int32, value.Type);
+        CilStackValue value = new CilStackValue(new CilEvaluationType(CilStackType.Int32), new LlvmValue(LlvmType.I32, operand));
+        Assert.Equal(CilStackType.Int32, value.Type.Category);
         Assert.Equal(LlvmType.I32, value.Value.Type);
         Assert.Equal(operand, value.Value.Operand);
     }
@@ -22,8 +22,8 @@ public sealed class CilStackValueTests
     public void PreservesExactFloatRepresentationsIncludingNanPayloads(uint bits, string encoding)
     {
         LlvmValue constant = LlvmEmitter.FloatConstant(BitConverter.Int32BitsToSingle(unchecked((int)bits)));
-        CilStackValue value = new CilStackValue(CilStackType.Float, constant);
-        Assert.Equal(CilStackType.Float, value.Type);
+        CilStackValue value = new CilStackValue(new CilEvaluationType(CilStackType.Float32), constant);
+        Assert.Equal(CilStackType.Float32, value.Type.Category);
         Assert.Equal(LlvmType.Float, value.Value.Type);
         Assert.Equal(encoding, value.Value.Operand);
     }
@@ -33,11 +33,11 @@ public sealed class CilStackValueTests
     {
         LlvmEmitter emitter = new LlvmEmitter(new TargetConfiguration("x86_64-unknown-linux-gnu", "x86-64"));
         emitter.BeginFunction("Value", LlvmType.Float, LlvmType.Float, LlvmType.I32);
-        CilStackValue single = new CilStackValue(CilStackType.Float, emitter.GetParameter(0));
-        CilStackValue integer = new CilStackValue(CilStackType.Int32, emitter.GetParameter(1));
+        CilStackValue single = new CilStackValue(new CilEvaluationType(CilStackType.Float32), emitter.GetParameter(0));
+        CilStackValue integer = new CilStackValue(new CilEvaluationType(CilStackType.Int32), emitter.GetParameter(1));
         Assert.Equal("%arg0", single.Value.Operand);
         Assert.Equal("%arg1", integer.Value.Operand);
-        CilStackValue undefined = new CilStackValue(CilStackType.Float, new LlvmValue(LlvmType.Float, "%undefined"));
+        CilStackValue undefined = new CilStackValue(new CilEvaluationType(CilStackType.Float32), new LlvmValue(LlvmType.Float, "%undefined"));
         Assert.Throws<ArgumentException>(() => emitter.Return(undefined.Value));
         emitter.Return(single.Value);
         emitter.EndFunction();
@@ -48,17 +48,17 @@ public sealed class CilStackValueTests
     {
         LlvmValue integer = new LlvmValue(LlvmType.I32, "1");
         LlvmValue single = LlvmEmitter.FloatConstant(1.0f);
-        Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Int32, single));
-        Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Float, integer));
-        foreach (CilStackType type in new CilStackType[] { CilStackType.Int32, CilStackType.Float, (CilStackType)(-1), (CilStackType)3 })
+        Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Int32), single));
+        Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Float32), integer));
+        foreach (CilStackType type in new CilStackType[] { CilStackType.Int32, CilStackType.Float32, (CilStackType)(-1), (CilStackType)99 })
         {
-            Assert.Throws<ArgumentException>(() => new CilStackValue(type, default(LlvmValue)));
+            Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(type), default(LlvmValue)));
         }
 
-        foreach (CilStackType type in new CilStackType[] { (CilStackType)(-1), (CilStackType)3 })
+        foreach (CilStackType type in new CilStackType[] { (CilStackType)(-1), (CilStackType)99 })
         {
-            Assert.Throws<ArgumentException>(() => new CilStackValue(type, integer));
-            Assert.Throws<ArgumentException>(() => new CilStackValue(type, single));
+            Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(type), integer));
+            Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(type), single));
         }
 
         Assert.DoesNotContain("Void", Enum.GetNames<CilStackType>());
@@ -75,6 +75,6 @@ public sealed class CilStackValueTests
         Stack<CilStackValue> stack = new Stack<CilStackValue>();
         stack.Push(value);
         Assert.Throws<InvalidOperationException>(() => stack.Peek().Type);
-        Assert.Throws<InvalidOperationException>(() => new CilStackValue(CilStackType.Int32, stack.Pop().Value));
+        Assert.Throws<InvalidOperationException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Int32), stack.Pop().Value));
     }
 }

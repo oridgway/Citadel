@@ -53,17 +53,19 @@ public sealed partial class CilMethodAnalyzerTests
     }
 
     [Theory]
-    [InlineData(CilType.Int32, CilType.UInt8, true)]
-    [InlineData(CilType.Int8, CilType.UInt16, true)]
-    [InlineData(CilType.Boolean, CilType.Char, true)]
-    [InlineData(CilType.Int64, CilType.UInt64, true)]
-    [InlineData(CilType.Float32, CilType.Float32, true)]
-    [InlineData(CilType.Float64, CilType.Float64, true)]
-    [InlineData(CilType.Int32, CilType.Int64, false)]
-    [InlineData(CilType.Int32, CilType.Float32, false)]
-    [InlineData(CilType.Float32, CilType.Float64, false)]
-    public void NonemptyMergeRequiresExactEvaluationTypes(CilType left, CilType right, bool valid)
+    [InlineData(CilTypeKind.Int32, CilTypeKind.UInt8, true)]
+    [InlineData(CilTypeKind.Int8, CilTypeKind.UInt16, true)]
+    [InlineData(CilTypeKind.Boolean, CilTypeKind.Char, true)]
+    [InlineData(CilTypeKind.Int64, CilTypeKind.UInt64, true)]
+    [InlineData(CilTypeKind.Float32, CilTypeKind.Float32, true)]
+    [InlineData(CilTypeKind.Float64, CilTypeKind.Float64, true)]
+    [InlineData(CilTypeKind.Int32, CilTypeKind.Int64, false)]
+    [InlineData(CilTypeKind.Int32, CilTypeKind.Float32, false)]
+    [InlineData(CilTypeKind.Float32, CilTypeKind.Float64, false)]
+    public void NonemptyMergeRequiresExactEvaluationTypes(CilTypeKind leftKind, CilTypeKind rightKind, bool valid)
     {
+        CilType left = new CilType(leftKind);
+        CilType right = new CilType(rightKind);
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         MethodDefinition method = CilMethodAnalyzerTests.Empty(fixture);
         method.Parameters[0].ParameterType = LocalVariableCases.Type(method.Module, left);
@@ -101,7 +103,7 @@ public sealed partial class CilMethodAnalyzerTests
         method.Body.Instructions.Add(target);
         LocalVariableCases.Append(method, OpCodes.Ret);
         CilMethodAnalysis result = CilMethodAnalyzerTests.Analyze(method);
-        Assert.Equal(new LlvmType[] { LlvmType.I32, LlvmType.Double }, result.OutgoingStates[0]!.Stack.Select(type => type.Representation));
+        Assert.Equal(new LlvmType[] { LlvmType.I32, LlvmType.Double }, result.OutgoingStates[0]!.Stack.Select(type => CilTypeMapper.GetEvaluationRepresentation(type)));
         Assert.Equal(result.OutgoingStates[0]!.Stack, result.IncomingStates[2]!.Stack);
         Assert.Equal(result.IncomingStates[1]!.Stack, result.OutgoingStates[1]!.Stack);
     }

@@ -1,6 +1,6 @@
 # Milestone 7.0 — Detailed characterization evidence
 
-Status: findings prepared for maintainer review; **not accepted or complete**. Investigation dated 6 December 2026. Production capability remains the Milestone 6.7 subset. No decision is superseded here.
+Status: reviewed and accepted, as confirmed in the Milestone 7.1 implementation request. Investigation dated 6 December 2026. The original experimental evidence and recommendations below are retained as characterization history; A-81/A-84/A-87 supplements and A-89/A-90 now govern the architectural closure. Acceptance does not establish production native-memory functionality.
 
 ## Reproduction and evidence boundaries
 

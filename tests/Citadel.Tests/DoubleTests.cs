@@ -8,18 +8,18 @@ namespace Citadel.Tests;
 public sealed class DoubleTests
 {
     [Fact]
-    public void FloatCategoryRetainsActualPrecisionAndRejectsInvalidValues()
+    public void Float64SemanticTypeRetainsPrecisionAndRejectsInvalidValues()
     {
-        CilStackValue value = new CilStackValue(CilStackType.Float, LlvmEmitter.DoubleConstant(1.5));
-        Assert.Equal(CilStackType.Float, value.Type);
+        CilStackValue value = new CilStackValue(new CilEvaluationType(CilStackType.Float64), LlvmEmitter.DoubleConstant(1.5));
+        Assert.Equal(CilStackType.Float64, value.Type.Category);
         Assert.Equal(LlvmType.Double, value.Value.Type);
         foreach (CilStackType category in new CilStackType[] { CilStackType.Int32, CilStackType.Int64 })
         {
-            Assert.Throws<ArgumentException>(() => new CilStackValue(category, value.Value));
+            Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(category), value.Value));
         }
 
-        Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Float, default(LlvmValue)));
-        Assert.Throws<ArgumentException>(() => new CilStackValue(CilStackType.Float, new LlvmValue(LlvmType.I64, "0")));
+        Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Float64), default(LlvmValue)));
+        Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(CilStackType.Float64), new LlvmValue(LlvmType.I64, "0")));
         Assert.Throws<InvalidOperationException>(() => default(CilStackValue).Value);
     }
 

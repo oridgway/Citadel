@@ -8,31 +8,31 @@ internal static class LocalVariableCases
 {
     public static TypeReference Type(ModuleDefinition module, CilType type)
     {
-        switch (type)
+        switch (type.Kind)
         {
-            case CilType.Boolean:
+            case CilTypeKind.Boolean:
                 return module.TypeSystem.Boolean;
-            case CilType.Int8:
+            case CilTypeKind.Int8:
                 return module.TypeSystem.SByte;
-            case CilType.UInt8:
+            case CilTypeKind.UInt8:
                 return module.TypeSystem.Byte;
-            case CilType.Int16:
+            case CilTypeKind.Int16:
                 return module.TypeSystem.Int16;
-            case CilType.UInt16:
+            case CilTypeKind.UInt16:
                 return module.TypeSystem.UInt16;
-            case CilType.Char:
+            case CilTypeKind.Char:
                 return module.TypeSystem.Char;
-            case CilType.Int32:
+            case CilTypeKind.Int32:
                 return module.TypeSystem.Int32;
-            case CilType.UInt32:
+            case CilTypeKind.UInt32:
                 return module.TypeSystem.UInt32;
-            case CilType.Int64:
+            case CilTypeKind.Int64:
                 return module.TypeSystem.Int64;
-            case CilType.UInt64:
+            case CilTypeKind.UInt64:
                 return module.TypeSystem.UInt64;
-            case CilType.Float32:
+            case CilTypeKind.Float32:
                 return module.TypeSystem.Single;
-            case CilType.Float64:
+            case CilTypeKind.Float64:
                 return module.TypeSystem.Double;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type));
@@ -71,7 +71,7 @@ internal static class LocalVariableCases
                     method.Body.Instructions.Add(Instruction.Create(OpCodes.Ldc_R8, 2.0));
                 }
 
-                LocalVariableCases.Append(method, category == CilStackType.Float ? OpCodes.Mul : OpCodes.Add, OpCodes.Stloc_0, OpCodes.Ldloc_0, OpCodes.Ldloc_1, OpCodes.Add, OpCodes.Stloc_1);
+                LocalVariableCases.Append(method, (category == CilStackType.Float32 || category == CilStackType.Float64) ? OpCodes.Mul : OpCodes.Add, OpCodes.Stloc_0, OpCodes.Ldloc_0, OpCodes.Ldloc_1, OpCodes.Add, OpCodes.Stloc_1);
             }
         }
 
@@ -81,7 +81,7 @@ internal static class LocalVariableCases
 
     public static void AddAll(ModuleDefinition module)
     {
-        foreach (CilType type in Enum.GetValues<CilType>().Where(type => type != CilType.Void))
+        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
         {
             LocalVariableCases.Add(module, type);
             LocalVariableCases.Add(module, type, true);

@@ -1,6 +1,6 @@
 # Citadel — Architecture
 
-This document describes the implementation through Milestone 6.7. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
+This document describes the implementation through Milestone 7.1 (awaiting architectural review), with the production language subset unchanged from 6.7. [AGENTS.md](../AGENTS.md) governs architectural policy; [supported features](SUPPORTED.md) defines production capabilities. A-48 through A-50 are implemented through typed switch lowering and verification of ordinary cyclic graphs.
 
 ## Purpose and philosophy
 
@@ -81,15 +81,19 @@ Declared, evaluated, stored and ABI types remain distinct (A-18 through A-22):
 
 | Representation | Role |
 |---|---|
-| CilType | Declared primitive type and signedness |
-| CilStackType | Int32, Int64 or Float evaluation category |
-| CilEvaluationType | Abstract evaluation category plus exact LLVM representation |
+| CilType / CilTypeKind | Sealed immutable declared semantic descriptor / explicit semantic kind |
+| CilStackType | Target-independent Int32, Int64, Float32 or Float64 evaluation category |
+| CilEvaluationType | Immutable initialized semantic evaluation type, without LLVM representation fields |
 | LlvmType | Native LLVM representation, including I1 comparison results |
-| CilStackValue | Immutable evaluation category and concrete LlvmValue operand |
+| CilStackValue | Complete CilEvaluationType and matching concrete LlvmValue operand |
 | LlvmSignatureType | ABI representation and extension attributes |
 | LlvmLocal | Typed function-owned storage handle |
 
-For example, Boolean uses I8 storage, I32 evaluation and I1 ABI signatures; Byte uses I8 storage and I32 evaluation. Float evaluation retains either binary32 or binary64 in the underlying representation. No implicit mixed-precision reconciliation occurs. Constants, parameters, ordinary SSA temporaries and storage handles have separate validity rules. Concrete evaluation uses `Stack<CilStackValue>` (A-05).
+For example, Boolean uses I8 storage, I32 evaluation and I1 ABI signatures; Byte uses I8 storage and I32 evaluation. Float32 and Float64 retain precision as distinct semantic categories; CilTypeMapper maps them explicitly to LLVM Float and Double. No implicit mixed-precision reconciliation occurs. Constants, parameters, ordinary SSA temporaries and storage handles have separate validity rules. Concrete evaluation uses `Stack<CilStackValue>` (A-05).
+
+Milestone 7.1 implements the primitive foundation of A-78/A-80. CilType exposes shared primitive descriptors and a validated CilTypeKind constructor. Structural equality and hashing use semantic identity, independently of object identity, signedness-sharing physical widths or LLVM types. The sealed class can acquire constituent descriptors as compositional kinds become supported; it currently constructs only the existing primitives, with no unused pointer/reference kinds or element fields. Null descriptors are not valid mapping inputs. Void has no storage or evaluation representation and remains restricted to existing permitted declarations.
+
+CilEvaluationType contains only its semantic category and initialization state; default values cannot be consumed. CilTypeMapper owns metadata recognition, declared-to-evaluation, evaluation-to-LLVM, storage and signature representations. CilAbiMapper retains target-specific signature eligibility and extension attributes. CilStackValue validates initialized, representation-compatible operands while leaving operand syntax and SSA ownership to the emitter. Shared instruction semantics consume complete semantic types; they no longer reconstruct precision from LLVM operands. No target layout or new production instructions/types are introduced. See the [7.1 report](milestones/07-native-memory.md#milestone-71--compositional-semantic-type-system).
 
 ## Structural control flow
 
@@ -99,7 +103,7 @@ Reachability is computed independently from topology; unreachable blocks remain 
 
 ## Semantic method analysis
 
-An iterative worklist propagates abstract evaluation stacks and local initialization flags through reachable blocks (A-37 through A-40). Incoming stack positions must have identical depth, category and representation. Merges introduce no conversions; incompatible states receive CIL021. Local guarantees merge by intersection across reachable incoming paths.
+An iterative worklist propagates abstract evaluation stacks and local initialization flags through reachable blocks (A-37 through A-40). Incoming stack positions must have identical depth and complete semantic evaluation type, including floating-point precision. Merges introduce no conversions; incompatible states receive CIL021. Local guarantees merge by intersection across reachable incoming paths.
 
 The method-entry contribution is permanent: an empty stack and InitLocals-derived local flags. Backedges cannot replace it. Arguments begin initialized; successful stores establish local initialization. Reads without a guarantee are rejected. Changed incoming flags cause affected blocks to be reconsidered until stable. There are no runtime initialization checks. Analysis records floating conversion inputs for later target eligibility without replaying dataflow.
 
@@ -137,7 +141,7 @@ Loops remain ordinary blocks and branches, including switch backedges and multip
 
 ## Cross-block evaluation transport
 
-A translation-local `Dictionary<CilBasicBlock, LlvmLocal[]>` assigns each reachable destination its own incoming stack slots (A-45 through A-47). Slot types exactly match I32, I64, Float or Double evaluation representations. Slots are allocated after declared locals and mutable arguments, in block/position order, before initialization. InitLocals never initializes transport storage.
+A translation-local `Dictionary<CilBasicBlock, LlvmLocal[]>` assigns each reachable destination its own incoming stack slots (A-45 through A-47). Slot types explicitly map incoming semantic evaluation types to I32, I64, Float or Double. Restored values carry the analyzed semantic type, rather than inferring it from a slot's LLVM type. Slots are allocated after declared locals and mutable arguments, in block/position order, before initialization. InitLocals never initializes transport storage.
 
 At block entry, translation restores definite initialization and loads incoming values bottom-to-top. At each edge, it captures all remaining values as immutable SSA operands, validates their completed analysis types, then stores them to each unique destination. Conditions/comparison operands are consumed before capture. Both possible conditional successors may receive private stores; identical successors are populated once. Implicit fall-through uses the same procedure followed by an explicit branch.
 

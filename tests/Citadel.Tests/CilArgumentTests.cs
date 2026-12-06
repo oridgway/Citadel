@@ -9,7 +9,7 @@ public sealed class CilArgumentTests
 {
     public static IEnumerable<object[]> PrimitiveCases()
     {
-        foreach (CilType type in Enum.GetValues<CilType>().Where(type => type != CilType.Void))
+        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
         {
             foreach (bool init in new bool[] { false, true })
             {
@@ -194,14 +194,16 @@ public sealed class CilArgumentTests
     }
 
     [Theory]
-    [InlineData(CilType.Int32, CilType.Int64)]
-    [InlineData(CilType.Int64, CilType.Int32)]
-    [InlineData(CilType.Float32, CilType.Int32)]
-    [InlineData(CilType.Int32, CilType.Float32)]
-    [InlineData(CilType.Float32, CilType.Float64)]
-    [InlineData(CilType.Float64, CilType.Float32)]
-    public void RejectsIncompatibleCategoriesAndPrecision(CilType parameterType, CilType sourceType)
+    [InlineData(CilTypeKind.Int32, CilTypeKind.Int64)]
+    [InlineData(CilTypeKind.Int64, CilTypeKind.Int32)]
+    [InlineData(CilTypeKind.Float32, CilTypeKind.Int32)]
+    [InlineData(CilTypeKind.Int32, CilTypeKind.Float32)]
+    [InlineData(CilTypeKind.Float32, CilTypeKind.Float64)]
+    [InlineData(CilTypeKind.Float64, CilTypeKind.Float32)]
+    public void RejectsIncompatibleCategoriesAndPrecision(CilTypeKind parameterTypeKind, CilTypeKind sourceTypeKind)
     {
+        CilType parameterType = new CilType(parameterTypeKind);
+        CilType sourceType = new CilType(sourceTypeKind);
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         ModuleDefinition module = fixture.Assembly.MainModule;
         MethodDefinition method = CompilationTestAssembly.CreateMethod(module, "Example", "Arguments", "Mismatch", module.TypeSystem.Void, LocalVariableCases.Type(module, parameterType), LocalVariableCases.Type(module, sourceType));

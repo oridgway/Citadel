@@ -3,6 +3,7 @@ namespace Citadel.Compiler;
 public enum CilStackType
 {
     Int32,
-    Float,
-    Int64
+    Int64,
+    Float32,
+    Float64
 }

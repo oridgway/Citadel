@@ -64,7 +64,7 @@ public sealed class TransportTests
 
             slots.Add(block.Index, Enumerable.Range(next, incoming.Stack.Count).ToArray());
             next += incoming.Stack.Count;
-            expected.AddRange(incoming.Stack.Select(type => LlvmEmitter.FormatType(type.Representation)));
+            expected.AddRange(incoming.Stack.Select(type => LlvmEmitter.FormatType(CilTypeMapper.GetEvaluationRepresentation(type))));
         }
 
         Assert.Equal(expected, Regex.Matches(ir, @" = alloca (i32|i64|float|double)\b").Select(match => match.Groups[1].Value));
@@ -88,7 +88,7 @@ public sealed class TransportTests
             CilAnalysisState incoming = analysis.IncomingStates[block.Index]!;
             for (int position = 0; position < incoming.Stack.Count; position++)
             {
-                Assert.Contains(" = load " + LlvmEmitter.FormatType(incoming.Stack[position].Representation) + ", ptr %local" + slots[block.Index][position], lines[position]);
+                Assert.Contains(" = load " + LlvmEmitter.FormatType(CilTypeMapper.GetEvaluationRepresentation(incoming.Stack[position])) + ", ptr %local" + slots[block.Index][position], lines[position]);
             }
 
             foreach (CilBasicBlock destination in block.Successors)
@@ -106,12 +106,13 @@ public sealed class TransportTests
     }
 
     [Theory]
-    [InlineData(CilType.Boolean)]
-    [InlineData(CilType.UInt8)]
-    [InlineData(CilType.Int16)]
-    [InlineData(CilType.Char)]
-    public void NarrowAndBooleanEvaluationValuesUseI32Transport(CilType type)
+    [InlineData(CilTypeKind.Boolean)]
+    [InlineData(CilTypeKind.UInt8)]
+    [InlineData(CilTypeKind.Int16)]
+    [InlineData(CilTypeKind.Char)]
+    public void NarrowAndBooleanEvaluationValuesUseI32Transport(CilTypeKind typeKind)
     {
+        CilType type = new CilType(typeKind);
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         MethodDefinition method = fixture.AddMethod;
         method.Parameters[0].ParameterType = LocalVariableCases.Type(method.Module, type);

@@ -107,7 +107,8 @@ All decisions are active unless noted. Initial-stage wording is retained as hist
 | A-86 | [Native memory verification](TESTING.md#a-86--native-memory-verification) | Active | [TESTING.md](TESTING.md) |
 | A-87 | [Reference lifetime, escape and readonly semantics](TYPE-SYSTEM.md#a-87--reference-lifetime-escape-and-readonly-semantics) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
 | A-88 | [Explicit stack allocation and size operations](TYPE-SYSTEM.md#a-88--explicit-stack-allocation-and-size-operations) | Active | [TYPE-SYSTEM.md](TYPE-SYSTEM.md) |
-
+| A-89 | [Freestanding arithmetic fault semantics](RUNTIME.md#a-89--freestanding-arithmetic-fault-semantics) | Active | [RUNTIME.md](RUNTIME.md) |
+| A-90 | [Freestanding compiler support routines](RUNTIME.md#a-90--freestanding-compiler-support-routines) | Active | [RUNTIME.md](RUNTIME.md) |
 
 ## Historical initial milestone scope
 

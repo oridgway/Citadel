@@ -31,6 +31,8 @@ The absence of exception support during early development is a temporary impleme
 - General integer division, integer remainder, checked arithmetic and exception handling remain deferred.
 - These supplementary policies do not authorize silently replacing defined CIL exceptional behaviour with LLVM undefined behaviour.
 
+- A-89 establishes an explicit freestanding fatal fault contract and authorizes the checked unsigned multiplication forms required by A-88. This does not establish conventional C# exception handling or authorize unrelated potentially faulting arithmetic operations.
+
 ### A-21 — Floating-point evaluation types
 
 - Represent floating-point values using the common CIL Float evaluation stack category while retaining their actual precision in the underlying LlvmValue.

@@ -50,7 +50,7 @@ Later stages remain subject to architectural review. Production direct static ca
 
 ## Native memory progress
 
-Milestone 7 establishes comprehensive native memory and reference functionality for supported primitive and native-sized types, governed by A-78 through A-88.
+Milestone 7 establishes comprehensive native memory and reference functionality for supported primitive and native-sized types, governed by A-78 through A-90.
 
 The milestone establishes compositional semantic types, verified target layout, native-sized integers, unmanaged pointers, addressable storage, indirect memory operations, managed by-reference contracts, reference safety semantics, explicit stack allocation and native block memory operations.
 
@@ -58,8 +58,8 @@ Subsequent milestones extend these established mechanisms to additional type cat
 
 | Stage | Scope | Status |
 |---|---|---|
-| 7.0 | Roslyn and LLVM characterization | Findings prepared; awaiting architectural review |
-| 7.1 | Compositional semantic type system | Planned |
+| 7.0 | Roslyn and LLVM characterization | Completed |
+| 7.1 | Compositional semantic type system | Implemented; awaiting architectural review |
 | 7.2 | Target layout and native-sized integers | Planned |
 | 7.3.1 | Isolated native execution infrastructure | Planned |
 | 7.3.2 | Typed LLVM pointer and memory infrastructure | Planned |
@@ -72,7 +72,7 @@ Subsequent milestones extend these established mechanisms to additional type cat
 | 7.10 | Native memory and ABI verification | Planned |
 | 7.11 | Integrated native memory verification | Planned |
 
-Characterization findings and proposed refinements are recorded in the [7.0 evidence report](milestones/07-0-characterization.md). They identify native sizeof as a 7.2 prerequisite, modifier-aware identity before readonly-return calls, and unresolved checked-size/runtime dependency policies. These are review recommendations; 7.0 is not accepted or complete and 7.1 has not begun.
+Characterization findings and proposed refinements are recorded in the [7.0 evidence report](milestones/07-0-characterization.md). Native sizeof remains a 7.2 prerequisite and modifier-aware identity precedes readonly-return calls. The maintainer accepted 7.0 and recorded architectural closure under A-81/A-84/A-87 supplements and A-89/A-90. Stage 7.1 implements the primitive semantic type foundation and awaits review; 7.2 has not begun.
 
 ### Implementation requirements
 

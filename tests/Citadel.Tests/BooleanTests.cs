@@ -28,7 +28,7 @@ public sealed class BooleanTests
 
         foreach (CilStackType category in Enum.GetValues<CilStackType>())
         {
-            Assert.Throws<ArgumentException>(() => new CilStackValue(category, new LlvmValue(LlvmType.I1, "0")));
+            Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(category), new LlvmValue(LlvmType.I1, "0")));
         }
 
         MethodDefinition method = BooleanTests.Method(fixture, fixture.Assembly.MainModule.TypeSystem.Boolean);

@@ -7,13 +7,14 @@ namespace Citadel.Tests;
 public sealed class SmallIntegerTests
 {
     [Theory]
-    [InlineData(CilType.Int8, LlvmType.I8, "sext", "signext")]
-    [InlineData(CilType.UInt8, LlvmType.I8, "zext", "zeroext")]
-    [InlineData(CilType.Int16, LlvmType.I16, "sext", "signext")]
-    [InlineData(CilType.UInt16, LlvmType.I16, "zext", "zeroext")]
-    [InlineData(CilType.Char, LlvmType.I16, "zext", "zeroext")]
-    public void ArgumentsWidenAndReturnsNarrowWithVerifiedAbi(CilType declared, LlvmType width, string operation, string attribute)
+    [InlineData(CilTypeKind.Int8, LlvmType.I8, "sext", "signext")]
+    [InlineData(CilTypeKind.UInt8, LlvmType.I8, "zext", "zeroext")]
+    [InlineData(CilTypeKind.Int16, LlvmType.I16, "sext", "signext")]
+    [InlineData(CilTypeKind.UInt16, LlvmType.I16, "zext", "zeroext")]
+    [InlineData(CilTypeKind.Char, LlvmType.I16, "zext", "zeroext")]
+    public void ArgumentsWidenAndReturnsNarrowWithVerifiedAbi(CilTypeKind declaredKind, LlvmType width, string operation, string attribute)
     {
+        CilType declared = new CilType(declaredKind);
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         TypeReference type = SmallIntegerTests.Metadata(fixture.Assembly.MainModule, declared);
         Assert.Equal(CilStackType.Int32, CilTypeMapper.GetStackType(declared));
@@ -71,7 +72,7 @@ public sealed class SmallIntegerTests
         {
             foreach (CilStackType category in Enum.GetValues<CilStackType>())
             {
-                Assert.Throws<ArgumentException>(() => new CilStackValue(category, new LlvmValue(type, "0")));
+                Assert.Throws<ArgumentException>(() => new CilStackValue(new CilEvaluationType(category), new LlvmValue(type, "0")));
             }
         }
 
@@ -155,17 +156,17 @@ public sealed class SmallIntegerTests
 
     private static TypeReference Metadata(ModuleDefinition module, CilType type)
     {
-        switch (type)
+        switch (type.Kind)
         {
-            case CilType.Int8:
+            case CilTypeKind.Int8:
                 return module.TypeSystem.SByte;
-            case CilType.UInt8:
+            case CilTypeKind.UInt8:
                 return module.TypeSystem.Byte;
-            case CilType.Int16:
+            case CilTypeKind.Int16:
                 return module.TypeSystem.Int16;
-            case CilType.UInt16:
+            case CilTypeKind.UInt16:
                 return module.TypeSystem.UInt16;
-            case CilType.Char:
+            case CilTypeKind.Char:
                 return module.TypeSystem.Char;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type));

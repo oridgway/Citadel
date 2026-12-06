@@ -13,12 +13,12 @@ public sealed partial class CilTranslator
                 ? emitter.SignExtend(value, LlvmType.I32) : emitter.ZeroExtend(value, LlvmType.I32);
         }
 
-        return new CilStackValue(CilTypeMapper.GetStackType(declaredType), value);
+        return new CilStackValue(CilTypeMapper.GetEvaluationType(declaredType), value);
     }
 
     private bool StoreEvaluationValue(MethodDefinition method, Instruction instruction, CilType declaredType, LlvmLocal storage, Stack<CilStackValue> stack, LlvmEmitter emitter, DiagnosticCollection diagnostics)
     {
-        if (stack.Count == 0 || !CilInstructionSemantics.MatchesDeclared(CilInstructionSemantics.GetType(stack.Peek()), declaredType))
+        if (stack.Count == 0 || !CilInstructionSemantics.MatchesDeclared(stack.Peek().Type, declaredType))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", "A storage assignment requires one evaluation stack value matching the declared category and precision.", instruction);
         }

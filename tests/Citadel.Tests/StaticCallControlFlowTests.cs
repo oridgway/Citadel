@@ -36,7 +36,7 @@ public sealed class StaticCallControlFlowTests
             CilMethodAnalysis analysis = fixture.Analyze();
             Assert.Equal(2, analysis.ResolvedCalls.Count);
             Assert.All(analysis.ResolvedCalls.Values, call => Assert.True(call.IsReachable));
-            Assert.Equal(new CilEvaluationType(CilStackType.Int32, LlvmType.I32), Assert.Single(analysis.IncomingStates[^1]!.Stack));
+            Assert.Equal(new CilEvaluationType(CilStackType.Int32), Assert.Single(analysis.IncomingStates[^1]!.Stack));
         }
     }
 

@@ -48,7 +48,7 @@ public sealed class CilLocalDifferentialTests
     public static IEnumerable<object[]> Cases()
     {
         List<string> names = new List<string>();
-        foreach (CilType type in Enum.GetValues<CilType>().Where(type => type != CilType.Void))
+        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
         {
             names.Add("Local" + type);
             names.Add("Zero" + type);

@@ -99,16 +99,16 @@ public sealed partial class CilMethodAnalyzer
                 case Code.Ldc_I4_6:
                 case Code.Ldc_I4_7:
                 case Code.Ldc_I4_8:
-                    stack.Add(new CilEvaluationType(CilStackType.Int32, LlvmType.I32));
+                    stack.Add(new CilEvaluationType(CilStackType.Int32));
                     break;
                 case Code.Ldc_I8:
-                    stack.Add(new CilEvaluationType(CilStackType.Int64, LlvmType.I64));
+                    stack.Add(new CilEvaluationType(CilStackType.Int64));
                     break;
                 case Code.Ldc_R4:
-                    stack.Add(new CilEvaluationType(CilStackType.Float, LlvmType.Float));
+                    stack.Add(new CilEvaluationType(CilStackType.Float32));
                     break;
                 case Code.Ldc_R8:
-                    stack.Add(new CilEvaluationType(CilStackType.Float, LlvmType.Double));
+                    stack.Add(new CilEvaluationType(CilStackType.Float64));
                     break;
                 case Code.Dup:
                     if (!CilMethodAnalyzer.Require(method, instruction, stack, 1, diagnostics))
@@ -325,7 +325,7 @@ public sealed partial class CilMethodAnalyzer
             case Code.Cgt_Un:
             case Code.Clt:
             case Code.Clt_Un:
-                stack.Add(new CilEvaluationType(CilStackType.Int32, LlvmType.I32));
+                stack.Add(new CilEvaluationType(CilStackType.Int32));
                 break;
             default:
                 stack.Add(left);

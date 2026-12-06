@@ -19,9 +19,8 @@ public sealed partial class CilTranslator
 
         CilStackValue right = stack.Pop();
         CilStackValue left = stack.Pop();
-        bool integer = (left.Type == CilStackType.Int32 && left.Value.Type == LlvmType.I32)
-            || (left.Type == CilStackType.Int64 && left.Value.Type == LlvmType.I64);
-        if (!CilInstructionSemantics.Compatible(CilInstructionSemantics.GetType(left), CilInstructionSemantics.GetType(right)))
+        bool integer = CilInstructionSemantics.IsInteger(left.Type);
+        if (!CilInstructionSemantics.Compatible(left.Type, right.Type))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires matching supported numeric evaluation values; implicit conversions are not supported.", instruction);
         }
@@ -58,7 +57,7 @@ public sealed partial class CilTranslator
                 throw new InvalidOperationException("Unexpected comparison opcode.");
         }
 
-        stack.Push(new CilStackValue(CilStackType.Int32, emitter.ZeroExtend(comparison, LlvmType.I32)));
+        stack.Push(new CilStackValue(new CilEvaluationType(CilStackType.Int32), emitter.ZeroExtend(comparison, LlvmType.I32)));
         return true;
     }
 }

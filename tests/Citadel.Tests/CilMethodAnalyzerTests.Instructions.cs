@@ -73,7 +73,7 @@ public sealed partial class CilMethodAnalyzerTests
 
     public static IEnumerable<object[]> PrimitiveCases()
     {
-        foreach (CilType type in Enum.GetValues<CilType>())
+        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)))
         {
             if (type != CilType.Void)
             {
@@ -136,12 +136,13 @@ public sealed partial class CilMethodAnalyzerTests
     }
 
     [Theory]
-    [InlineData(CilType.Int32, true)]
-    [InlineData(CilType.Int64, false)]
-    [InlineData(CilType.Float32, false)]
-    [InlineData(CilType.Float64, false)]
-    public void SwitchRequiresInt32AndMergesRepeatedDestinationsOnce(CilType type, bool valid)
+    [InlineData(CilTypeKind.Int32, true)]
+    [InlineData(CilTypeKind.Int64, false)]
+    [InlineData(CilTypeKind.Float32, false)]
+    [InlineData(CilTypeKind.Float64, false)]
+    public void SwitchRequiresInt32AndMergesRepeatedDestinationsOnce(CilTypeKind typeKind, bool valid)
     {
+        CilType type = new CilType(typeKind);
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         MethodDefinition method = CilMethodAnalyzerTests.Empty(fixture);
         method.Parameters[0].ParameterType = LocalVariableCases.Type(method.Module, type);

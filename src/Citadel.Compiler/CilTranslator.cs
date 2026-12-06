@@ -233,7 +233,7 @@ public sealed partial class CilTranslator
             }
 
             CilAnalysisState outgoing = analysis.OutgoingStates[block.Index]!;
-            if (!stack.Reverse().Select(CilInstructionSemantics.GetType).SequenceEqual(outgoing.Stack)
+            if (!stack.Reverse().Select(value => value.Type).SequenceEqual(outgoing.Stack)
                 || !locals.Select(local => local.IsInitialized).SequenceEqual(outgoing.InitializedLocals))
             {
                 throw new InvalidOperationException("Concrete block state disagrees with analyzed outgoing state.");
@@ -486,7 +486,7 @@ public sealed partial class CilTranslator
                 break;
         }
 
-        stack.Push(new CilStackValue(CilStackType.Int32, new LlvmValue(LlvmType.I32, value.ToString(CultureInfo.InvariantCulture))));
+        stack.Push(new CilStackValue(new CilEvaluationType(CilStackType.Int32), new LlvmValue(LlvmType.I32, value.ToString(CultureInfo.InvariantCulture))));
         return true;
     }
 
@@ -498,7 +498,7 @@ public sealed partial class CilTranslator
         }
 
         long value = (long)instruction.Operand;
-        stack.Push(new CilStackValue(CilStackType.Int64, new LlvmValue(LlvmType.I64, value.ToString(CultureInfo.InvariantCulture))));
+        stack.Push(new CilStackValue(new CilEvaluationType(CilStackType.Int64), new LlvmValue(LlvmType.I64, value.ToString(CultureInfo.InvariantCulture))));
         return true;
     }
 
@@ -510,7 +510,7 @@ public sealed partial class CilTranslator
         }
 
         float value = (float)instruction.Operand;
-        stack.Push(new CilStackValue(CilStackType.Float, LlvmEmitter.FloatConstant(value)));
+        stack.Push(new CilStackValue(new CilEvaluationType(CilStackType.Float32), LlvmEmitter.FloatConstant(value)));
         return true;
     }
 
@@ -522,7 +522,7 @@ public sealed partial class CilTranslator
         }
 
         double value = (double)instruction.Operand;
-        stack.Push(new CilStackValue(CilStackType.Float, LlvmEmitter.DoubleConstant(value)));
+        stack.Push(new CilStackValue(new CilEvaluationType(CilStackType.Float64), LlvmEmitter.DoubleConstant(value)));
         return true;
     }
 
@@ -554,19 +554,18 @@ public sealed partial class CilTranslator
         }
 
         CilStackValue input = stack.Peek();
-        bool integer = (input.Type == CilStackType.Int32 && input.Value.Type == LlvmType.I32)
-            || (input.Type == CilStackType.Int64 && input.Value.Type == LlvmType.I64);
-        bool floating = input.Type == CilStackType.Float && (input.Value.Type == LlvmType.Float || input.Value.Type == LlvmType.Double);
-        if (!CilInstructionSemantics.CanConvertToFloat(CilInstructionSemantics.GetType(input), unsigned))
+        bool integer = CilInstructionSemantics.IsInteger(input.Type);
+        bool floating = CilInstructionSemantics.IsFloatingPoint(input.Type);
+        if (!CilInstructionSemantics.CanConvertToFloat(input.Type, unsigned))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", unsigned
                 ? "conv.r.un requires an Int32 or Int64 evaluation value."
                 : "Floating-point conversion requires a supported integer or floating-point value.", instruction);
         }
 
-        LlvmType destination = CilInstructionSemantics.FloatingConversionResult(destinationCode).Representation;
+        LlvmType destination = CilTypeMapper.GetEvaluationRepresentation(CilInstructionSemantics.FloatingConversionResult(destinationCode));
         bool identity = floating && input.Value.Type == destination;
-        if (!CilTranslator.ValidateFloatingTarget(method, instruction, CilInstructionSemantics.GetType(input), destination, unsigned, emitter.Target, diagnostics))
+        if (!CilTranslator.ValidateFloatingTarget(method, instruction, input.Type, destination, unsigned, emitter.Target, diagnostics))
         {
             return false;
         }
@@ -581,7 +580,7 @@ public sealed partial class CilTranslator
             result = destination == LlvmType.Double ? emitter.FloatExtend(result) : emitter.FloatTruncate(result);
         }
 
-        stack.Push(new CilStackValue(CilStackType.Float, result));
+        stack.Push(new CilStackValue(CilInstructionSemantics.FloatingConversionResult(destinationCode), result));
         return true;
     }
 
@@ -592,14 +591,13 @@ public sealed partial class CilTranslator
             return false;
         }
 
-        if (stack.Count != 0 && stack.Peek().Type == CilStackType.Float)
+        if (stack.Count != 0 && CilInstructionSemantics.IsFloatingPoint(stack.Peek().Type))
         {
             return this.TranslateSaturatingIntegerConversion(method, instruction, stack, emitter, diagnostics);
         }
 
         if (stack.Count == 0
-            || !((stack.Peek().Type == CilStackType.Int32 && stack.Peek().Value.Type == LlvmType.I32)
-                || (stack.Peek().Type == CilStackType.Int64 && stack.Peek().Value.Type == LlvmType.I64)))
+            || !CilInstructionSemantics.IsInteger(stack.Peek().Type))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", "Integer conversion requires an Int32 or Int64 evaluation value with its matching LLVM representation.", instruction);
         }
@@ -610,7 +608,7 @@ public sealed partial class CilTranslator
         {
             case Code.Conv_I4:
             case Code.Conv_U4:
-                if (input.Type == CilStackType.Int64)
+                if (input.Type.Category == CilStackType.Int64)
                 {
                     result = emitter.Truncate(result, LlvmType.I32);
                 }
@@ -618,7 +616,7 @@ public sealed partial class CilTranslator
                 break;
             case Code.Conv_I8:
             case Code.Conv_U8:
-                if (input.Type == CilStackType.Int32)
+                if (input.Type.Category == CilStackType.Int32)
                 {
                     result = instruction.OpCode.Code == Code.Conv_I8
                         ? emitter.SignExtend(result, LlvmType.I64) : emitter.ZeroExtend(result, LlvmType.I64);
@@ -638,7 +636,7 @@ public sealed partial class CilTranslator
                 throw new InvalidOperationException("Unexpected integer conversion opcode.");
         }
 
-        stack.Push(new CilStackValue(CilInstructionSemantics.IntegerConversionResult(instruction.OpCode.Code).Category, result));
+        stack.Push(new CilStackValue(CilInstructionSemantics.IntegerConversionResult(instruction.OpCode.Code), result));
         return true;
     }
 
@@ -678,7 +676,7 @@ public sealed partial class CilTranslator
                 throw new InvalidOperationException("Unexpected saturating conversion opcode.");
         }
 
-        if (!CilTranslator.ValidateSaturatingTarget(method, instruction, CilInstructionSemantics.GetType(input), destination, signed, emitter.Target, diagnostics))
+        if (!CilTranslator.ValidateSaturatingTarget(method, instruction, input.Type, destination, signed, emitter.Target, diagnostics))
         {
             return false;
         }
@@ -691,7 +689,7 @@ public sealed partial class CilTranslator
             result = signed ? emitter.SignExtend(result, LlvmType.I32) : emitter.ZeroExtend(result, LlvmType.I32);
         }
 
-        stack.Push(new CilStackValue(destination == LlvmType.I64 ? CilStackType.Int64 : CilStackType.Int32, result));
+        stack.Push(new CilStackValue(CilInstructionSemantics.IntegerConversionResult(instruction.OpCode.Code), result));
         return true;
     }
 
@@ -709,15 +707,15 @@ public sealed partial class CilTranslator
 
         CilStackValue count = stack.Pop();
         CilStackValue value = stack.Pop();
-        if (!CilInstructionSemantics.ValidShift(CilInstructionSemantics.GetType(value), CilInstructionSemantics.GetType(count)))
+        if (!CilInstructionSemantics.ValidShift(value.Type, count.Type))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires an Int32 or Int64 value and an Int32 count; implicit conversions are not supported.", instruction);
         }
 
         // A-24 applies even if input CIL already masks the count. LLVM owns
         // redundant-mask elimination, and its shifts require matching widths.
-        LlvmValue masked = emitter.BitwiseAnd(count.Value, new LlvmValue(LlvmType.I32, value.Type == CilStackType.Int32 ? "31" : "63"));
-        if (value.Type == CilStackType.Int64)
+        LlvmValue masked = emitter.BitwiseAnd(count.Value, new LlvmValue(LlvmType.I32, value.Type.Category == CilStackType.Int32 ? "31" : "63"));
+        if (value.Type.Category == CilStackType.Int64)
         {
             masked = emitter.ZeroExtend(masked, LlvmType.I64);
         }
@@ -756,7 +754,7 @@ public sealed partial class CilTranslator
 
         CilStackValue right = stack.Pop();
         CilStackValue left = stack.Pop();
-        if (!CilInstructionSemantics.Compatible(CilInstructionSemantics.GetType(left), CilInstructionSemantics.GetType(right), true))
+        if (!CilInstructionSemantics.Compatible(left.Type, right.Type, true))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires matching Int32 or Int64 evaluation values; implicit conversions are not supported.", instruction);
         }
@@ -788,7 +786,7 @@ public sealed partial class CilTranslator
             return false;
         }
 
-        if (stack.Count == 0 || !CilInstructionSemantics.ValidUnary(Code.Not, CilInstructionSemantics.GetType(stack.Peek())))
+        if (stack.Count == 0 || !CilInstructionSemantics.ValidUnary(Code.Not, stack.Peek().Type))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", "not requires one Int32 or Int64 evaluation value.", instruction);
         }
@@ -811,13 +809,14 @@ public sealed partial class CilTranslator
         }
 
         CilStackValue value = stack.Pop();
-        switch (value.Type)
+        switch (value.Type.Category)
         {
             case CilStackType.Int32:
             case CilStackType.Int64:
                 stack.Push(new CilStackValue(value.Type, emitter.Negate(value.Value)));
                 return true;
-            case CilStackType.Float:
+            case CilStackType.Float32:
+            case CilStackType.Float64:
                 stack.Push(new CilStackValue(value.Type, emitter.FloatNegate(value.Value)));
                 return true;
             default:
@@ -839,12 +838,12 @@ public sealed partial class CilTranslator
 
         CilStackValue right = stack.Pop();
         CilStackValue left = stack.Pop();
-        if (!CilInstructionSemantics.Compatible(CilInstructionSemantics.GetType(left), CilInstructionSemantics.GetType(right)))
+        if (!CilInstructionSemantics.Compatible(left.Type, right.Type))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", $"{instruction.OpCode.Name} requires two values of the same supported numeric type; implicit conversions are not supported.", instruction);
         }
 
-        bool integer = left.Type == CilStackType.Int32 || left.Type == CilStackType.Int64;
+        bool integer = CilInstructionSemantics.IsInteger(left.Type);
         LlvmValue result;
         switch (instruction.OpCode.Code)
         {
@@ -858,7 +857,7 @@ public sealed partial class CilTranslator
                 result = integer ? emitter.Multiply(left.Value, right.Value) : emitter.FloatMultiply(left.Value, right.Value);
                 break;
             case Code.Div:
-                if (!CilInstructionSemantics.SupportsDivision(CilInstructionSemantics.GetType(left)))
+                if (!CilInstructionSemantics.SupportsDivision(left.Type))
                 {
                     return CilTranslator.Fail(method, diagnostics, "CIL004", "Integer division requires unsupported divide-by-zero and overflow exception semantics (A-17).", instruction);
                 }
@@ -891,7 +890,7 @@ public sealed partial class CilTranslator
             return true;
         }
 
-        if (stack.Count != 1 || !CilInstructionSemantics.MatchesDeclared(CilInstructionSemantics.GetType(stack.Peek()), returnType))
+        if (stack.Count != 1 || !CilInstructionSemantics.MatchesDeclared(stack.Peek().Type, returnType))
         {
             return CilTranslator.Fail(method, diagnostics, "CIL006", "A value return requires exactly one evaluation stack value matching the declared return type.", instruction);
         }

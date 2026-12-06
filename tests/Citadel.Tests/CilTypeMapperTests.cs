@@ -22,8 +22,8 @@ public sealed class CilTypeMapperTests
             (types.UInt32, CilType.UInt32, CilStackType.Int32, LlvmType.I32),
             (types.Int64, CilType.Int64, CilStackType.Int64, LlvmType.I64),
             (types.UInt64, CilType.UInt64, CilStackType.Int64, LlvmType.I64),
-            (types.Double, CilType.Float64, CilStackType.Float, LlvmType.Double),
-            (types.Single, CilType.Float32, CilStackType.Float, LlvmType.Float)
+            (types.Double, CilType.Float64, CilStackType.Float64, LlvmType.Double),
+            (types.Single, CilType.Float32, CilStackType.Float32, LlvmType.Float)
         })
         {
             Assert.True(CilTypeMapper.TryGetDeclaredType(metadata, out CilType actual));
@@ -88,10 +88,10 @@ public sealed class CilTypeMapperTests
     [InlineData(int.MaxValue)]
     public void InvalidInternalMappingsFailExplicitly(int value)
     {
-        CilType invalid = (CilType)value;
-        Assert.Throws<ArgumentOutOfRangeException>(() => CilTypeMapper.GetStackType(invalid));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CilTypeMapper.GetStorageType(invalid));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CilTypeMapper.GetSignatureType(invalid));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CilType((CilTypeKind)value));
+        Assert.Throws<ArgumentNullException>(() => CilTypeMapper.GetStackType(null!));
+        Assert.Throws<ArgumentNullException>(() => CilTypeMapper.GetStorageType(null!));
+        Assert.Throws<ArgumentNullException>(() => CilTypeMapper.GetSignatureType(null!));
     }
 
     [Fact]

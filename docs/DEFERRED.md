@@ -878,11 +878,11 @@ References: A-31.
 
 ### D-091 — Type system expansion
 
-The existing primitive type enums and mappings remain appropriate for the current subset.
+Milestone 7.1 establishes sealed immutable declared descriptors, structural semantic equality, target-independent evaluation types and explicit physical mappings for the existing primitive subset. This implementation awaits architectural review.
 
-Evolve the type system incrementally when pointers, structures, references, inheritance or generics establish concrete requirements.
+Native integer, compositional pointer/reference, aggregate and later type categories remain unimplemented. Extend the descriptor incrementally as the corresponding stages establish concrete requirements; no generalized registry, speculative hierarchy or independent layout engine is introduced.
 
-References: A-18.
+References: A-18, A-78 and A-80.
 
 ### D-092 — Storage lifetime optimization
 

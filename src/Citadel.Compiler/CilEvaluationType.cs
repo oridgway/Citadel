@@ -1,21 +1,19 @@
 namespace Citadel.Compiler;
 
-/// <summary>An abstract evaluation category and precision, without a concrete operand.</summary>
+/// <summary>A complete semantic evaluation type, independent of physical representations.</summary>
 public readonly struct CilEvaluationType : IEquatable<CilEvaluationType>
 {
     private readonly CilStackType category;
-    private readonly LlvmType representation;
     private readonly bool initialized;
 
-    public CilEvaluationType(CilStackType category, LlvmType representation)
+    public CilEvaluationType(CilStackType category)
     {
-        if (!CilEvaluationType.IsValid(category, representation))
+        if (!Enum.IsDefined(category))
         {
-            throw new ArgumentException("A supported evaluation category and matching primitive representation are required.");
+            throw new ArgumentException("A supported semantic evaluation category is required.");
         }
 
         this.category = category;
-        this.representation = representation;
         this.initialized = true;
     }
 
@@ -28,20 +26,11 @@ public readonly struct CilEvaluationType : IEquatable<CilEvaluationType>
         }
     }
 
-    public LlvmType Representation
-    {
-        get
-        {
-            this.Validate();
-            return this.representation;
-        }
-    }
-
     public bool Equals(CilEvaluationType other)
     {
         this.Validate();
         other.Validate();
-        return this.category == other.category && this.representation == other.representation;
+        return this.category == other.category;
     }
 
     public override bool Equals(object? obj)
@@ -53,7 +42,7 @@ public readonly struct CilEvaluationType : IEquatable<CilEvaluationType>
     public override int GetHashCode()
     {
         this.Validate();
-        return HashCode.Combine(this.category, this.representation);
+        return this.category.GetHashCode();
     }
 
     public static bool operator ==(CilEvaluationType left, CilEvaluationType right)
@@ -66,11 +55,12 @@ public readonly struct CilEvaluationType : IEquatable<CilEvaluationType>
         return !left.Equals(right);
     }
 
-    internal static bool IsValid(CilStackType category, LlvmType representation)
+    internal bool IsInitialized
     {
-        return (category == CilStackType.Int32 && representation == LlvmType.I32)
-            || (category == CilStackType.Int64 && representation == LlvmType.I64)
-            || (category == CilStackType.Float && (representation == LlvmType.Float || representation == LlvmType.Double));
+        get
+        {
+            return this.initialized;
+        }
     }
 
     private void Validate()

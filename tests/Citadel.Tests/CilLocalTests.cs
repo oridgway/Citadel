@@ -9,7 +9,7 @@ public sealed class CilLocalTests
 {
     public static IEnumerable<object[]> PrimitiveCases()
     {
-        foreach (CilType type in Enum.GetValues<CilType>().Where(type => type != CilType.Void))
+        foreach (CilType type in Enum.GetValues<CilTypeKind>().Select(kind => new CilType(kind)).Where(type => type != CilType.Void))
         {
             yield return new object[] { type, false };
             yield return new object[] { type, true };
@@ -238,14 +238,16 @@ public sealed class CilLocalTests
     }
 
     [Theory]
-    [InlineData(CilType.Int32, CilType.Int64)]
-    [InlineData(CilType.Int64, CilType.Int32)]
-    [InlineData(CilType.Float32, CilType.Int32)]
-    [InlineData(CilType.Int32, CilType.Float32)]
-    [InlineData(CilType.Float32, CilType.Float64)]
-    [InlineData(CilType.Float64, CilType.Float32)]
-    public void RejectsStoreCategoryAndPrecisionMismatch(CilType localType, CilType parameterType)
+    [InlineData(CilTypeKind.Int32, CilTypeKind.Int64)]
+    [InlineData(CilTypeKind.Int64, CilTypeKind.Int32)]
+    [InlineData(CilTypeKind.Float32, CilTypeKind.Int32)]
+    [InlineData(CilTypeKind.Int32, CilTypeKind.Float32)]
+    [InlineData(CilTypeKind.Float32, CilTypeKind.Float64)]
+    [InlineData(CilTypeKind.Float64, CilTypeKind.Float32)]
+    public void RejectsStoreCategoryAndPrecisionMismatch(CilTypeKind localTypeKind, CilTypeKind parameterTypeKind)
     {
+        CilType localType = new CilType(localTypeKind);
+        CilType parameterType = new CilType(parameterTypeKind);
         using CompilationTestAssembly fixture = new CompilationTestAssembly();
         ModuleDefinition module = fixture.Assembly.MainModule;
         MethodDefinition method = LocalVariableCases.Add(module, localType);

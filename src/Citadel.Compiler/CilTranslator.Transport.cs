@@ -16,7 +16,7 @@ public sealed partial class CilTranslator
             LlvmLocal[] slots = new LlvmLocal[incoming.Stack.Count];
             for (int position = 0; position < slots.Length; position++)
             {
-                slots[position] = emitter.AllocateLocal(incoming.Stack[position].Representation);
+                slots[position] = emitter.AllocateLocal(CilTypeMapper.GetEvaluationRepresentation(incoming.Stack[position]));
             }
 
             storage.Add(block, slots);
@@ -33,12 +33,12 @@ public sealed partial class CilTranslator
         {
             CilEvaluationType type = incoming.Stack[position];
             LlvmValue value = emitter.LoadLocal(slots[position]);
-            if (value.Type != type.Representation)
+            if (value.Type != CilTypeMapper.GetEvaluationRepresentation(type))
             {
                 throw new InvalidOperationException("An incoming transport load must preserve its analyzed representation.");
             }
 
-            stack.Push(new CilStackValue(type.Category, value));
+            stack.Push(new CilStackValue(type, value));
         }
     }
 
@@ -47,7 +47,7 @@ public sealed partial class CilTranslator
         // Capture all operands first: self-edges and permutations must store
         // independent SSA snapshots, never perform sequential memory copying.
         CilStackValue[] values = stack.Reverse().ToArray();
-        CilEvaluationType[] types = values.Select(CilInstructionSemantics.GetType).ToArray();
+        CilEvaluationType[] types = values.Select(value => value.Type).ToArray();
         CilAnalysisState outgoing = analysis.OutgoingStates[source.Index]
             ?? throw new InvalidOperationException("Outgoing transport requires a reachable analyzed block.");
         if (!types.SequenceEqual(outgoing.Stack))
@@ -88,7 +88,7 @@ public sealed partial class CilTranslator
 
         for (int position = 0; position < slots.Length; position++)
         {
-            if (slots[position].StorageType != types[position].Representation)
+            if (slots[position].StorageType != CilTypeMapper.GetEvaluationRepresentation(types[position]))
             {
                 throw new InvalidOperationException("Transport slot type must match its exact evaluation representation.");
             }

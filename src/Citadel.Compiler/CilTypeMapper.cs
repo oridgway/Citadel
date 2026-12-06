@@ -61,23 +61,25 @@ public static class CilTypeMapper
 
     public static CilStackType GetStackType(CilType type)
     {
-        switch (type)
+        ArgumentNullException.ThrowIfNull(type);
+        switch (type.Kind)
         {
-            case CilType.Boolean:
-            case CilType.Int8:
-            case CilType.UInt8:
-            case CilType.Int16:
-            case CilType.UInt16:
-            case CilType.Char:
-            case CilType.Int32:
-            case CilType.UInt32:
+            case CilTypeKind.Boolean:
+            case CilTypeKind.Int8:
+            case CilTypeKind.UInt8:
+            case CilTypeKind.Int16:
+            case CilTypeKind.UInt16:
+            case CilTypeKind.Char:
+            case CilTypeKind.Int32:
+            case CilTypeKind.UInt32:
                 return CilStackType.Int32;
-            case CilType.Int64:
-            case CilType.UInt64:
+            case CilTypeKind.Int64:
+            case CilTypeKind.UInt64:
                 return CilStackType.Int64;
-            case CilType.Float64:
-            case CilType.Float32:
-                return CilStackType.Float;
+            case CilTypeKind.Float64:
+                return CilStackType.Float64;
+            case CilTypeKind.Float32:
+                return CilStackType.Float32;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), "The declared type has no supported evaluation stack category.");
         }
@@ -85,32 +87,48 @@ public static class CilTypeMapper
 
     public static CilEvaluationType GetEvaluationType(CilType type)
     {
-        CilStackType category = CilTypeMapper.GetStackType(type);
-        LlvmType representation = category == CilStackType.Int32 ? LlvmType.I32 : CilTypeMapper.GetStorageType(type);
-        return new CilEvaluationType(category, representation);
+        return new CilEvaluationType(CilTypeMapper.GetStackType(type));
+    }
+
+    public static LlvmType GetEvaluationRepresentation(CilEvaluationType type)
+    {
+        switch (type.Category)
+        {
+            case CilStackType.Int32:
+                return LlvmType.I32;
+            case CilStackType.Int64:
+                return LlvmType.I64;
+            case CilStackType.Float32:
+                return LlvmType.Float;
+            case CilStackType.Float64:
+                return LlvmType.Double;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(type));
+        }
     }
 
     public static LlvmType GetStorageType(CilType type)
     {
-        switch (type)
+        ArgumentNullException.ThrowIfNull(type);
+        switch (type.Kind)
         {
-            case CilType.Boolean:
-            case CilType.Int8:
-            case CilType.UInt8:
+            case CilTypeKind.Boolean:
+            case CilTypeKind.Int8:
+            case CilTypeKind.UInt8:
                 return LlvmType.I8;
-            case CilType.Int16:
-            case CilType.UInt16:
-            case CilType.Char:
+            case CilTypeKind.Int16:
+            case CilTypeKind.UInt16:
+            case CilTypeKind.Char:
                 return LlvmType.I16;
-            case CilType.Int32:
-            case CilType.UInt32:
+            case CilTypeKind.Int32:
+            case CilTypeKind.UInt32:
                 return LlvmType.I32;
-            case CilType.Int64:
-            case CilType.UInt64:
+            case CilTypeKind.Int64:
+            case CilTypeKind.UInt64:
                 return LlvmType.I64;
-            case CilType.Float64:
+            case CilTypeKind.Float64:
                 return LlvmType.Double;
-            case CilType.Float32:
+            case CilTypeKind.Float32:
                 return LlvmType.Float;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), "The declared type has no supported storage representation.");
@@ -120,28 +138,29 @@ public static class CilTypeMapper
     // Representation is separate from storage; target validation belongs to CilAbiMapper.
     public static LlvmType GetSignatureType(CilType type)
     {
-        switch (type)
+        ArgumentNullException.ThrowIfNull(type);
+        switch (type.Kind)
         {
-            case CilType.Boolean:
+            case CilTypeKind.Boolean:
                 return LlvmType.I1;
-            case CilType.Void:
+            case CilTypeKind.Void:
                 return LlvmType.Void;
-            case CilType.Int8:
-            case CilType.UInt8:
+            case CilTypeKind.Int8:
+            case CilTypeKind.UInt8:
                 return LlvmType.I8;
-            case CilType.Int16:
-            case CilType.UInt16:
-            case CilType.Char:
+            case CilTypeKind.Int16:
+            case CilTypeKind.UInt16:
+            case CilTypeKind.Char:
                 return LlvmType.I16;
-            case CilType.Int32:
-            case CilType.UInt32:
+            case CilTypeKind.Int32:
+            case CilTypeKind.UInt32:
                 return LlvmType.I32;
-            case CilType.Int64:
-            case CilType.UInt64:
+            case CilTypeKind.Int64:
+            case CilTypeKind.UInt64:
                 return LlvmType.I64;
-            case CilType.Float64:
+            case CilTypeKind.Float64:
                 return LlvmType.Double;
-            case CilType.Float32:
+            case CilTypeKind.Float32:
                 return LlvmType.Float;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), "The declared type has no supported function signature representation.");

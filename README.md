@@ -6,6 +6,14 @@ Citadel is an open-source ahead-of-time compiler that enables native, freestandi
 
 Built on LLVM, Citadel aims to combine the readability and expressiveness of C# with the performance, predictability and hardware control required by embedded systems.
 
+## Is this active?
+
+Citadel is no longer an active project and has been superseded by the [Vyr Language](https://github.com/oridgway/VyrLang) . C# was always a compromise as ECMA-335 CIL is very well understood. It was never my `ideal` language. In the end we decided that rather than making a compiler for a language we didn't really want to use, we drafted our own systems language, Vyr.
+
+Much of what we learned developing Citadel has been used directly in Vyr, and Vyr probably would never have been possible without this C# experiment.
+
+For the time being this repo will remain around should anyone want to continue the work here. C# is an excellent language, and was very much one of the inspirations for Vyr. 
+
 ## Why Citadel?
 
 - Write systems software using familiar C# syntax and semantics.
